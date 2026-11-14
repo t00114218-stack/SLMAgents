@@ -1,52 +1,41 @@
 ---
 name: application-project-builder
-title: "Full-Stack Application, Project Builder & Coding Studio"
-description: "End-to-end Claude/Copilot/Codex-style coding & project builder skill: prepares a dynamic Architecture & Execution Plan, gathers complete project requirements (features, theme, workspace path), scaffolds full-stack multi-file apps with zero pre-filled dummy data, runs automated unittest verification, and launches the Split-Screen Live Canvas."
+title: "Zero-Template Co-Curated Application Architect & Phased Builder"
+description: "First-principles, zero-template software engineering skill: thinks through architecture first, co-curates a phased plan with user requirements, requests explicit Development Permission before writing any code, and builds medium/large apps phase-by-phase with live SLM synthesis, compiler/DOM/unittest verification, and Split-Screen Canvas."
 role: coding
 agent: slm_code_interpreter
 tone: tech
 output_formats: [html, css, js, py, zip, md]
-triggers: [build app, create app, build a project, create a project, web app, web application, build website, create website, full stack, automation test studio, test studio, build studio, build dashboard, build platform, build tool, coding requirement, application requirement, project requirement, change its design, modify app, generate the full source code]
-tags: [coding, application, project, builder, webapp, fullstack, frontend, backend, testing, canvas]
+triggers: [build app, create app, build a project, create a project, web app, web application, build website, create website, full stack, automation test studio, test studio, build studio, build dashboard, build platform, build tool, coding requirement, application requirement, project requirement, change its design, modify app]
+tags: [coding, application, project, builder, phased, zero-template, architecture, permission, canvas]
 enabled: true
 source: builtin
-version: 1
-created_at: 2026-11-10T15:50:00Z
+version: 2
+created_at: 2026-11-14T22:55:00Z
 ---
 
-# Full-Stack Application, Project Builder & Coding Studio
+# Zero-Template Co-Curated Application Architect & Phased Builder
 
 ## Purpose
-Provides a complete, production-ready coding and application/project engineering workflow modeled after Claude Artifacts, GitHub Copilot Workspace, and OpenAI Codex Canvas. Any coding, web application, automation studio, API service, or multi-file software project requirement is handled through a disciplined 5-stage lifecycle.
+Delivers a genuine first-principles software engineering experience with **strictly zero hardcoded templates**. Every architectural plan, domain model, backend engine, HTTP server, interactive UI, and unit test suite is synthesized from scratch by local Small Language Models (`qwen3-4b-gguf` / `qwen3-8b-gguf` / `qwen2.5-coder`) in collaboration with the user.
 
-## Mandatory 5-Stage Execution Lifecycle
+## Mandatory 4-Stage Engineering Lifecycle
 
-### Stage 1 — Dynamic Architecture Plan & Complete Requirement Discovery (Turn 1)
-1. **Never Skip Planning on New Projects**: Whenever a user asks to build or create a new application, website, studio, tool, or software project, **first** formulate a tailored Architecture & Execution Plan and ask clarifying requirement questions before writing files to disk.
-2. **Dynamic Requirement Extraction**: Parse the user's exact prompt to list the captured functional capabilities, domain entities, and workflows—never substitute unrelated templates (such as Fibonacci calculators or static dummy apps).
-3. **Complete Requirement Checklist**: Present clear requirement questions covering:
-   - **Additional Features / Fields / Endpoints**: Specific metrics, validations, or custom workflows to include.
-   - **Preferred Visual Theme Palette**: Slate Dark (`default`), Clean Light (`light-theme`), Royal Indigo (`theme-royal`), or Emerald Cyber (`theme-cyber`).
-   - **Target Workspace Folder & Permissions**: Confirm the local folder path where files will be created and verified.
-4. **Interactive Confirmation Options**: Provide 1-click selectable options plus a free-form requirement reply box so the user can approve the plan or specify custom requirements effortlessly.
+### Stage 1 — Think First & Co-Curate Requirements (`awaiting_user_requirements`)
+1. **Never Generate from Templates or Jump Straight to Code**: When a user asks to build an application, tool, website, studio, API, or software project, first reason from first principles about the specific domain, algorithms, and system boundaries.
+2. **Complexity Sizing & Initial Phased Draft**: Size the project (`small` = 1 phase, `medium` = 2 phases, `large` = 3–4 phases) and draft a domain-specific phased roadmap.
+3. **Interactive Requirement Discovery**: Ask 3–5 targeted domain questions to gather the user's exact inputs, workflows, visual preferences, and workspace path so the plan is curated together.
 
-### Stage 2 — Workspace Folder & Permission Governance
-1. **Explicit Folder Access**: Respect the user's selected workspace directory via `FolderPermissionManager` (`create`, `edit`, `delete`, `run`, `execute`).
-2. **Real On-Disk Scaffolding**: Write all project files directly inside `<workspace>/<project_slug>/` with SHA-256 integrity tracking.
+### Stage 2 — Curated Multi-Phase Blueprint & Explicit Development Permission Gate (`awaiting_dev_permission`)
+1. **Incorporate User Inputs**: Synthesize all user answers and tweaks into a **Curated Engineering Plan** defining the exact domain engine class, action contracts, UI views/controls, and per-phase file deliverables.
+2. **Explicit Development Permission Gate**: **Never write a single file to disk before asking for and receiving explicit Development Permission** from the user. If the user asks for plan tweaks instead of granting permission, refine the plan again and re-confirm permission.
 
-### Stage 3 — Full-Stack Multi-File Implementation (Zero Pre-Filled Dummy Data)
-1. **Complete Multi-File Architecture**:
-   - `engine.py` — Pure-Python 3.11 domain engine with PEP-484 type annotations, explicit boundary guards, and `O(n)` / `O(log n)` complexity.
-   - `server.py` — Zero-dependency local HTTP REST server (`GET /api/state`, `POST /api/execute`, `POST /api/reset`, `GET /api/export`).
-   - `index.html`, `styles.css`, `app.js` — Responsive, accessible frontend studio with a 1-click 4-theme switcher (`🎨 Theme`), CSV & JSON export (`📊 CSV`, `⬇ JSON`), and live state telemetry.
-   - `tests/test_project.py` — Automated `unittest` suite covering core logic, boundary/empty inputs, and API contracts.
-   - `README.md` — Quickstart documentation and architecture overview.
-2. **Strictly Zero Pre-Filled Data**: All input fields, URL bars, and tables must start completely clean and empty—never hardcode dummy rows or pre-populated form values.
+### Stage 3 — Phased From-Scratch SLM Development & Autonomous Verification (`in_phased_development`)
+1. **Develop Big Apps Phase by Phase**:
+   - **Phase 1**: Synthesize core domain backend (`engine.py`), documentation (`README.md`), and unit tests (`tests/test_phase1.py`) with zero pre-filled dummy data; verify AST + engine contract + `unittest`.
+   - **Phase 2**: Synthesize standalone HTTP REST server (`server.py`) integrated with Phase 1's actual `engine.py` + integration tests (`tests/test_phase2.py`); verify round-trip execution.
+   - **Phase 3+**: Synthesize bespoke interactive frontend (`index.html`, `styles.css`, `app.js`) wired to `engine.py`'s exact actions and DOM IDs + end-to-end verification (`tests/test_project.py`); verify `node --check`, DOM ID alignment, zero pre-filled inputs, and full `unittest` suite.
+2. **Compiler/Test Self-Repair & User Phase Review**: Automatically repair any AST, JS syntax, DOM mismatch, or failing test via the local SLM, and pause between phases so the user can inspect each verified phase in the Split-Screen Canvas before proceeding.
 
-### Stage 4 — Sandbox Execution & Automated Verification
-1. **Deterministic Unittest Suite**: Execute `python3 -m unittest discover -s tests -p "test_*.py" -v` in an isolated subprocess and report pass/fail telemetry and execution latency.
-2. **Algorithmic & Snippet Verification**: For standalone coding or algorithm requests, verify AST syntax, runtime assertions, and edge-case guards (`n <= 0`, empty inputs, type safety) in the Plane-7 sandbox.
-
-### Stage 5 — Split-Screen Studio Canvas & Iterative In-Place Evolution
-1. **Live Studio Canvas**: Mount the built application live at `/projects/<project_slug>/index.html`, package a downloadable `<project_slug>.zip` archive, and open the **Split-Screen Code, Live Preview & Terminal Canvas**.
-2. **Conversational Iterative Edits**: When the user asks follow-up modifications (e.g., *"can you change its design"*, *"add CSV export"*, *"Modify [App]: ..."*), update the existing project files in place, re-verify `unittest`, and hot-reload the live canvas preview.
+### Stage 4 — Iterative SLM Refactoring (`completed`)
+1. Read actual workspace files on disk and synthesize requested enhancements or design updates via live SLM code generation + full test verification.

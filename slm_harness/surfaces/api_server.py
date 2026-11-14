@@ -253,6 +253,7 @@ def build_harness_chat_streaming_response(
     active_skills: Sequence[str] = (),
     max_tokens: int = 2400,
     reasoning_effort: str = "medium",
+    interaction_mode: str = "agent",
     clarification_choice: Optional[str] = None,
     client_surface: str = "desktop",
 ) -> StreamingResponse:
@@ -367,6 +368,7 @@ def build_harness_chat_streaming_response(
                 active_skills=active_skills,
                 max_tokens=max_tokens,
                 reasoning_effort=eff_norm,
+                interaction_mode=(interaction_mode or "agent").strip().lower(),
                 clarification_choice=clarification_choice,
                 client_surface=(client_surface or "desktop").strip().lower(),
             )
@@ -810,6 +812,7 @@ class HarnessChatRequest(BaseModel):
     json_schema: Optional[Dict[str, Any]] = None
     max_tokens: int = 2400
     reasoning_effort: str = "medium"
+    interaction_mode: str = "agent"
     clarification_choice: Optional[str] = None
     client_surface: str = "desktop"
 
@@ -930,6 +933,7 @@ def mount_harness_routes(app: FastAPI) -> None:
             active_skills=req.active_skills,
             max_tokens=req.max_tokens,
             reasoning_effort=req.reasoning_effort,
+            interaction_mode=req.interaction_mode,
             clarification_choice=req.clarification_choice,
             client_surface=req.client_surface,
         )
@@ -1973,6 +1977,7 @@ def mount_harness_routes(app: FastAPI) -> None:
     @app.post("/api/projects/{project_slug}/action")
     async def execute_built_project_action(project_slug: str, request: Request) -> Dict[str, Any]:
         import importlib.util
+        import inspect
         import sys
         from ..governance.policy import get_folder_permission_manager
 
@@ -1990,25 +1995,57 @@ def mount_harness_routes(app: FastAPI) -> None:
         mtime = os.path.getmtime(engine_path)
         cached = _built_engine_cache.get(engine_path)
         if cached and cached[0] == mtime:
-            inst = cached[1]
-            return await asyncio.to_thread(inst.handle_action, body)
+            handler_target = cached[1]
+            if callable(getattr(handler_target, "handle_action", None)):
+                return await asyncio.to_thread(handler_target.handle_action, body)
+            if callable(handler_target):
+                return await asyncio.to_thread(handler_target, body)
 
         mod_name = f"built_proj_{clean_slug}_engine"
         spec = importlib.util.spec_from_file_location(mod_name, engine_path)
         if spec and spec.loader:
             mod = importlib.util.module_from_spec(spec)
             sys.modules[mod_name] = mod
-            spec.loader.exec_module(mod)
-            cls_obj = (
-                getattr(mod, "AutomationTestEngine", None)
-                or getattr(mod, "CustomAppEngine", None)
-                or getattr(mod, "AppEngine", None)
-            )
-            if cls_obj is not None:
-                inst = cls_obj()
-                if hasattr(inst, "handle_action"):
+            added_sys_path = False
+            if proj_root not in sys.path:
+                sys.path.insert(0, proj_root)
+                added_sys_path = True
+            try:
+                spec.loader.exec_module(mod)
+            finally:
+                if added_sys_path and proj_root in sys.path:
+                    try:
+                        sys.path.remove(proj_root)
+                    except ValueError:
+                        pass
+
+            # Dynamically discover any domain-named Engine/Service class synthesized by the SLM exposing `handle_action`
+            candidate_classes = []
+            for attr_name, attr_obj in inspect.getmembers(mod, inspect.isclass):
+                if getattr(attr_obj, "__module__", "") != mod_name:
+                    continue
+                if callable(getattr(attr_obj, "handle_action", None)):
+                    priority = 0 if attr_name.lower().endswith(("engine", "service", "controller", "app")) else 1
+                    candidate_classes.append((priority, attr_name, attr_obj))
+            candidate_classes.sort(key=lambda item: (item[0], item[1]))
+
+            for _, _, cls_obj in candidate_classes:
+                try:
+                    inst = cls_obj()
+                except TypeError:
+                    try:
+                        inst = cls_obj(proj_root)
+                    except Exception:
+                        continue
+                if callable(getattr(inst, "handle_action", None)):
                     _built_engine_cache[engine_path] = (mtime, inst)
                     return await asyncio.to_thread(inst.handle_action, body)
+
+            mod_fn = getattr(mod, "handle_action", None)
+            if callable(mod_fn):
+                _built_engine_cache[engine_path] = (mtime, mod_fn)
+                return await asyncio.to_thread(mod_fn, body)
+
         raise HTTPException(status_code=500, detail=f"Unable to execute engine for {clean_slug}")
 
     @app.get("/projects/{project_slug}")

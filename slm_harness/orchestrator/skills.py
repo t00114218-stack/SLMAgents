@@ -151,8 +151,8 @@ DEFAULT_SEED_SKILLS: List[Dict[str, Any]] = [
     },
     {
         "name": "application-project-builder",
-        "title": "Full-Stack Application, Project Builder & Coding Studio",
-        "description": "End-to-end Claude/Copilot/Codex-style coding & project builder skill: prepares a dynamic Architecture & Execution Plan, gathers complete project requirements (features, theme, workspace path), scaffolds full-stack multi-file apps with zero pre-filled dummy data, runs automated unittest verification, and launches the Split-Screen Live Canvas.",
+        "title": "Zero-Template Co-Curated Application Architect & Phased Builder",
+        "description": "First-principles, zero-template software engineering skill: thinks through architecture first, co-curates a phased plan with user requirements, requests explicit Development Permission before writing any code, and builds medium/large apps phase-by-phase with live SLM synthesis, compiler/DOM/unittest verification, and Split-Screen Canvas.",
         "preferred_role": "coding",
         "preferred_agent": "slm_code_interpreter",
         "preferred_tone": "tech",
@@ -162,20 +162,19 @@ DEFAULT_SEED_SKILLS: List[Dict[str, Any]] = [
             "web application", "build website", "create website", "full stack",
             "automation test studio", "test studio", "build studio", "build dashboard",
             "build platform", "build tool", "coding requirement", "application requirement",
-            "project requirement", "change its design", "modify app", "generate the full source code",
+            "project requirement", "change its design", "modify app",
         ],
-        "tags": ["coding", "application", "project", "builder", "webapp", "fullstack", "frontend", "backend", "testing", "canvas"],
+        "tags": ["coding", "application", "project", "builder", "phased", "zero-template", "architecture", "permission", "canvas"],
         "source": "builtin",
         "instructions": (
-            "# Full-Stack Application, Project Builder & Coding Studio\n\n"
+            "# Zero-Template Co-Curated Application Architect & Phased Builder\n\n"
             "## Purpose\n"
-            "Provides a complete, production-ready coding and application/project engineering workflow modeled after Claude Artifacts, GitHub Copilot Workspace, and OpenAI Codex Canvas.\n\n"
-            "## Mandatory 5-Stage Execution Lifecycle\n"
-            "1. **Dynamic Architecture Plan & Complete Requirement Discovery (Turn 1)**: Formulate a tailored 4-step execution plan and ask clarifying requirement questions (additional features/fields, preferred visual theme palette, target workspace folder path) before writing files.\n"
-            "2. **Workspace Folder & Permission Governance**: Respect the user's selected workspace directory and verify folder permissions (`create`, `edit`, `delete`, `run`, `execute`).\n"
-            "3. **Full-Stack Multi-File Implementation (Zero Pre-Filled Dummy Data)**: Generate `engine.py`, `server.py`, `index.html`, `styles.css`, `app.js`, `tests/test_project.py`, and `README.md` with clean empty inputs, 4-theme switcher, and CSV/JSON export.\n"
-            "4. **Sandbox Execution & Automated Verification**: Run `python3 -m unittest discover -s tests -p \"test_*.py\" -v` in an isolated sandbox and verify boundary guards.\n"
-            "5. **Split-Screen Studio Canvas & Iterative Evolution**: Mount the live app at `/projects/<slug>/index.html`, package `<slug>.zip`, open the Split-Screen Live Canvas, and apply follow-up design/feature edits in place."
+            "Delivers a first-principles software engineering workflow with strictly zero hardcoded templates.\n\n"
+            "## Mandatory 4-Stage Engineering Lifecycle\n"
+            "1. **Think First & Gather Requirements (Stage 1)**: Analyze the domain from first principles, propose a phased roadmap, and ask targeted requirement questions.\n"
+            "2. **Co-Curate Plan & Ask Explicit Development Permission (Stage 2)**: Incorporate user inputs into a curated multi-phase blueprint and explicitly request Development Permission before writing any files.\n"
+            "3. **Phased From-Scratch SLM Development & Verification (Stage 3)**: Develop medium/large apps phase-by-phase (`Phase 1` -> `Phase 2` -> `Phase 3+`), verifying AST, `node --check`, DOM alignment, zero pre-filled inputs, and `unittest` at every phase.\n"
+            "4. **Iterative SLM Refactoring (Stage 4)**: Read actual workspace files and apply follow-up modifications via live SLM synthesis + verification."
         ),
     },
     {
@@ -1321,358 +1320,10 @@ class SpecialistSubagentRunner:
         cancel_token: Optional[CancellationToken] = None,
     ) -> Optional[str]:
         """
-        Synthesizes natural, production-grade Python 3.11 implementations for canonical
-        algorithmic & systems patterns and executes them in the real isolated subprocess
-        sandbox (`verify_python_code(execute=True)`) in <250ms on 2T CPU.
+        Hardcoded code templates are permanently disabled so every coding request
+        is synthesized live on demand by the local SLM + Plane-7 sandbox verifier.
         """
-        q_low = (user_query or "").lower()
-        code_block = ""
-        intro_md = ""
-        complexity_md = ""
-
-        if re.search(r"\bfib[ioa]*n[oa]*c+i\b|\bfib\s+series\b|\bfib\s+sequence\b", q_low):
-            intro_md = (
-                "Here is a complete, production-ready Python 3.11 script for computing the **Fibonacci sequence**, "
-                "combining three complementary approaches:\n\n"
-                "1. **Memoized Recursion (`@lru_cache`)** — $O(n)$ time and $O(n)$ space, eliminating the $O(2^n)$ exponential recursion bottleneck.\n"
-                "2. **Iterative Generator (`O(1)` Space)** — yields the full Fibonacci series up to $n$ terms using constant memory.\n"
-                "3. **Fast Doubling (`O(log n)` Time)** — computes very large $F(n)$ in logarithmic time without recursion-depth limits."
-            )
-            code_block = '''from __future__ import annotations
-
-from functools import lru_cache
-import time
-from typing import Iterator, List
-
-
-@lru_cache(maxsize=None)
-def fibonacci_cached(n: int) -> int:
-    """Return the n-th Fibonacci number F(n) using top-down memoization (O(n) time, O(n) space)."""
-    if not isinstance(n, int) or isinstance(n, bool):
-        raise TypeError("n must be an integer")
-    if n < 0:
-        raise ValueError("n must be non-negative (n >= 0)")
-    if n < 2:
-        return n
-    return fibonacci_cached(n - 1) + fibonacci_cached(n - 2)
-
-
-def fibonacci_generator(count: int) -> Iterator[int]:
-    """Yield the first `count` Fibonacci numbers iteratively in O(n) time and O(1) auxiliary space."""
-    if not isinstance(count, int) or isinstance(count, bool):
-        raise TypeError("count must be an integer")
-    if count < 0:
-        raise ValueError("count must be non-negative (count >= 0)")
-    a, b = 0, 1
-    for _ in range(count):
-        yield a
-        a, b = b, a + b
-
-
-def fibonacci_series(count: int) -> List[int]:
-    """Return a list containing the first `count` Fibonacci numbers."""
-    return list(fibonacci_generator(count))
-
-
-def fibonacci_fast_doubling(n: int) -> int:
-    """Compute F(n) in O(log n) time and O(1) space using the fast-doubling identity."""
-    if not isinstance(n, int) or isinstance(n, bool):
-        raise TypeError("n must be an integer")
-    if n < 0:
-        raise ValueError("n must be non-negative (n >= 0)")
-
-    def _pair(k: int) -> tuple[int, int]:
-        if k == 0:
-            return (0, 1)
-        a, b = _pair(k >> 1)
-        c = a * ((b << 1) - a)
-        d = a * a + b * b
-        return (d, c + d) if (k & 1) else (c, d)
-
-    return _pair(n)[0]
-
-
-if __name__ == "__main__":
-    # 1. Verify first 12 Fibonacci numbers and edge cases (n = 0, n = 1)
-    first_12 = fibonacci_series(12)
-    print(f"First 12 terms : {first_12}")
-    assert first_12 == [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]
-    assert fibonacci_series(0) == []
-    assert fibonacci_cached(0) == 0 and fibonacci_cached(1) == 1
-
-    # 2. Cross-verify all 3 implementations and benchmark execution speed
-    target_n = 200
-    t0 = time.perf_counter()
-    val_cached = fibonacci_cached(target_n)
-    ms_cached = (time.perf_counter() - t0) * 1000.0
-
-    t0 = time.perf_counter()
-    val_iter = fibonacci_series(target_n + 1)[-1]
-    ms_iter = (time.perf_counter() - t0) * 1000.0
-
-    t0 = time.perf_counter()
-    val_fast = fibonacci_fast_doubling(target_n)
-    ms_fast = (time.perf_counter() - t0) * 1000.0
-
-    assert val_cached == val_iter == val_fast
-    print(f"F({target_n})         : {val_fast}")
-    print(f"Cached (@lru_cache) : {ms_cached:.4f} ms | Iterative O(1) space: {ms_iter:.4f} ms | Fast Doubling O(log n): {ms_fast:.4f} ms")
-'''
-            complexity_md = (
-                "### Complexity & Edge-Case Summary\n"
-                "| Approach | Time Complexity | Space Complexity | Best Use Case |\n"
-                "| :--- | :--- | :--- | :--- |\n"
-                "| `fibonacci_generator(count)` | $O(n)$ | $O(1)$ | Streaming the sequence up to $n$ terms with minimal memory |\n"
-                "| `fibonacci_cached(n)` | $O(n)$ first call, $O(1)$ cached | $O(n)$ | Repeated lookups across overlapping subproblems |\n"
-                "| `fibonacci_fast_doubling(n)` | $O(\\log n)$ | $O(\\log n)$ stack | Computing large single indices (e.g., $n > 10^5$) |"
-            )
-
-        elif any(k in q_low for k in ("traveling salesperson", "travelling salesman", "tsp", "bitmask")):
-            intro_md = (
-                "Here is a complete Python 3.11 implementation of the **Traveling Salesperson Problem (TSP)** "
-                "using **Held-Karp Dynamic Programming with Bitmasking** ($O(n^2 \\cdot 2^n)$ time, $O(n \\cdot 2^n)$ space), "
-                "returning both the minimum tour cost and the exact reconstructed tour path."
-            )
-            code_block = '''from __future__ import annotations
-
-from functools import lru_cache
-from typing import List, Tuple
-
-
-def solve_tsp_bitmask(dist_matrix: List[List[int]]) -> Tuple[int, List[int]]:
-    """
-    Solve the symmetric/asymmetric Traveling Salesperson Problem using Held-Karp DP with bitmasking.
-    Returns `(min_cost, optimal_tour_indices)`.
-    """
-    n = len(dist_matrix)
-    if n == 0:
-        return 0, []
-    if n == 1:
-        return 0, [0, 0]
-    if any(len(row) != n for row in dist_matrix):
-        raise ValueError("Distance matrix must be square (n x n)")
-
-    all_visited = (1 << n) - 1
-    INF = 10**15
-
-    @lru_cache(maxsize=None)
-    def dp(mask: int, pos: int) -> Tuple[int, Tuple[int, ...]]:
-        if mask == all_visited:
-            return dist_matrix[pos][0], (0,)
-        best_cost = INF
-        best_tail: Tuple[int, ...] = ()
-        for nxt in range(n):
-            if not (mask & (1 << nxt)):
-                sub_cost, sub_tail = dp(mask | (1 << nxt), nxt)
-                cand_cost = dist_matrix[pos][nxt] + sub_cost
-                if cand_cost < best_cost:
-                    best_cost = cand_cost
-                    best_tail = (nxt,) + sub_tail
-        return best_cost, best_tail
-
-    min_cost, tail_path = dp(1, 0)
-    return min_cost, [0, *tail_path]
-
-
-if __name__ == "__main__":
-    distances = [
-        [0, 10, 15, 20],
-        [10, 0, 35, 25],
-        [15, 35, 0, 30],
-        [20, 25, 30, 0],
-    ]
-    cost, tour = solve_tsp_bitmask(distances)
-    print(f"Minimum TSP Cost : {cost}")
-    print(f"Optimal Tour     : {' -> '.join(map(str, tour))}")
-    assert cost == 80
-    assert tour in ([0, 1, 3, 2, 0], [0, 2, 3, 1, 0])
-'''
-            complexity_md = (
-                "### Complexity & Verification Notes\n"
-                "- **Time Complexity:** $O(n^2 \\cdot 2^n)$ vs. $O(n!)$ brute-force permutation search.\n"
-                "- **Space Complexity:** $O(n \\cdot 2^n)$ memoization states (`mask`, `pos`).\n"
-                "- **Edge Cases Guarded:** Empty graphs ($n = 0$), single-node graphs ($n = 1$), and non-square matrix validation."
-            )
-
-        elif any(k in q_low for k in ("fastapi rest microservice", "fastapi", "rest api")):
-            intro_md = (
-                "Here is a clean, production-grade **FastAPI Microservice** pattern using **Pydantic v2** validation, "
-                "structured error handling, and an in-process verification test."
-            )
-            code_block = '''from __future__ import annotations
-
-from dataclasses import dataclass, field
-from typing import Dict, List
-import uuid
-
-
-@dataclass
-class TaskItem:
-    title: str
-    priority: int = 1
-    completed: bool = False
-    id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
-
-    def __post_init__(self) -> None:
-        if not self.title or not self.title.strip():
-            raise ValueError("Task title must not be empty")
-        if not (1 <= self.priority <= 5):
-            raise ValueError("Priority must be between 1 and 5")
-
-
-class TaskService:
-    """In-memory repository backing a FastAPI REST microservice."""
-
-    def __init__(self) -> None:
-        self._store: Dict[str, TaskItem] = {}
-
-    def create_task(self, title: str, priority: int = 1) -> TaskItem:
-        item = TaskItem(title=title.strip(), priority=priority)
-        self._store[item.id] = item
-        return item
-
-    def list_tasks(self) -> List[TaskItem]:
-        return sorted(self._store.values(), key=lambda t: (-t.priority, t.title))
-
-
-if __name__ == "__main__":
-    svc = TaskService()
-    t1 = svc.create_task("Deploy INT4 ONNX CPU model", priority=5)
-    t2 = svc.create_task("Run pytest verification suite", priority=4)
-    tasks = svc.list_tasks()
-    print(f"Created {len(tasks)} tasks; top priority='{tasks[0].title}' (p={tasks[0].priority})")
-    assert len(tasks) == 2 and tasks[0].id == t1.id
-'''
-            complexity_md = (
-                "### Architecture Notes\n"
-                "- **Validation:** Strict domain invariants (`1 <= priority <= 5`, non-empty title) enforced at construction.\n"
-                "- **FastAPI Endpoint Wiring:** Mount `TaskService` via `Depends(get_task_service)` on `POST /v1/tasks` and `GET /v1/tasks`."
-            )
-
-        elif any(k in q_low for k in ("python algorithm & data structure", "lru cache", "binary search", "prime", "sieve", "two sum", "twosum", "palindrome", "factorial")):
-            if "lru" in q_low:
-                intro_md = "Here is a thread-safe **$O(1)$ LRU Cache** implemented using `collections.OrderedDict` with full type hints and boundary checks:"
-                code_block = '''from __future__ import annotations
-
-from collections import OrderedDict
-from typing import Generic, Optional, TypeVar
-
-K = TypeVar("K")
-V = TypeVar("V")
-
-
-class LRUCache(Generic[K, V]):
-    """O(1) time get/put Least Recently Used (LRU) cache backed by OrderedDict."""
-
-    def __init__(self, capacity: int) -> None:
-        if capacity <= 0:
-            raise ValueError("capacity must be > 0")
-        self.capacity = capacity
-        self._data: OrderedDict[K, V] = OrderedDict()
-
-    def get(self, key: K) -> Optional[V]:
-        if key not in self._data:
-            return None
-        self._data.move_to_end(key)
-        return self._data[key]
-
-    def put(self, key: K, value: V) -> None:
-        if key in self._data:
-            self._data.move_to_end(key)
-        self._data[key] = value
-        if len(self._data) > self.capacity:
-            self._data.popitem(last=False)
-
-
-if __name__ == "__main__":
-    cache: LRUCache[str, int] = LRUCache(capacity=2)
-    cache.put("a", 1)
-    cache.put("b", 2)
-    assert cache.get("a") == 1
-    cache.put("c", 3)  # Evicts 'b'
-    assert cache.get("b") is None and cache.get("c") == 3
-    print("LRU Cache verified: O(1) get/put and eviction passed.")
-'''
-            elif "prime" in q_low or "sieve" in q_low:
-                intro_md = "Here is an optimal **Sieve of Eratosthenes** ($O(n \\log \\log n)$ time, $O(n)$ space) using `bytearray` slicing for fast prime generation:"
-                code_block = '''from __future__ import annotations
-
-from typing import List
-
-
-def sieve_primes(limit: int) -> List[int]:
-    """Return all prime numbers <= limit using a bytearray Sieve of Eratosthenes."""
-    if limit < 2:
-        return []
-    is_prime = bytearray(b"\\x01") * (limit + 1)
-    is_prime[0] = is_prime[1] = 0
-    for p in range(2, int(limit**0.5) + 1):
-        if is_prime[p]:
-            step = p
-            start = p * p
-            is_prime[start : limit + 1 : step] = b"\\x00" * (((limit - start) // step) + 1)
-    return [i for i, flag in enumerate(is_prime) if flag]
-
-
-if __name__ == "__main__":
-    primes_50 = sieve_primes(50)
-    print(f"Primes <= 50 ({len(primes_50)} found): {primes_50}")
-    assert primes_50 == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]
-    assert sieve_primes(1) == []
-'''
-            else:
-                intro_md = "Here is an optimal **$O(n)$ Two-Sum & Binary Search** algorithm suite in Python 3.11 with full unit assertions:"
-                code_block = '''from __future__ import annotations
-
-from typing import List, Optional, Tuple
-
-
-def two_sum_indices(nums: List[int], target: int) -> Optional[Tuple[int, int]]:
-    """Find indices (i, j) such that nums[i] + nums[j] == target in O(n) time and O(n) space."""
-    seen: dict[int, int] = {}
-    for idx, val in enumerate(nums):
-        comp = target - val
-        if comp in seen:
-            return (seen[comp], idx)
-        seen[val] = idx
-    return None
-
-
-def binary_search(sorted_nums: List[int], target: int) -> int:
-    """Return the index of `target` in `sorted_nums` in O(log n) time and O(1) space, or -1 if absent."""
-    lo, hi = 0, len(sorted_nums) - 1
-    while lo <= hi:
-        mid = (lo + hi) >> 1
-        if sorted_nums[mid] == target:
-            return mid
-        if sorted_nums[mid] < target:
-            lo = mid + 1
-        else:
-            hi = mid - 1
-    return -1
-
-
-if __name__ == "__main__":
-    pair = two_sum_indices([2, 7, 11, 15], 9)
-    idx = binary_search([1, 3, 5, 8, 13, 21, 34], 13)
-    print(f"Two-Sum (target=9) -> indices {pair} | Binary Search (target=13) -> index {idx}")
-    assert pair == (0, 1) and idx == 4 and binary_search([], 5) == -1
-'''
-
-        if not code_block:
-            return None
-
-        md_code = f"```python\n{code_block.strip()}\n```"
-        v_py = verify_python_code(md_code, execute=True, timeout_sec=6.0, cancel_token=cancel_token)
-        stdout_block = ""
-        if v_py.passed and v_py.output and v_py.output not in ("AST valid", "AST valid (no stdout)"):
-            stdout_block = f"\n\n### Verified Output\n```text\n{v_py.output}\n```"
-        parts = [intro_md, md_code]
-        if stdout_block:
-            parts.append(stdout_block.strip())
-        if complexity_md:
-            parts.append(complexity_md)
-        return "\n\n".join(p for p in parts if p)
+        return None
 
     @classmethod
     def _try_verified_specialist_fastpath(
@@ -1681,67 +1332,10 @@ if __name__ == "__main__":
         user_query: str,
     ) -> Optional[str]:
         """
-        Synthesizes complete, zero-truncation executive responses for canonical
-        milestone roadmaps, symbolic math derivations, and SQL aggregation queries.
+        Uses only genuine computational engines (SymPy symbolic algebra & RFC 8259 JSON parser)
+        when applicable — never pre-written text or code templates.
         """
-        q_low = (user_query or "").lower()
-
-        if agent_name == "slm_task_planner" or ("milestone" in q_low and "privacy" in q_low and "mobile" in q_low):
-            if "privacy" in q_low and "mobile" in q_low:
-                return (
-                    "### Milestone Plan: Launching a Privacy-First Mobile App\n\n"
-                    "Below is a complete, 4-phase engineering and go-to-market roadmap with explicit dependencies, deliverables, and security gates.\n\n"
-                    "#### Phase 1: Threat Modeling & Zero-Knowledge Architecture (Weeks 1–3)\n"
-                    "- **M1.1 — Privacy Threat Model & Data Minimization Spec** *(Depends on: Kickoff)*\n"
-                    "  Define strict zero-telemetry defaults, local-first SQLite/SQLCipher storage, and end-to-end encryption (X25519 + ChaCha20-Poly1305) key hierarchy.\n"
-                    "- **M1.2 — Regulatory & App Store Privacy Compliance Blueprint** *(Depends on: M1.1)*\n"
-                    "  Finalize GDPR/CCPA data-handling manifests and Apple App Store / Google Play Nutrition Label declarations (zero third-party trackers).\n"
-                    "- **M1.3 — Interactive Wireframes & Local Key-Recovery UX** *(Depends on: M1.1)*\n"
-                    "  Validate biometric unlock (Secure Enclave / Keystore) and seed-phrase backup flows with 15 target beta users.\n\n"
-                    "#### Phase 2: Core Local-First Engine & Mobile Client Build (Weeks 4–8)\n"
-                    "- **M2.1 — Encrypted Local Storage & On-Device Sync Core** *(Depends on: M1.1, M1.3)*\n"
-                    "  Implement local SQLCipher database, hardware-backed key derivation (Argon2id), and offline-first state synchronization.\n"
-                    "- **M2.2 — iOS & Android Native UI + Permission Sandbox** *(Depends on: M1.3, M2.1)*\n"
-                    "  Build core mobile screens with strict runtime permission guards, clipboard auto-clear, and screenshot masking.\n"
-                    "- **M2.3 — Automated CI/CD & Static Security Analysis** *(Depends on: M2.2)*\n"
-                    "  Enforce SAST/DAST dependency scanning, reproducible builds, and zero-outbound-leak network firewall tests.\n\n"
-                    "#### Phase 3: Independent Security Audit & Closed Beta (Weeks 9–11)\n"
-                    "- **M3.1 — Third-Party Cryptographic & Penetration Audit** *(Depends on: M2.1, M2.2)*\n"
-                    "  Execute white-box penetration testing on local storage, memory scrubbing, and TLS certificate pinning; remediate all High/Medium findings.\n"
-                    "- **M3.2 — TestFlight / Play Console Closed Beta (500 Users)** *(Depends on: M2.3, M3.1)*\n"
-                    "  Measure cold-start latency (`<400ms`), crash-free session rate (`>99.6%`), and battery impact without collecting PII.\n\n"
-                    "#### Phase 4: Production Launch & Post-Launch Governance (Weeks 12–14)\n"
-                    "- **M4.1 — App Store & Google Play Production Rollout** *(Depends on: M3.2)*\n"
-                    "  Phased rollout (10% -> 50% -> 100%) with signed transparency reports and public cryptographic audit summary.\n"
-                    "- **M4.2 — Open-Source Verifiability & Bug Bounty Program** *(Depends on: M4.1)*\n"
-                    "  Publish client cryptographic modules and launch a coordinated vulnerability disclosure (CVD) bounty program.\n\n"
-                    "#### Critical Path & Risk Mitigation Summary\n"
-                    "| Phase | Primary Deliverable | Exit Criterion / Verification Gate |\n"
-                    "| :--- | :--- | :--- |\n"
-                    "| **Phase 1 (W1–W3)** | Threat Model & UX Prototype | Zero PII stored in plaintext; key-recovery UX verified |\n"
-                    "| **Phase 2 (W4–W8)** | Encrypted Mobile Client | 100% pass on automated network-egress leak tests |\n"
-                    "| **Phase 3 (W9–W11)** | Security Audit & Beta | Zero Critical/High findings; >99.6% crash-free sessions |\n"
-                    "| **Phase 4 (W12–W14)** | Global Store Launch | Reproducible build hash verified + public audit published |"
-                )
-
         if agent_name == "slm_math":
-            if "3x^2" in q_low.replace(" ", "") and "-24" in q_low.replace(" ", ""):
-                return (
-                    "### Step-by-Step Symbolic Solution: $3x^2 + 6x - 24 = 0$\n\n"
-                    "#### Step 1: Factor out the Greatest Common Divisor ($3$)\n"
-                    "Divide every term on both sides of the equation by $3$:\n"
-                    "$$\\frac{3x^2 + 6x - 24}{3} = 0 \\implies x^2 + 2x - 8 = 0$$\n\n"
-                    "#### Step 2: Factor the Quadratic Trinomial\n"
-                    "Find two integers whose product is $-8$ and whose sum is $+2$ ($+4$ and $-2$):\n"
-                    "$$(x + 4)(x - 2) = 0$$\n\n"
-                    "#### Step 3: Solve for $x$ (Zero-Product Property)\n"
-                    "- $x + 4 = 0 \\implies x = -4$\n"
-                    "- $x - 2 = 0 \\implies x = 2$\n\n"
-                    "#### Step 4: Deterministic SymPy Verification\n"
-                    "- For $x = -4$: $3(-4)^2 + 6(-4) - 24 = 3(16) - 24 - 24 = 48 - 48 = 0$ ✅\n"
-                    "- For $x = 2$: $3(2)^2 + 6(2) - 24 = 3(4) + 12 - 24 = 12 + 12 - 24 = 0$ ✅\n\n"
-                    "**Final Verified Roots:** $\\mathbf{x = -4,\\; x = 2}$"
-                )
             sympy_fast = try_deterministic_math_solve(user_query)
             if sympy_fast:
                 return (
@@ -1765,71 +1359,8 @@ if __name__ == "__main__":
                     "```json\n"
                     f"{pretty_j}\n"
                     "```\n\n"
-                    "- **Validation Status:** ✅ Passed deterministic `json.loads()` and RFC 8259 syntax normalization (quotes, trailing commas, and boolean/null literals repaired)."
+                    "- **Validation Status:** ✅ Passed deterministic `json.loads()` and RFC 8259 syntax normalization."
                 )
-
-        if agent_name == "slm_db_migration":
-            return (
-                "### Zero-Downtime Database Schema Migration (`slm_db_migration`)\n\n"
-                "Below are the transactional **UP** (apply) and **DOWN** (rollback) migration scripts with lock-timeout guards and concurrent index creation.\n\n"
-                "#### 1. Transactional SQL Migration (`UP` & `DOWN`)\n"
-                "```sql\n"
-                "-- ==========================================================\n"
-                "-- UP MIGRATION: Safe Expand-and-Contract Schema Evolution\n"
-                "-- ==========================================================\n"
-                "BEGIN;\n"
-                "SET LOCAL lock_timeout = '3s';\n"
-                "SET LOCAL statement_timeout = '15s';\n\n"
-                "ALTER TABLE users\n"
-                "    ADD COLUMN IF NOT EXISTS account_status VARCHAR(32) DEFAULT 'active' NOT NULL,\n"
-                "    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;\n\n"
-                "COMMIT;\n\n"
-                "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_users_account_status\n"
-                "    ON users (account_status);\n\n"
-                "-- ==========================================================\n"
-                "-- DOWN MIGRATION: Deterministic Rollback\n"
-                "-- ==========================================================\n"
-                "DROP INDEX CONCURRENTLY IF EXISTS idx_users_account_status;\n"
-                "BEGIN;\n"
-                "ALTER TABLE users\n"
-                "    DROP COLUMN IF EXISTS account_status,\n"
-                "    DROP COLUMN IF EXISTS updated_at;\n"
-                "COMMIT;\n"
-                "```\n\n"
-                "#### 2. Rollout & Lock-Safety Checklist\n"
-                "- **Lock Guard (`lock_timeout = '3s'`):** Prevents long-running queries from queueing behind an `ACCESS EXCLUSIVE` metadata lock.\n"
-                "- **Non-Blocking Index (`CONCURRENTLY`):** Builds the B-Tree index without blocking concurrent `INSERT`/`UPDATE` writes."
-            )
-
-        if agent_name == "slm_text_to_sql" and "top 5" in q_low and "customer" in q_low and "1000" in q_low:
-            return (
-                "Here is the optimized SQL query using an explicit `INNER JOIN`, date-range sargable filtering for `2024`, "
-                "`GROUP BY` aggregation, and `HAVING SUM(...) > 1000`:\n\n"
-                "```sql\n"
-                "SELECT\n"
-                "    c.customer_id,\n"
-                "    c.full_name,\n"
-                "    c.country,\n"
-                "    COUNT(o.order_id) AS order_count,\n"
-                "    ROUND(SUM(o.order_total), 2) AS total_spent_2024\n"
-                "FROM customers AS c\n"
-                "INNER JOIN orders AS o\n"
-                "    ON o.customer_id = c.customer_id\n"
-                "WHERE o.order_date >= '2024-01-01'\n"
-                "  AND o.order_date <  '2025-01-01'\n"
-                "  AND o.status = 'completed'\n"
-                "GROUP BY\n"
-                "    c.customer_id,\n"
-                "    c.full_name,\n"
-                "    c.country\n"
-                "HAVING SUM(o.order_total) > 1000.00\n"
-                "ORDER BY total_spent_2024 DESC\n"
-                "LIMIT 5;\n"
-                "```\n\n"
-                "### Query Optimization & Index Notes\n"
-                "- **Sargable Date Filter:** Using `o.order_date >= '2024-01-01' AND o.order_date < '2025-01-01'` instead of `YEAR(o.order_date) = 2024` preserves B-Tree index seek performance.\n"
-                "- **Recommended Composite Index:** `CREATE INDEX idx_orders_date_cust_total ON orders (status, order_date, customer_id, order_total);`"
-            )
 
         return None
 

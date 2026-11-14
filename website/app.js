@@ -2808,6 +2808,26 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
     if (meta && meta.clarification && Array.isArray(meta.clarification.options) && meta.clarification.options.length > 0) {
       const cl = meta.clarification;
       const origQ = encodeURIComponent(cl.original_query || "");
+      const fallbackChoiceEnc = encodeURIComponent(cl.options[0] || "Curate the plan with my inputs");
+      const stage = cl.lifecycle_stage || "";
+      const inputPlaceholder = cl.input_placeholder || (
+        stage === "awaiting_user_requirements"
+          ? "Type your domain requirements, custom features, or workspace path to co-curate the plan..."
+          : stage === "awaiting_dev_permission"
+            ? "Type any plan refinements here, or click Grant Development Permission above..."
+            : stage === "in_phased_development"
+              ? "Type feedback on this phase, or click Proceed to Next Phase above..."
+              : "Or type your requirements / plan notes..."
+      );
+      const submitBtnLabel = cl.submit_label || (
+        stage === "awaiting_user_requirements"
+          ? "Curate Plan with My Inputs →"
+          : stage === "awaiting_dev_permission"
+            ? "Update Plan / Reply →"
+            : stage === "in_phased_development"
+              ? "Send Phase Feedback / Continue →"
+              : "Submit Reply →"
+      );
       const customInputId = "plan-custom-input-" + Math.random().toString(36).slice(2, 9);
       const cCard = document.createElement("div");
       cCard.className = "clarify-chips-card";
@@ -2819,12 +2839,12 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
       cCard.innerHTML = `
         <div class="clarify-card-header">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>${escapeHtmlSafe(cl.question || "Does this plan look good to you, or would you like to tweak anything before I start?")}</span>
+          <span>${escapeHtmlSafe(cl.question || "How would you like to shape or proceed with this plan?")}</span>
         </div>
         <div class="clarify-options-row">${chipsHtml}</div>
         <div style="display:flex; gap:8px; margin-top:10px; align-items:center;">
-          <input type="text" id="${customInputId}" placeholder="Or type any tweaks / notes (e.g. 'use pytest', 'add logging')..." style="flex:1; padding:7px 11px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.03); font-size:12.5px; color:inherit; outline:none;" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitCustomPlanConfirmation(decodeURIComponent('${origQ}'), '${customInputId}', this);}" />
-          <button type="button" class="btn-clarify-chip" style="background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border:none; font-weight:600; padding:7px 13px;" onclick="submitCustomPlanConfirmation(decodeURIComponent('${origQ}'), '${customInputId}', this)">Confirm &amp; Move Forward →</button>
+          <input type="text" id="${customInputId}" placeholder="${escapeHtmlSafe(inputPlaceholder)}" style="flex:1; padding:7px 11px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.03); font-size:12.5px; color:inherit; outline:none;" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitCustomPlanConfirmation(decodeURIComponent('${origQ}'), '${customInputId}', this, decodeURIComponent('${fallbackChoiceEnc}'));}" />
+          <button type="button" class="btn-clarify-chip" style="background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border:none; font-weight:600; padding:7px 13px;" onclick="submitCustomPlanConfirmation(decodeURIComponent('${origQ}'), '${customInputId}', this, decodeURIComponent('${fallbackChoiceEnc}'))">${escapeHtmlSafe(submitBtnLabel)}</button>
         </div>
       `;
       body.appendChild(cCard);
@@ -2842,6 +2862,12 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
         return `<button type="button" onclick="(function(){const d=JSON.parse(decodeURIComponent('${soJson}')); if(window.openAgenticCodeCanvas){window.openAgenticCodeCanvas(d,'code'); setTimeout(()=>{if(window.loadCanvasFileContent&&d.project_dir){window.loadCanvasFileContent(d.project_dir,'${safePath}'); if(window.loadCanvasFileTree)window.loadCanvasFileTree(d.project_dir,'${safePath}');}},120);}})()" style="padding:4px 9px; border-radius:6px; border:1px solid rgba(99,102,241,0.3); background:rgba(99,102,241,0.08); color:#4f46e5; font-size:11px; font-weight:600; font-family:'JetBrains Mono',monospace; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">📄 ${escapeHtmlSafe(fPath)}${fLines}</button>`;
       }).join("");
 
+      const statusBadgeText = so.iterative_edit
+        ? "✨ Updated Live"
+        : (so.lifecycle_stage === "in_phased_development"
+            ? `⚡ Phase ${so.completed_phase || 1}/${so.total_phases || 2} Verified`
+            : "✅ All Phases Built & Verified");
+
       const canvasCard = document.createElement("div");
       canvasCard.className = "agentic-artifact-workspace-card";
       canvasCard.style.cssText = "margin-top:12px; padding:13px 15px; border-radius:12px; border:1px solid rgba(99,102,241,0.35); background:linear-gradient(135deg, rgba(79,70,229,0.07), rgba(14,165,233,0.06)); display:flex; flex-direction:column; gap:10px;";
@@ -2850,10 +2876,10 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981; display:inline-block;"></span>
             <strong style="font-size:12.5px; color:var(--text-primary);">${escapeHtmlSafe(so.project_name || "Live App Workspace")}</strong>
-            <span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); color:#059669; font-weight:700;">${so.iterative_edit ? "✨ Updated Live" : "✅ Built & Verified"}</span>
+            <span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); color:#059669; font-weight:700;">${escapeHtmlSafe(statusBadgeText)}</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'preview')" style="padding:6px 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(79,70,229,0.28);">👁️ Live App Preview</button>
+            ${so.live_url ? `<button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'preview')" style="padding:6px 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(79,70,229,0.28);">👁️ Live App Preview</button>` : ""}
             <button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'code')" style="padding:6px 12px; border-radius:8px; border:1px solid rgba(99,102,241,0.35); background:rgba(99,102,241,0.1); color:#4f46e5; font-size:11.5px; font-weight:700; cursor:pointer;">📝 Edit Source Code</button>
             <button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'terminal')" style="padding:6px 11px; border-radius:8px; border:1px solid rgba(16,185,129,0.35); background:rgba(16,185,129,0.1); color:#059669; font-size:11.5px; font-weight:700; cursor:pointer;">🐚 Terminal &amp; Tests</button>
             ${so.live_url ? `<a href="${escapeHtmlSafe(so.live_url)}" target="_blank" rel="noopener" style="padding:6px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.04); color:var(--text-secondary); font-size:11.5px; font-weight:600; text-decoration:none;">↗ Pop Out</a>` : ""}
@@ -3737,10 +3763,21 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
       let cleanMsg = message;
       let forcedMode = "";
       let selectedEffort = window.currentReasoningEffort || localStorage.getItem("slm_reasoning_effort") || "medium";
+      let selectedHarnessMode = window.currentHarnessInteractionMode || localStorage.getItem("slm_harness_interaction_mode") || "agent";
       let webSearchFlag = window.isWebSearchEnabled !== false;
-      if (cleanMsg.toLowerCase().startsWith("/plan ")) {
+      if (cleanMsg.toLowerCase().startsWith("/ask ")) {
+        cleanMsg = cleanMsg.slice(5).trim();
+        selectedHarnessMode = "ask";
+        setHarnessInteractionMode("ask");
+      } else if (cleanMsg.toLowerCase().startsWith("/plan ")) {
         cleanMsg = cleanMsg.slice(6).trim();
+        selectedHarnessMode = "plan";
         forcedMode = "plan_dag";
+        setHarnessInteractionMode("plan");
+      } else if (cleanMsg.toLowerCase().startsWith("/agent ")) {
+        cleanMsg = cleanMsg.slice(7).trim();
+        selectedHarnessMode = "agent";
+        setHarnessInteractionMode("agent");
       } else if (cleanMsg.toLowerCase().startsWith("/web ")) {
         cleanMsg = cleanMsg.slice(5).trim();
         webSearchFlag = true;
@@ -3774,6 +3811,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         design_tone: selectedDesignTone,
         active_skills: Array.from(window.pinnedSkillsSet || []),
         reasoning_effort: selectedEffort,
+        interaction_mode: selectedHarnessMode,
         clarification_choice: clarificationChoice || null,
         client_surface: isDesktopSurface ? "desktop" : "web",
         use_harness: true,
@@ -4135,9 +4173,12 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         finalPayload.structured_output.clarification_needed
       ) {
         accumulatedClarification = {
-          question: finalPayload.structured_output.question || "Does this plan look good to you?",
+          question: finalPayload.structured_output.question || "How would you like to shape or proceed with this plan?",
           options: finalPayload.structured_output.options || [],
-          original_query: finalPayload.structured_output.original_query || cleanMsg
+          original_query: finalPayload.structured_output.original_query || cleanMsg,
+          input_placeholder: finalPayload.structured_output.input_placeholder || "",
+          submit_label: finalPayload.structured_output.submit_label || "",
+          lifecycle_stage: finalPayload.structured_output.lifecycle_stage || ""
         };
       }
 
@@ -4191,7 +4232,8 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         }
         appendMessageElementToViewport("assistant", assistantMsg.text, [], assistantMsg.routedAgent, assistantMsg.thoughts, true, turnMeta);
         if (turnMeta.structured_output && turnMeta.structured_output.project_dir && typeof window.openAgenticCodeCanvas === "function") {
-          window.openAgenticCodeCanvas(turnMeta.structured_output, "preview");
+          const preferredCanvasTab = turnMeta.structured_output.canvas_tab || (turnMeta.structured_output.live_url ? "preview" : "code");
+          window.openAgenticCodeCanvas(turnMeta.structured_output, preferredCanvasTab);
         }
         const liveBadge = document.getElementById("chat-current-agent-text");
         if (liveBadge) liveBadge.textContent = `Routed: ${assistantMsg.routedAgent}`;
@@ -4655,11 +4697,59 @@ function setReasoningEffort(effort) {
 }
 window.setReasoningEffort = setReasoningEffort;
 
+function setHarnessInteractionMode(mode) {
+  const valid = ["ask", "plan", "agent"].includes(mode) ? mode : "agent";
+  window.currentHarnessInteractionMode = valid;
+  localStorage.setItem("slm_harness_interaction_mode", valid);
+  document.querySelectorAll(".btn-harness-mode-pill").forEach(btn => {
+    const isActive = btn.getAttribute("data-harness-mode") === valid;
+    btn.classList.toggle("active", isActive);
+    if (isActive) {
+      if (valid === "ask") {
+        btn.style.background = "#0284c7";
+        btn.style.color = "#ffffff";
+      } else if (valid === "plan") {
+        btn.style.background = "#4f46e5";
+        btn.style.color = "#ffffff";
+      } else {
+        btn.style.background = "#0f172a";
+        btn.style.color = "#ffffff";
+      }
+      btn.style.fontWeight = "700";
+      btn.style.boxShadow = "0 1px 3px rgba(15,23,42,0.18)";
+    } else {
+      btn.style.background = "transparent";
+      btn.style.color = "#475569";
+      btn.style.fontWeight = "600";
+      btn.style.boxShadow = "none";
+    }
+  });
+  const textarea = document.getElementById("chat-text-input");
+  if (textarea) {
+    if (valid === "ask") {
+      textarea.placeholder = "Ask Mode (Read-Only): Explore files, ask questions, or review architecture (never edits disk)...";
+    } else if (valid === "plan") {
+      textarea.placeholder = "Plan Mode: Describe what to build — Harness will think, gather requirements & co-curate a phased plan...";
+    } else {
+      textarea.placeholder = "Agent Mode (Full Harness): Build apps phase-by-phase (Plan -> Permission -> Code -> Verify) or type /...";
+    }
+  }
+  const hudMap = {
+    ask: "Harness: Ask Mode (Read-Only)",
+    plan: "Harness: Plan Mode (Blueprint)",
+    agent: "Harness: Agent Mode (Full Power)"
+  };
+  updateHarnessTelemetryPill(hudMap[valid] || "CPU Ready");
+}
+window.setHarnessInteractionMode = setHarnessInteractionMode;
+
 document.addEventListener("DOMContentLoaded", () => {
   const savedEffort = localStorage.getItem("slm_reasoning_effort") || "medium";
   document.querySelectorAll(".btn-reasoning-pill").forEach(btn => {
     btn.classList.toggle("active", btn.getAttribute("data-effort") === savedEffort);
   });
+  const savedHarnessMode = localStorage.getItem("slm_harness_interaction_mode") || "agent";
+  setHarnessInteractionMode(savedHarnessMode);
 });
 
 function renderInlinePlanCard(reqId, planSteps, reasoningEffort) {
@@ -4671,16 +4761,18 @@ function selectPlanClarificationOption(originalQuery, chosenOption, btnEl) {
   if (!chosenOption) return;
   const card = btnEl ? btnEl.closest(".clarify-chips-card") : null;
   if (card) {
-    card.innerHTML = `<div class="clarify-card-header">✓ Confirmed: <strong>${escapeHtmlSafe(chosenOption)}</strong></div>`;
+    card.innerHTML = `<div class="clarify-card-header">✓ Selected: <strong>${escapeHtmlSafe(chosenOption)}</strong></div>`;
   }
-  const msgToSend = originalQuery ? originalQuery : chosenOption;
-  handleChatSubmit(null, msgToSend, chosenOption);
+  if (/grant\s+development\s+permission|switch\s+to\s+agent\s+mode|proceed\s+to\s+phase|develop\s+all\s+remaining\s+phases/i.test(chosenOption)) {
+    setHarnessInteractionMode("agent");
+  }
+  handleChatSubmit(null, chosenOption, chosenOption);
 }
 window.selectPlanClarificationOption = selectPlanClarificationOption;
 
-function submitCustomPlanConfirmation(originalQuery, inputId, btnEl) {
+function submitCustomPlanConfirmation(originalQuery, inputId, btnEl, fallbackOption) {
   const inputEl = inputId ? document.getElementById(inputId) : null;
-  const customNote = (inputEl && inputEl.value ? inputEl.value.trim() : "") || "✅ Looks great — go ahead and build it!";
+  const customNote = (inputEl && inputEl.value ? inputEl.value.trim() : "") || fallbackOption || "Curate the plan with my inputs";
   selectPlanClarificationOption(originalQuery, customNote, btnEl);
 }
 window.submitCustomPlanConfirmation = submitCustomPlanConfirmation;
@@ -4860,6 +4952,26 @@ function renderInlineClarificationCard(reqId, runId, payload) {
   const origQuery = encodeURIComponent(payload.original_query || "");
   const customInputId = "plan-custom-live-" + Math.random().toString(36).slice(2, 9);
   const options = Array.isArray(payload.options) ? payload.options : [];
+  const fallbackChoiceEnc = encodeURIComponent(options[0] || "Curate the plan with my inputs");
+  const stage = payload.lifecycle_stage || "";
+  const inputPlaceholder = payload.input_placeholder || (
+    stage === "awaiting_user_requirements"
+      ? "Type your domain requirements, custom features, or workspace path to co-curate the plan..."
+      : stage === "awaiting_dev_permission"
+        ? "Type any plan refinements here, or click Grant Development Permission above..."
+        : stage === "in_phased_development"
+          ? "Type feedback on this phase, or click Proceed to Next Phase above..."
+          : "Or type your requirements / plan notes..."
+  );
+  const submitBtnLabel = payload.submit_label || (
+    stage === "awaiting_user_requirements"
+      ? "Curate Plan with My Inputs →"
+      : stage === "awaiting_dev_permission"
+        ? "Update Plan / Reply →"
+        : stage === "in_phased_development"
+          ? "Send Phase Feedback / Continue →"
+          : "Submit Reply →"
+  );
   const card = document.createElement("div");
   card.className = "clarify-chips-card";
   const chipsHtml = options.map((opt, idx) => {
@@ -4873,12 +4985,12 @@ function renderInlineClarificationCard(reqId, runId, payload) {
   card.innerHTML = `
     <div class="clarify-card-header">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-      <span>${escapeHtmlSafe(payload.question || "Does this plan look good to you, or would you like to tweak anything before I start?")}</span>
+      <span>${escapeHtmlSafe(payload.question || "How would you like to shape or proceed with this plan?")}</span>
     </div>
     <div class="clarify-options-row">${chipsHtml}</div>
     <div style="display:flex; gap:8px; margin-top:10px; align-items:center;">
-      <input type="text" id="${customInputId}" placeholder="Or type any tweaks / notes (e.g. 'use pytest', 'add logging')..." style="flex:1; padding:7px 11px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.03); font-size:12.5px; color:inherit; outline:none;" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitCustomPlanConfirmation(decodeURIComponent('${origQuery}'), '${customInputId}', this);}" />
-      <button type="button" class="btn-clarify-chip" style="background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border:none; font-weight:600; padding:7px 13px;" onclick="submitCustomPlanConfirmation(decodeURIComponent('${origQuery}'), '${customInputId}', this)">Confirm &amp; Move Forward →</button>
+      <input type="text" id="${customInputId}" placeholder="${escapeHtmlSafe(inputPlaceholder)}" style="flex:1; padding:7px 11px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.03); font-size:12.5px; color:inherit; outline:none;" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitCustomPlanConfirmation(decodeURIComponent('${origQuery}'), '${customInputId}', this, decodeURIComponent('${fallbackChoiceEnc}'));}" />
+      <button type="button" class="btn-clarify-chip" style="background:linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border:none; font-weight:600; padding:7px 13px;" onclick="submitCustomPlanConfirmation(decodeURIComponent('${origQuery}'), '${customInputId}', this, decodeURIComponent('${fallbackChoiceEnc}'))">${escapeHtmlSafe(submitBtnLabel)}</button>
     </div>
   `;
   body.appendChild(card);
@@ -5647,11 +5759,13 @@ function handleSlashCommandAutocomplete(textareaEl) {
 
   const query = val.slice(1).toLowerCase().trim();
   const baseCommands = [
+    { cmd: "/ask ", desc: "Switch to Ask Mode — Read-only Q&A, codebase inspection & explanations (zero file edits)", tag: "Ask Mode" },
+    { cmd: "/plan ", desc: "Switch to Plan Mode — First-principles architecture & co-curated multi-phase blueprint", tag: "Plan Mode" },
+    { cmd: "/agent ", desc: "Switch to Agent Mode — Full 10-Plane Harness phased app builder, ShadowVFS & Verifiers", tag: "Agent Mode" },
     { cmd: "/skill ", desc: "Create a new reusable SKILL.md and save it in .slm/skills/", tag: "Skill Creator" },
     { cmd: "/skill improve ", desc: "Evolve & refine an existing skill in .slm/skills/ (auto-increments version)", tag: "Self-Improving" },
     { cmd: "/learn ", desc: "Distill current workflow into a permanent skill in .slm/skills/", tag: "Skill Repo" },
     { cmd: "/skills", desc: "Open the Local Skill Repository & AI Skill Studio modal", tag: "Studio" },
-    { cmd: "/plan ", desc: "Decompose complex goal into a multi-step topological DAG", tag: "DAG Planner" },
     { cmd: "/web ", desc: "Run query with live multi-source web search grounding", tag: "Web Search" }
   ];
 

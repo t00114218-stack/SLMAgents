@@ -46,6 +46,12 @@ from ..tools.file_exporter import (
 )
 from ..personalization import detect_concierge_intent, get_concierge_engine
 from ..tools.machine_control import MachineControlEngine, detect_machine_control_intent
+from ..tools.agentic_architect import (
+    AgenticSoftwareArchitect,
+    classify_lifecycle_reply,
+    is_app_or_project_request,
+    is_iterative_project_modification,
+)
 from ..tools.project_builder import (
     LocalProjectBuilder,
     is_followup_build_command,
@@ -505,62 +511,7 @@ class TurnStateMachine:
             and len(words) >= 4
         )
 
-        if is_followup_build_command(q_clean) or should_execute_local_project_build(user_query, clarification_choice):
-            steps = [
-                {
-                    "node_id": "plan_1",
-                    "agent": "slm_task_planner",
-                    "instruction": f"Step 1 — Scaffold local project directory on disk for: {q_clean[:85]}",
-                    "depends_on": [],
-                },
-                {
-                    "node_id": "plan_2",
-                    "agent": "slm_code_interpreter",
-                    "instruction": "Step 2 — Write complete source files to disk (index.html, styles.css, app.js, engine.py, server.py, tests/test_project.py)",
-                    "depends_on": ["plan_1"],
-                },
-                {
-                    "node_id": "plan_3",
-                    "agent": "slm_code_interpreter",
-                    "instruction": "Step 3 — Execute local automated unit, boundary & security test suite (`python3 -m unittest`)",
-                    "depends_on": ["plan_2"],
-                },
-                {
-                    "node_id": "plan_4",
-                    "agent": "slm_cli_agent",
-                    "instruction": "Step 4 — Mount live local web application & package downloadable project ZIP archive",
-                    "depends_on": ["plan_3"],
-                },
-            ]
-            return {
-                "needs_blocking_clarification": False,
-                "question": "",
-                "options": [],
-                "steps": steps,
-                "plan_markdown": "",
-                "plan_context": "Create all project files on local disk, execute the local automated test suite, and complete the project.",
-            }
-
-        if not clarification_choice and (is_explicit_plan_cmd or is_complex_build_ask or is_complex_test_ask):
-            from ..tools.project_builder import _derive_project_identity
-            from ..tools.project_templates import build_dynamic_project_plan
-
-            action_focus = "building and testing" if (is_complex_build_ask and is_complex_test_ask) else (
-                "testing and verifying" if is_complex_test_ask else "building"
-            )
-            proj_name, proj_slug, proj_kind = _derive_project_identity(q_clean)
-            plan_obj = build_dynamic_project_plan(
-                q_clean=q_clean,
-                project_name=proj_name,
-                project_slug=proj_slug,
-                project_kind=proj_kind,
-                primary_agent=primary_agent,
-                action_focus=action_focus,
-            )
-            plan_obj["original_query"] = q_clean
-            return plan_obj
-
-        # When the user's request is clear (or already confirmed), plan internally and answer naturally
+        # General / analytical / coding plan when Medium or High reasoning is active (App/Project builds are handled by AgenticSoftwareArchitect)
         if primary_agent == "slm_code_interpreter" or _CODING_INTENT_RE.search(q_clean):
             chosen_note = clarification_choice or "Optimal O(n)/O(log n) Time & Space Complexity + Full Edge-Case Guards"
             steps = [
@@ -634,6 +585,7 @@ class TurnStateMachine:
         active_skills: Sequence[str] = (),
         max_tokens: int = 2400,
         reasoning_effort: str = "medium",
+        interaction_mode: str = "agent",
         clarification_choice: Optional[str] = None,
         cancel_token: Optional[CancellationToken] = None,
         client_surface: str = "desktop",
@@ -642,8 +594,20 @@ class TurnStateMachine:
         cancels = get_cancellation_registry()
         ctok = cancel_token or cancels.create(rid)
 
-        # Parse inline reasoning effort overrides (/low, /medium, /high, /fast, /deep, /goal, /boost)
+        # Parse inline Harness interaction mode overrides (/ask, /plan, /agent)
         raw_q = (user_query or "").strip()
+        inline_mode_match = re.match(r"^/(ask|plan|agent)\b\s*(.*)$", raw_q, flags=re.IGNORECASE | re.DOTALL)
+        if inline_mode_match:
+            interaction_mode = inline_mode_match.group(1).lower()
+            if inline_mode_match.group(2).strip():
+                user_query = inline_mode_match.group(2).strip()
+                raw_q = user_query
+
+        imode = (interaction_mode or "agent").strip().lower()
+        if imode not in ("ask", "plan", "agent"):
+            imode = "agent"
+
+        # Parse inline reasoning effort overrides (/low, /medium, /high, /fast, /deep, /goal, /boost)
         inline_effort_match = re.match(r"^/(low|medium|high|fast|deep|goal|boost)\b\s*(.*)$", raw_q, flags=re.IGNORECASE | re.DOTALL)
         if inline_effort_match:
             tag = inline_effort_match.group(1).lower()
@@ -784,6 +748,7 @@ class TurnStateMachine:
         elif (user_query or "").strip() and not is_followup_build_command(user_query):
             bb.put(session_id, "last_user_query", (user_query or "").strip())
 
+        raw_turn_user_query = (user_query or "").strip()
         if clarification_choice:
             user_query = f"{user_query.strip()} [Clarified Plan Option: {clarification_choice}]"
 
@@ -808,6 +773,41 @@ class TurnStateMachine:
 
         # Proactively check memory arena pressure & multi-threaded worker status
         mem_status = rt.arena.check_memory_pressure()
+
+        # Zero-Template Co-Curated Architecture, Explicit Permission Gate & Phased SLM Builder
+        # (`ask` mode is strictly Read-Only Q&A / Exploration and NEVER enters file-writing project builds!)
+        if imode == "ask":
+            self.bus.emit(
+                EventType.STEP_COMPLETED,
+                rid,
+                session_id,
+                agent="slm_rag",
+                message="Harness [ASK Mode · Read-Only]: Inspecting workspace & answering without modifying any files on disk.",
+            )
+        elif json_schema is None and not attachments:
+            arch_outcome = self._try_handle_agentic_software_architect_turn(
+                raw_user_query=raw_turn_user_query,
+                clarification_choice=clarification_choice or "",
+                session_id=session_id,
+                run_id=rid,
+                root_span=root_span,
+                t0=t0,
+                effort=effort,
+                interaction_mode=imode,
+                active_skills=active_skills,
+            )
+            if arch_outcome is not None:
+                sess_mem.record_exchange(
+                    session_id=session_id,
+                    user_query=raw_turn_user_query,
+                    assistant_response=arch_outcome.final_text,
+                    agent_used=arch_outcome.agent_used,
+                    mode=arch_outcome.mode,
+                    citations=[],
+                    artifacts=[],
+                    run_id=rid,
+                )
+                return arch_outcome
 
         route_dec: Optional[RouteDecision] = None
         artifacts: List[ArtifactEntry] = []
@@ -2477,17 +2477,14 @@ class TurnStateMachine:
         if _CREATOR_IDENTITY_RE.search(q_clean) and "suryaprakash" not in stripped.lower():
             return False, "creator identity query missing Suryaprakash attribution"
 
-        # 8. Detect project build requests that only printed a chat overview, simulated link, or hallucinated Fibonacci instead of creating local files on disk
+        # 8. Detect simulated links or unrequested Fibonacci hallucinations
         low_text = stripped.lower()
         q_low_clean = q_clean.lower()
         if (
-            should_execute_local_project_build(q_clean)
-            or "this is a simulated link" in low_text
-            or "want me to generate the full source code" in low_text
-            or "save the html and javascript code in index.html" in low_text
+            "this is a simulated link" in low_text
             or ("fibonacci sequence" in low_text and "fibon" not in q_low_clean)
-        ) and "local project built & verified on disk" not in low_text:
-            return False, "project build request printed chat overview or unrequested fibonacci instead of creating local files"
+        ):
+            return False, "response contained simulated link or unrequested fibonacci hallucination"
 
         # 9. Detect overly brief / truncated stub responses or degenerate repetition on substantive queries
         is_valid_json_obj = stripped.startswith("{") and stripped.endswith("}")
@@ -2557,27 +2554,6 @@ class TurnStateMachine:
 
         if "creator identity" in reason:
             return self._build_creator_identity_response(), True
-
-        if "project build" in reason:
-            try:
-                prev_q = str(get_blackboard().get(session_id, "last_user_query") or "").strip()
-                ckpt_store = get_checkpoint_store()
-                lin_qs = [
-                    str(t.get("content") or "")
-                    for t in ckpt_store.get_lineage(session_id)
-                    if t.get("role") == "user"
-                ]
-                build_out = LocalProjectBuilder(workspace_dir=self.config.workspace_dir).build_project(
-                    user_query=q_clean,
-                    session_id=session_id,
-                    run_id=run_id,
-                    last_user_query=prev_q,
-                    lineage_queries=lin_qs,
-                    step_callback=_on_critic_thought,
-                )
-                return build_out.markdown_response, True
-            except Exception:
-                pass
 
         if "personalization" in reason:
             try:
@@ -2742,6 +2718,335 @@ class TurnStateMachine:
             message=f"Self-Critique Recovery Complete: Synthesized grounded fallback response ({len(fallback_md.split()):,} words).",
         )
         return fallback_md, True
+
+    def _try_handle_agentic_software_architect_turn(
+        self,
+        raw_user_query: str,
+        clarification_choice: str,
+        session_id: str,
+        run_id: str,
+        root_span: Any,
+        t0: float,
+        effort: str,
+        interaction_mode: str = "agent",
+        active_skills: Sequence[str] = (),
+    ) -> Optional[TurnOutcome]:
+        """
+        Coordinates the Zero-Template Software Engineering lifecycle:
+          Stage 1: Think First & Draft Initial Phased Plan + Gather Requirements (`awaiting_user_requirements`)
+          Stage 2: Co-Curate Multi-Phase Blueprint + Explicit Permission Gate (`awaiting_dev_permission`)
+          Stage 3: Phase-by-Phase SLM Synthesis, Verification & Self-Repair (`in_phased_development` -> `completed`)
+          Stage 4: Iterative Post-Build SLM Refactoring (`completed`)
+        """
+        from ..governance.policy import get_folder_permission_manager
+
+        q = (raw_user_query or "").strip()
+        if not q and not clarification_choice:
+            return None
+
+        sreg = get_skill_registry()
+        if sreg.is_skill_creation_intent(q) or sreg.is_skill_improvement_intent(q):
+            return None
+        if _CREATOR_IDENTITY_RE.search(q):
+            return None
+
+        bb = get_blackboard()
+        perm_mgr = get_folder_permission_manager()
+        active_folder = perm_mgr.get_active_folder() or ""
+        proj_state = bb.get(session_id, "project_lifecycle_state")
+        active_stage = (
+            str(proj_state.get("stage") or "")
+            if isinstance(proj_state, dict)
+            else ""
+        )
+        in_active_lifecycle = active_stage in (
+            "awaiting_user_requirements",
+            "awaiting_dev_permission",
+            "in_phased_development",
+        )
+
+        # Only defer to PersonalConcierge / MachineControl when NOT inside an active project lifecycle reply
+        if not in_active_lifecycle:
+            if detect_concierge_intent(q) or detect_machine_control_intent(q):
+                return None
+
+        architect = AgenticSoftwareArchitect(workspace_dir=self.config.workspace_dir)
+        tracer = get_trace_store()
+        root_span_id = root_span.span_id
+
+        def _emit_step(agent_lbl: str, msg: str) -> None:
+            self.bus.emit(
+                EventType.STEP_COMPLETED,
+                run_id,
+                session_id,
+                agent=agent_lbl or "slm_code_interpreter",
+                message=msg,
+            )
+
+        def _finalize_architect_outcome(
+            arch_res: Any,
+            agent_used: str,
+            orig_goal_for_skills: str,
+        ) -> TurnOutcome:
+            matched_skills = sreg.match_skills(
+                orig_goal_for_skills or q,
+                pinned_skills=active_skills,
+                max_matches=2,
+            )
+            for msk in matched_skills:
+                self.bus.emit(
+                    EventType.STEP_COMPLETED,
+                    run_id,
+                    session_id,
+                    agent=msk.preferred_agent or agent_used,
+                    message=f"Activated skill from repo: '{msk.title}' v{msk.version} ({msk.rel_path}) — applying zero-template phased playbook.",
+                    skill=msk.to_dict(),
+                )
+            if matched_skills:
+                bb.put(session_id, "last_active_skill_name", matched_skills[0].name)
+
+            so = dict(arch_res.structured_output or {})
+            so["active_skills"] = [s.name for s in matched_skills]
+
+            if so.get("clarification_needed") and so.get("options"):
+                self.bus.emit(
+                    EventType.CLARIFICATION_NEEDED,
+                    run_id,
+                    session_id,
+                    agent=agent_used,
+                    question=so.get("question", "How would you like to proceed?"),
+                    options=so["options"],
+                    original_query=so.get("original_query", orig_goal_for_skills),
+                    input_placeholder=so.get("input_placeholder", ""),
+                    submit_label=so.get("submit_label", ""),
+                    lifecycle_stage=so.get("lifecycle_stage", ""),
+                    blocking=True,
+                )
+
+            final_md = str(arch_res.markdown_response or "")
+            self.bus.emit(EventType.TOKEN_DELTA, run_id, session_id, text=final_md, agent=agent_used)
+            total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            mdl_id = arch_res.model_id or "qwen3-4b-gguf"
+            bck_id = arch_res.backend or "gguf"
+            root_span.finish(
+                status="ok",
+                agent=agent_used,
+                mode=arch_res.mode,
+                model_id=mdl_id,
+                tok_per_sec=32.0,
+            )
+            tracer.finalize_trace(
+                run_id,
+                agent=agent_used,
+                mode=arch_res.mode,
+                model_id=mdl_id,
+                backend=bck_id,
+                ttft_ms=min(total_ms, 120.0),
+                tok_per_sec=32.0,
+                total_ms=total_ms,
+                rss_mb=get_process_rss_mb(),
+            )
+            outcome = TurnOutcome(
+                run_id=run_id,
+                session_id=session_id,
+                final_text=final_md,
+                agent_used=agent_used,
+                mode=arch_res.mode,
+                model_id=mdl_id,
+                backend=bck_id,
+                ttft_ms=min(total_ms, 120.0),
+                tok_per_sec=32.0,
+                total_ms=total_ms,
+                structured_output=so,
+            )
+            self.bus.emit(EventType.RUN_COMPLETED, run_id, session_id, agent=agent_used, **outcome.to_dict())
+            return outcome
+
+        # 1. Handle active multi-turn project lifecycle (`awaiting_user_requirements` -> `awaiting_dev_permission` -> `in_phased_development`)
+        if in_active_lifecycle and isinstance(proj_state, dict):
+            orig_goal = str(proj_state.get("original_goal") or "").strip()
+            # Check if user explicitly abandoned current draft to request a completely new app
+            starts_brand_new_app = bool(
+                not clarification_choice
+                and q.lower() != orig_goal.lower()
+                and is_app_or_project_request(q)
+                and not re.match(r"^(?:add|include|also|with|use|change|update|make|keep|remove|in\s+phase)\b", q, re.IGNORECASE)
+                and active_stage == "awaiting_user_requirements"
+                and orig_goal.lower() not in q.lower()
+                and len(q.split()) >= 7
+                and any(w in q.lower() for w in ("instead", "new project", "different app"))
+            )
+            if not starts_brand_new_app:
+                action = classify_lifecycle_reply(q, clarification_choice, active_stage)
+                if action == "unrelated":
+                    bb.put(session_id, "project_lifecycle_state", None)
+                    return None
+
+                self.bus.emit(
+                    EventType.ROUTE_DECIDED,
+                    run_id,
+                    session_id,
+                    primary_agent="slm_code_interpreter",
+                    agent="slm_code_interpreter",
+                    reasoning_effort=effort,
+                    message=f"Software Architect Lifecycle ({active_stage} -> {action})",
+                )
+
+                if action == "cancel":
+                    bb.put(session_id, "project_lifecycle_state", None)
+                    cancel_md = (
+                        f"Understood — I have paused **{proj_state.get('project_name', 'the project')}** and did **not** start development or write any new files.\n\n"
+                        "Whenever you want to revisit the plan or start a new project, just let me know!"
+                    )
+                    self.bus.emit(EventType.TOKEN_DELTA, run_id, session_id, text=cancel_md, agent="slm_task_planner")
+                    total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                    out_cancel = TurnOutcome(
+                        run_id=run_id,
+                        session_id=session_id,
+                        final_text=cancel_md,
+                        agent_used="slm_task_planner",
+                        mode="development_cancelled",
+                        model_id="qwen3-4b-gguf",
+                        backend="gguf",
+                        ttft_ms=10.0,
+                        tok_per_sec=180.0,
+                        total_ms=total_ms,
+                        structured_output={"dev_permission_granted": False, "cancelled": True},
+                    )
+                    self.bus.emit(EventType.RUN_COMPLETED, run_id, session_id, agent="slm_task_planner", **out_cancel.to_dict())
+                    return out_cancel
+
+                effective_user_input = (clarification_choice or q).strip()
+                if effective_user_input.lower() == orig_goal.lower() and clarification_choice:
+                    effective_user_input = clarification_choice.strip()
+
+                if action in ("provide_requirements", "refine_plan"):
+                    with tracer.span(run_id, "architect:curate_plan", "llm", parent_id=root_span_id):
+                        next_state, arch_res = architect.curate_plan_with_user_inputs(
+                            state=proj_state,
+                            user_input=effective_user_input,
+                            active_folder=active_folder,
+                            step_callback=_emit_step,
+                            reasoning_effort=effort,
+                            interaction_mode=interaction_mode,
+                            session_id=session_id,
+                            run_id=run_id,
+                        )
+                    bb.put(session_id, "project_lifecycle_state", next_state)
+                    return _finalize_architect_outcome(arch_res, "slm_task_planner", orig_goal)
+
+                if action in ("grant_permission_phase_by_phase", "grant_permission_all_phases"):
+                    working_state = dict(proj_state)
+                    if not working_state.get("curated_spec"):
+                        working_state, _ = architect.curate_plan_with_user_inputs(
+                            state=working_state,
+                            user_input=effective_user_input,
+                            active_folder=active_folder,
+                            step_callback=_emit_step,
+                            reasoning_effort=effort,
+                            interaction_mode="agent",
+                            session_id=session_id,
+                            run_id=run_id,
+                        )
+                    working_state["dev_permission_granted"] = True
+                    with tracer.span(run_id, "architect:phased_dev", "tool", parent_id=root_span_id):
+                        next_state, arch_res = architect.execute_phased_development(
+                            state=working_state,
+                            run_all_remaining=(action == "grant_permission_all_phases"),
+                            session_id=session_id,
+                            run_id=run_id,
+                            step_callback=_emit_step,
+                            reasoning_effort=effort,
+                        )
+                    bb.put(session_id, "project_lifecycle_state", next_state)
+                    return _finalize_architect_outcome(arch_res, "slm_code_interpreter", orig_goal)
+
+                if action in ("proceed_next_phase", "complete_remaining_phases"):
+                    with tracer.span(run_id, "architect:next_phase", "tool", parent_id=root_span_id):
+                        next_state, arch_res = architect.execute_phased_development(
+                            state=proj_state,
+                            run_all_remaining=(action == "complete_remaining_phases"),
+                            session_id=session_id,
+                            run_id=run_id,
+                            step_callback=_emit_step,
+                            reasoning_effort=effort,
+                        )
+                    bb.put(session_id, "project_lifecycle_state", next_state)
+                    return _finalize_architect_outcome(arch_res, "slm_code_interpreter", orig_goal)
+
+                if action == "modify_current_phase":
+                    p_dir = str(proj_state.get("project_dir") or "")
+                    if p_dir and os.path.isdir(p_dir):
+                        with tracer.span(run_id, "architect:modify_phase", "tool", parent_id=root_span_id):
+                            next_state, arch_res = architect.apply_iterative_slm_modification(
+                                project_dir=p_dir,
+                                edit_instruction=effective_user_input,
+                                state=proj_state,
+                                session_id=session_id,
+                                run_id=run_id,
+                                step_callback=_emit_step,
+                                reasoning_effort=effort,
+                            )
+                        bb.put(session_id, "project_lifecycle_state", next_state)
+                        return _finalize_architect_outcome(arch_res, "slm_code_interpreter", orig_goal)
+
+        # 2. Iterative modification on an already-built project on disk
+        if is_iterative_project_modification(q):
+            target_dir = ""
+            if isinstance(proj_state, dict) and proj_state.get("project_dir") and os.path.isdir(str(proj_state.get("project_dir"))):
+                target_dir = str(proj_state["project_dir"])
+            else:
+                found_dir, _, _ = LocalProjectBuilder(workspace_dir=self.config.workspace_dir)._find_latest_existing_project(perm_mgr)
+                target_dir = found_dir
+            if target_dir and os.path.isdir(target_dir):
+                self.bus.emit(
+                    EventType.ROUTE_DECIDED,
+                    run_id,
+                    session_id,
+                    primary_agent="slm_code_interpreter",
+                    agent="slm_code_interpreter",
+                    reasoning_effort=effort,
+                    message=f"Routed iterative modification to AgenticSoftwareArchitect ({target_dir})",
+                )
+                with tracer.span(run_id, "architect:iterative_edit", "tool", parent_id=root_span_id):
+                    next_state, arch_res = architect.apply_iterative_slm_modification(
+                        project_dir=target_dir,
+                        edit_instruction=q,
+                        state=proj_state if isinstance(proj_state, dict) else None,
+                        session_id=session_id,
+                        run_id=run_id,
+                        step_callback=_emit_step,
+                        reasoning_effort=effort,
+                    )
+                if next_state:
+                    bb.put(session_id, "project_lifecycle_state", next_state)
+                return _finalize_architect_outcome(arch_res, "slm_code_interpreter", q)
+
+        # 3. Brand-new app / project / tool / website / system request (or explicit Plan Mode) -> Stage 1: Think First & Gather Requirements
+        if is_app_or_project_request(q) or (interaction_mode == "plan" and len(q.split()) >= 3):
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_task_planner",
+                agent="slm_task_planner",
+                reasoning_effort=effort,
+                message=f"Routed to AgenticSoftwareArchitect Stage 1 [{interaction_mode.upper()} Mode] (First-Principles Thinking & Requirement Curation)",
+            )
+            with tracer.span(run_id, "architect:think_and_draft_plan", "llm", parent_id=root_span_id):
+                new_state, arch_res = architect.think_and_draft_initial_plan(
+                    user_query=q,
+                    active_folder=active_folder,
+                    step_callback=_emit_step,
+                    reasoning_effort=effort,
+                    interaction_mode=interaction_mode,
+                    session_id=session_id,
+                    run_id=run_id,
+                )
+            bb.put(session_id, "project_lifecycle_state", new_state)
+            return _finalize_architect_outcome(arch_res, "slm_task_planner", q)
+
+        return None
 
 
 _GLOBAL_KERNEL: Optional[TurnStateMachine] = None

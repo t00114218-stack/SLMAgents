@@ -446,6 +446,7 @@ class ChatRequest(BaseModel):
     json_schema: Optional[dict] = None
     max_tokens: int = 2400
     reasoning_effort: str = "medium"
+    interaction_mode: str = "agent"
     clarification_choice: Optional[str] = None
     client_surface: str = "desktop"
 
@@ -2887,6 +2888,7 @@ def chat_endpoint(req: ChatRequest):
             active_skills=req.active_skills,
             max_tokens=req.max_tokens,
             reasoning_effort=getattr(req, "reasoning_effort", "medium") or "medium",
+            interaction_mode=getattr(req, "interaction_mode", "agent") or "agent",
             clarification_choice=getattr(req, "clarification_choice", None),
             client_surface=getattr(req, "client_surface", "desktop") or "desktop",
         )
@@ -3895,7 +3897,7 @@ async def pull_central_repo_update(request: Request):
 
 @app.post("/api/system/update/push")
 async def push_central_repo_update(request: Request):
-    """Commits and pushes tracked code & `.slm/skills/` updates to the central GitHub repository (`SuryaprakashCV/SLMAgents`)."""
+    """Commits and pushes tracked code & `.slm/skills/` updates to the central GitHub repository (`t00114218-stack/SLMAgents`)."""
     import subprocess
     from slm_harness.updater import DEFAULT_CENTRAL_BRANCH
 
