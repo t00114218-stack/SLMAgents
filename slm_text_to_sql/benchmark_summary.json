@@ -1,5 +1,5 @@
 {
-  "model_id": "slmagents/Text2SQL-R1-1.5B-ONNX",
+  "model_id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
   "architecture": "Qwen2.5-Coder-1.5B-Instruct (INT4 ONNX GenAI)",
   "total_cases": 20,
   "execution_accuracy_ex": "95.00%",

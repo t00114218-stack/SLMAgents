@@ -13,7 +13,7 @@ def upload_model_only():
         sys.exit(1)
 
     api = HfApi(token=token)
-    repo_id = "slmagents/Text2SQL-R1-1.5B-ONNX"
+    repo_id = "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX"
     model_dir = "models/qwen2.5_coder_text2sql_onnx"
     
     if not os.path.exists(model_dir):

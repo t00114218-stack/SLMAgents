@@ -41,7 +41,7 @@
     <model name="qwen2.5-coder-text2sql-onnx" category="text2sql">
       <description>Fine-tuned Qwen 2.5 Coder Text-to-SQL ONNX model for database schema parsing and query synthesis</description>
       <quantization>int4</quantization>
-      <repo_id>slmagents/Text2SQL-R1-1.5B-ONNX</repo_id>
+      <repo_id>slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX</repo_id>
       <path>models/qwen2.5_coder_text2sql_onnx</path>
       <used_by>
         <agent>slm_text_to_sql</agent>

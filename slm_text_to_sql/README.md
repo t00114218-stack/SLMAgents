@@ -25,10 +25,10 @@ Evaluated with **zero data leakage** across two strict live SQLite execution ben
 
 | Model | Params / Footprint | E-Commerce 20 EX | E-Commerce 20 Valid SQL | Spider Dev 100 EX | Spider Dev 100 Valid SQL | Spider Norm. Exact Match | Avg Latency (E-Com) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote)** | **1.5B (1.65 GB)** | **85.0%** | **100.0%** | **85.0%** | **100.0%** | **45.0%** | **6624 ms** |
-| **SLMAgents Text2SQL-R1-1.5B-GGUF (`Q8_0` Self-Correct)** | **1.5B (1.65 GB)** | **85.0%** | **100.0%** | **80.0%** | **98.0%** | **44.0%** | **509 ms** |
-| **SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy)** | **1.5B (1.65 GB)** | **75.0%** | **90.0%** | **80.0%** | **97.0%** | **44.0%** | **602 ms** |
-| **SLMAgents Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass)** | **1.5B (998 MB)** | **75.0%** | **100.0%** | **80.0%** | **97.0%** | **44.0%** | **2566 ms** |
+| **SLMAgents-Text2SQL-R1-1.5B (Self-Correct + Exec-Vote)** | **1.5B (1.65 GB)** | **85.0%** | **100.0%** | **85.0%** | **100.0%** | **45.0%** | **6624 ms** |
+| **SLMAgents-Text2SQL-R1-1.5B-GGUF (`Q8_0` Self-Correct)** | **1.5B (1.65 GB)** | **85.0%** | **100.0%** | **80.0%** | **98.0%** | **44.0%** | **509 ms** |
+| **SLMAgents-Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy)** | **1.5B (1.65 GB)** | **75.0%** | **90.0%** | **80.0%** | **97.0%** | **44.0%** | **602 ms** |
+| **SLMAgents-Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass)** | **1.5B (998 MB)** | **75.0%** | **100.0%** | **80.0%** | **97.0%** | **44.0%** | **2566 ms** |
 | OpenAI gpt-6-luna | Cloud API | 75.0% | 100.0% | 83.0% | 100.0% | 22.0% | 2346 ms |
 | OpenAI gpt-5.6-luna | Cloud API | 75.0% | 100.0% | 85.0% | 100.0% | 16.0% | 2256 ms |
 | OpenAI gpt-4.1-mini | Cloud API | 80.0% | 100.0% | 87.0% | 100.0% | 20.0% | 1452 ms |

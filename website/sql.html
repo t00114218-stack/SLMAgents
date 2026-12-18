@@ -128,27 +128,27 @@
 <li><strong>Guarantees valid syntax without leaking data to external servers</strong></li>
           </ul>
           <div class="subpage-suite-links" style="margin-top: 1rem;">
-            <a href="https://huggingface.co/slmagents/Text2SQL-R1-1.5B" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Flagship: Text2SQL-R1-1.5B</a>
-            <a href="https://huggingface.co/slmagents/Text2SQL-R1-1.5B-GGUF" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: GGUF (Ollama / llama.cpp)</a>
-            <a href="https://huggingface.co/slmagents/Text2SQL-R1-1.5B-MLX-8bit" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: MLX 8-bit</a>
-            <a href="https://huggingface.co/slmagents/Text2SQL-R1-1.5B-ONNX" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: ONNX INT4</a>
-            <a href="https://huggingface.co/spaces/slmagents/Text2SQL-R1-1.5B-Playground" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">Live SQLite Playground Space</a>
+            <a href="https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Flagship: SLMAgents-Text2SQL-R1-1.5B</a>
+            <a href="https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: GGUF (Ollama / llama.cpp)</a>
+            <a href="https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: MLX 8-bit</a>
+            <a href="https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">HF Model: ONNX INT4</a>
+            <a href="https://huggingface.co/spaces/slmagents/SLMAgents-Text2SQL-R1-1.5B-Playground" target="_blank" rel="noopener noreferrer" class="subpage-suite-link">Live SQLite Playground Space</a>
           </div>
         </section>
 
         <!-- BENCHMARKS -->
         <section class="doc-section" id="benchmarks">
-          <h2>01b / Text2SQL-R1-1.5B Benchmarks (vs. OpenAI gpt-6-luna, gpt-4o-mini &amp; 1B–7B Open Models)</h2>
-          <p>Engineered via <strong>Weight-Space Programming (Copy-Head Protection)</strong> and <strong>In-Weight Conditional <code>&lt;think&gt;</code> Self-Correction</strong>, <strong>SLMAgents Text2SQL-R1-1.5B</strong> achieves <strong>85.0% Execution Accuracy (100% Valid SQL)</strong> across both the 15-table Production E-Commerce suite and Spider 1.0 Dev — outperforming <code>OpenAI gpt-6-luna</code>, <code>OpenAI gpt-4o-mini</code>, and 2×–4.5× larger open models locally at $0 API cost:</p>
+          <h2>01b / SLMAgents-Text2SQL-R1-1.5B Benchmarks (vs. OpenAI gpt-6-luna, gpt-4o-mini &amp; 1B–7B Open Models)</h2>
+          <p>Engineered via <strong>Weight-Space Programming (Copy-Head Protection)</strong> and <strong>In-Weight Conditional <code>&lt;think&gt;</code> Self-Correction</strong>, <strong>SLMAgents-Text2SQL-R1-1.5B</strong> achieves <strong>85.0% Execution Accuracy (100% Valid SQL)</strong> across both the 15-table Production E-Commerce suite and Spider 1.0 Dev — outperforming <code>OpenAI gpt-6-luna</code>, <code>OpenAI gpt-4o-mini</code>, and 2×–4.5× larger open models locally at $0 API cost:</p>
           <table class="param-table">
             <thead>
               <tr><th>Model</th><th>Size</th><th>E-Commerce 20 EX</th><th>E-Com Valid SQL</th><th>Spider Dev 100 EX</th><th>Spider Exact Match</th><th>Avg Latency</th></tr>
             </thead>
             <tbody>
-              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote)</td><td>1.5B (1.65 GB)</td><td>85.0%</td><td>100.0%</td><td>85.0%</td><td>45.0%</td><td>6,624 ms</td></tr>
-              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct)</td><td>1.5B (1.65 GB)</td><td>85.0%</td><td>100.0%</td><td>80.0%</td><td>44.0%</td><td>509 ms</td></tr>
-              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy)</td><td>1.5B (1.65 GB)</td><td>75.0%</td><td>90.0%</td><td>80.0%</td><td>44.0%</td><td>602 ms</td></tr>
-              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass)</td><td>1.5B (998 MB)</td><td>75.0%</td><td>100.0%</td><td>80.0%</td><td>44.0%</td><td>2,566 ms</td></tr>
+              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents-Text2SQL-R1-1.5B (Self-Correct + Exec-Vote)</td><td>1.5B (1.65 GB)</td><td>85.0%</td><td>100.0%</td><td>85.0%</td><td>45.0%</td><td>6,624 ms</td></tr>
+              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents-Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct)</td><td>1.5B (1.65 GB)</td><td>85.0%</td><td>100.0%</td><td>80.0%</td><td>44.0%</td><td>509 ms</td></tr>
+              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents-Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy)</td><td>1.5B (1.65 GB)</td><td>75.0%</td><td>90.0%</td><td>80.0%</td><td>44.0%</td><td>602 ms</td></tr>
+              <tr style="background: rgba(16, 185, 129, 0.08); font-weight: 700;"><td>SLMAgents-Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass)</td><td>1.5B (998 MB)</td><td>75.0%</td><td>100.0%</td><td>80.0%</td><td>44.0%</td><td>2,566 ms</td></tr>
               <tr><td>OpenAI gpt-6-luna</td><td>Cloud API</td><td>75.0%</td><td>100.0%</td><td>83.0%</td><td>22.0%</td><td>2,346 ms</td></tr>
               <tr><td>OpenAI gpt-5.6-luna</td><td>Cloud API</td><td>75.0%</td><td>100.0%</td><td>85.0%</td><td>16.0%</td><td>2,257 ms</td></tr>
               <tr><td>OpenAI gpt-4.1-mini</td><td>Cloud API</td><td>80.0%</td><td>100.0%</td><td>87.0%</td><td>20.0%</td><td>1,452 ms</td></tr>
