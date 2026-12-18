@@ -11,7 +11,7 @@ github_repo: t00114218-stack/SLMAgents
 
 # SLM Agents
 
-[![Open in Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-sm.svg)](https://huggingface.co/spaces/slmagents/SLMAgents-Text2SQL-R1-1.5B-Playground)
+[![Open in Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-sm.svg)](https://huggingface.co/spaces/slmagents/SLM-Agents)
 [![SLMAgents-Text2SQL-R1-1.5B](https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-sm.svg)](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B)
 
 🚀 **Official Website & Interactive Sandbox**: [www.slmagents.ai](https://www.slmagents.ai/)
@@ -99,7 +99,7 @@ This monorepo is organized into the 10-Plane Pure-CPU Harness (`slm_harness/`) a
 | [**`slm_orchestrator`**](./slm_orchestrator) | Autonomous multi-agent router & topological DAG workflow engine powered by the `<35ms` 4-stage CascadeRouter and `ONNXPrefixEnumMasker` token-trie. | `pip install slm-orchestrator` |
 | [**`slm_rag`**](./slm_rag) | Local CPU Retrieval-Augmented Generation engine with 1024-d INT8 embeddings, cross-encoder reranking, context distillation, and `[1]` citation grounding. | `pip install slm-rag` |
 | [**`slm_summarizer`**](./slm_summarizer) | Local CPU text summarization agent with 256-token chunked prefill, Map-Reduce hierarchical folding, and key-entity verification. | `pip install slm-summarizer` |
-| [**`slm_text_to_sql`**](./slm_text_to_sql) | Local reasoning Text-to-SQL agent powered by [**`slmagents/SLMAgents-Text2SQL-R1-1.5B`**](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B) ([GGUF `Q8_0`](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF) · [MLX 8-bit](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit) · [ONNX INT4](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX) · [Live Playground](https://huggingface.co/spaces/slmagents/SLMAgents-Text2SQL-R1-1.5B-Playground)) — **85.0% Execution Accuracy (100% Valid SQL)** on Spider Dev & Production E-Commerce SQL with conditional `<think>` self-correction. | `pip install slm-text-to-sql` |
+| [**`slm_text_to_sql`**](./slm_text_to_sql) | Local reasoning Text-to-SQL agent powered by [**`slmagents/SLMAgents-Text2SQL-R1-1.5B`**](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B) ([GGUF `Q8_0`](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF) · [MLX 8-bit](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit) · [ONNX INT4](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX) · [Live Playground](https://huggingface.co/spaces/slmagents/SLM-Agents)) — **85.0% Execution Accuracy (100% Valid SQL)** on Spider Dev & Production E-Commerce SQL with conditional `<think>` self-correction. | `pip install slm-text-to-sql` |
 | [**`slm_cli_agent`**](./slm_cli_agent) | CPU-optimized command line helper translating language to safe executable commands. | `pip install -e ./slm_cli_agent` |
 | [**`slm_code_interpreter`**](./slm_code_interpreter) | Sandboxed Python execution context with auto self-correction traceback recovery loops. | `pip install -e ./slm_code_interpreter` |
 | [**`slm_git_repo_manager`**](./slm_git_repo_manager) | Git diff helper translating raw diff streams to conventional commits. | `pip install -e ./slm_git_repo_manager` |
