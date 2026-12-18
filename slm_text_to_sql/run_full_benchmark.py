@@ -209,7 +209,7 @@ def run_benchmark():
     print(f"   • Avg Inference Latency: {avg_latency:.2f} ms")
     
     summary = {
-        "model_id": "spcv/qwen2.5_coder_text2sql_onnx",
+        "model_id": "slmagents/Text2SQL-R1-1.5B-ONNX",
         "architecture": "Qwen2.5-Coder-1.5B-Instruct (INT4 ONNX GenAI)",
         "total_cases": total_cases,
         "execution_accuracy_ex": f"{ex_rate:.2f}%",

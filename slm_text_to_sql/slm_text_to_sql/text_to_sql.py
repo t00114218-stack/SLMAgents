@@ -413,8 +413,12 @@ class SLMTextToSQL:
             total_max_length = len(input_tokens) + max_tokens
             search_options = {
                 "max_length": total_max_length,
-                "temperature": temp
             }
+            if temp and temp > 0.0:
+                search_options["do_sample"] = True
+                search_options["temperature"] = temp
+            else:
+                search_options["do_sample"] = False
             params.set_search_options(**search_options)
             generator = og.Generator(self.model, params)
             generator.append_tokens(input_tokens)
@@ -434,7 +438,7 @@ class SLMTextToSQL:
                     if token_callback:
                         token_callback(tok_text)
 
-                    if ";" in tok_text and len(output_tokens) > 4:
+                    if ";" in tok_text and len(output_tokens) > 4 and ("<think>" not in accumulated or "</think>" in accumulated):
                         break
                     if len(output_tokens) >= max_tokens:
                         break
@@ -479,6 +483,22 @@ class SLMTextToSQL:
                             break
             return token_generator()
 
-        # Execute 1 fast single-pass generation
+        # Execute fast Turn-1 generation + in-weight <think> self-correction if SQLite validation catches an error
         query = _generate(prompt, temp=temperature)
+        max_retries = max(0, min((max_iterations or 1) - 1, 2))
+        if max_retries > 0 and pruned_schema:
+            history_prompt = prompt
+            for _ in range(max_retries):
+                ok, err = self._validate_sql(pruned_schema, query)
+                if ok:
+                    break
+                history_prompt = (
+                    f"{history_prompt}{query}<|im_end|>\n"
+                    f"<|im_start|>user\n### Execution Error\n{err}\n\n"
+                    "Diagnose the schema mismatch and return ONLY the corrected SQL query.<|im_end|>\n"
+                    "<|im_start|>assistant\n"
+                )
+                fixed = _generate(history_prompt, temp=0.0)
+                if fixed:
+                    query = fixed
         return query
