@@ -83,8 +83,6 @@ print(result["answer"])
 
 Small Language Models (`0.8B–8B`) fail when dropped into prompt-heavy loops built for 200B cloud APIs. **SLMAgents** moves reliability into the **10-Plane Pure-CPU Harness (`slm_harness`)**:
 
-![SLMAgents Context Distillation Pipeline](website/flowchart.png)
-
 | Capability | Cloud API Wrappers | **SLMAgents 2.1 (`slm_harness`)** |
 | :--- | :--- | :--- |
 | **Hardware Required** | GPU cluster / paid API | **Standard CPU (`n_gpu_layers=0`)** — Apple Silicon, Intel, AMD |
@@ -208,9 +206,7 @@ query = sql_agent.generate_sql(
 
 ---
 
-## Benchmarks & Research Papers
-
-![CPU RAG Context Distillation Benchmark Matrix](website/complex_table.png)
+## Research Papers & Benchmarks
 
 1. **HSPNet: Hierarchical Sentence and Word-Offset Pointer Networks for Extractive RAG on Pure CPU** — [Read Paper](https://www.slmagents.ai/hspnet_paper.html)
 2. **Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs)** — [Read Paper](https://www.slmagents.ai/harness_blog.html)
