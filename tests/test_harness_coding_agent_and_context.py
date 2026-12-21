@@ -493,6 +493,83 @@ class TestHarnessCodingAgentAndContext(unittest.TestCase):
                 cfg.approval_policy = prev_policy
                 perm_mgr.revoke_permission(tmp_ws)
 
+    def test_08_architect_streaming_guard_cancellation_and_lite_readme_speed(self) -> None:
+        """
+        Verifies the 350s HF Space Phase 1/3 hang fix:
+          1. `_call_slm_text` breaks immediately on repetition loops via `StreamDegenerationGuard`.
+          2. `_call_slm_text` honors `CancellationToken` preemption (`■ Stop` aborts mid-stream).
+          3. On `SPACE_ID=1` / `lite` 2-vCPU, `max_tokens` is capped (`<= 1150`) and `README.md`
+             is generated deterministically in <1ms without burning an LLM call.
+        """
+        from slm_harness.runtime.arena import CancellationToken, RunCancelledError
+        from slm_harness.runtime.onnx_cpu import GenerationChunk
+        from slm_harness.tools.agentic_architect import AgenticSoftwareArchitect
+
+        # 1. Degeneration guard breaks runaway repetition loop early
+        def _looping_stream(**kwargs):
+            yield GenerationChunk(kind="token", text="class Calc:\n    pass\n", completion_tokens=5, ttft_ms=12.0, tok_per_sec=10.0, model_id="qwen2.5-coder-1.5b-onnx", backend="onnx")
+            for idx in range(600):
+                yield GenerationChunk(
+                    kind="token",
+                    text="repeated line of runaway output in small model loop\n",
+                    completion_tokens=6 + idx,
+                    ttft_ms=12.0,
+                    tok_per_sec=10.0,
+                    model_id="qwen2.5-coder-1.5b-onnx",
+                    backend="onnx",
+                )
+
+        arch = AgenticSoftwareArchitect()
+        yielded_count = {"n": 0}
+
+        def _counting_stream(**kwargs):
+            for ch in _looping_stream(**kwargs):
+                yielded_count["n"] += 1
+                yield ch
+
+        with patch.dict(os.environ, {"SPACE_ID": "slmagents/SLM-Agents"}):
+            with patch("slm_harness.tools.agentic_architect.get_runtime") as mock_rt:
+                mock_rt.return_value.stream.side_effect = _counting_stream
+                txt, mid, bck = arch._call_slm_text("sys", "user", max_tokens=2400)
+                called_max_toks = mock_rt.return_value.stream.call_args.kwargs.get("max_tokens")
+
+        self.assertLessEqual(called_max_toks, 1150, f"Expected lite cap <= 1150, got {called_max_toks}")
+        self.assertLess(yielded_count["n"], 120, f"Degeneration guard failed to stop loop early (yielded {yielded_count['n']})")
+        self.assertIn("class Calc", txt)
+        self.assertEqual(mid, "qwen2.5-coder-1.5b-onnx")
+
+        # 2. CancellationToken aborts mid-stream immediately
+        ctok = CancellationToken("run_cancel_arch")
+        arch_cancel = AgenticSoftwareArchitect(cancel_token=ctok)
+
+        def _cancel_mid_stream(**kwargs):
+            yield GenerationChunk(kind="token", text="def a():\n", completion_tokens=3, ttft_ms=5.0, tok_per_sec=20.0, model_id="m", backend="onnx")
+            ctok.cancel("user clicked stop")
+            yield GenerationChunk(kind="token", text="    return 1\n", completion_tokens=6, ttft_ms=5.0, tok_per_sec=20.0, model_id="m", backend="onnx")
+
+        with patch("slm_harness.tools.agentic_architect.get_runtime") as mock_rt:
+            mock_rt.return_value.stream.side_effect = _cancel_mid_stream
+            with self.assertRaises(RunCancelledError):
+                arch_cancel._call_slm_text("sys", "user", max_tokens=900)
+
+        # 3. Deterministic README.md renders accurately in <1ms
+        readme = AgenticSoftwareArchitect._render_project_readme(
+            {
+                "project_name": "Web UI Calculator",
+                "project_slug": "web_ui_calculator",
+                "confirmed_requirements": ["Basic arithmetic (+, -, *, /)", "Keyboard input support"],
+                "engine_contract": {
+                    "class_name": "CalculatorEngine",
+                    "actions": [{"action": "get_state"}, {"action": "evaluate_expression"}],
+                },
+                "phases": [{"phase": 1, "files": ["engine.py", "README.md", "tests/test_phase1.py"]}],
+            }
+        )
+        self.assertIn("# Web UI Calculator", readme)
+        self.assertIn("CalculatorEngine", readme)
+        self.assertIn("evaluate_expression", readme)
+        self.assertIn("python3 server.py", readme)
+
 
 if __name__ == "__main__":
     unittest.main()

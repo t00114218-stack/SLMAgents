@@ -897,6 +897,7 @@ class TurnStateMachine:
                         active_project_dir=active_project_dir,
                         attached_artifacts=pre_ingested_artifacts,
                         pre_analyzed_images=pre_analyzed_images,
+                        cancel_token=ctok,
                     )
                     if ask_app_outcome is not None:
                         sess_mem.record_exchange(
@@ -930,6 +931,7 @@ class TurnStateMachine:
                     active_project_dir=active_project_dir,
                     attached_artifacts=pre_ingested_artifacts,
                     pre_analyzed_images=pre_analyzed_images,
+                    cancel_token=ctok,
                 )
                 if arch_outcome is not None:
                     sess_mem.record_exchange(
@@ -3397,6 +3399,7 @@ class TurnStateMachine:
         active_project_dir: Optional[str] = None,
         attached_artifacts: Sequence[ArtifactEntry] = (),
         pre_analyzed_images: Optional[Dict[str, Any]] = None,
+        cancel_token: Optional[CancellationToken] = None,
     ) -> Optional[TurnOutcome]:
         """
         Coordinates the Zero-Template Software Engineering lifecycle:
@@ -3452,7 +3455,10 @@ class TurnStateMachine:
             if detect_concierge_intent(q) or detect_machine_control_intent(q):
                 return None
 
-        architect = AgenticSoftwareArchitect(workspace_dir=self.config.workspace_dir)
+        architect = AgenticSoftwareArchitect(
+            workspace_dir=self.config.workspace_dir,
+            cancel_token=cancel_token,
+        )
         tracer = get_trace_store()
         root_span_id = root_span.span_id
 
@@ -3464,6 +3470,8 @@ class TurnStateMachine:
                 agent=agent_lbl or "slm_code_interpreter",
                 message=msg,
             )
+
+        architect._step_callback = _emit_step
 
         def _finalize_architect_outcome(
             arch_res: Any,

@@ -50,7 +50,7 @@ import zipfile
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from ..config import get_config
+from ..config import CPUProfile, get_config
 from ..governance.policy import (
     SecurityViolationError,
     get_default_external_projects_root,
@@ -60,6 +60,7 @@ from ..governance.policy import (
 from ..kernel.checkpoints import get_shadow_vfs
 from ..kernel.events import EventType, get_event_bus
 from ..runtime import get_runtime
+from ..runtime.arena import CancellationToken
 from ..runtime.constrained import extract_and_repair_json, strip_thinking_blocks
 from ..verifiers.code_healer import (
     apply_search_replace_patches,
@@ -73,7 +74,7 @@ from ..verifiers.code_healer import (
     parse_unittest_counts,
     upsert_class_methods_in_python,
 )
-from ..verifiers.stream_guard import merge_continuation_text, text_looks_truncated
+from ..verifiers.stream_guard import StreamDegenerationGuard, merge_continuation_text, text_looks_truncated
 from ..verifiers.ui_canvas_critic import inspect_built_app_ui
 from .app_runner import get_app_runner
 from .codebase_intel import (
@@ -1241,12 +1242,87 @@ class AgenticSoftwareArchitect:
       4. Iterative Post-Build SLM Refactoring
     """
 
-    def __init__(self, workspace_dir: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        workspace_dir: Optional[str] = None,
+        cancel_token: Optional[CancellationToken] = None,
+    ) -> None:
         self.workspace_dir = os.path.abspath(workspace_dir or get_config().workspace_dir)
         # User projects and builds are ALWAYS created in an external folder outside `SLMAgents`
         self.projects_root = get_default_external_projects_root()
         self.last_ttft_ms: float = 0.0
         self.last_tok_per_sec: float = 0.0
+        self._cancel_token: Optional[CancellationToken] = cancel_token
+        self._step_callback: Optional[Callable[[str, str], None]] = None
+        self._active_synth_label: str = ""
+
+    @staticmethod
+    def _is_constrained_cpu() -> bool:
+        """Detects 2-vCPU cloud containers (e.g. Hugging Face Spaces) or LITE CPU profile."""
+        cfg = get_config()
+        if os.environ.get("SPACE_ID") or cfg.profile == CPUProfile.LITE:
+            return True
+        try:
+            rt = get_runtime()
+            if rt.topology.physical_cores <= 2 or rt.topology.recommended_inference_threads <= 2:
+                return True
+        except Exception:
+            pass
+        return False
+
+    @staticmethod
+    def _render_project_readme(curated_spec: Dict[str, Any], phase_files: Sequence[str] = ()) -> str:
+        """Generates a crisp, accurate project README.md in <1ms without wasting an LLM call."""
+        proj_name = str(curated_spec.get("project_name") or "Custom Application").strip()
+        proj_slug = str(curated_spec.get("project_slug") or "custom_app").strip()
+        reqs = [str(r).strip() for r in (curated_spec.get("confirmed_requirements") or []) if str(r).strip()]
+        eng = curated_spec.get("engine_contract") if isinstance(curated_spec.get("engine_contract"), dict) else {}
+        cls_name = str(eng.get("class_name") or "DomainAppEngine").strip()
+        actions = [a for a in (eng.get("actions") or []) if isinstance(a, dict) and a.get("action")]
+        all_phase_files: List[str] = []
+        for ph in (curated_spec.get("phases") or []):
+            if isinstance(ph, dict):
+                for f in (ph.get("files") or []):
+                    fs = str(f).strip()
+                    if fs and fs not in all_phase_files:
+                        all_phase_files.append(fs)
+        for f in phase_files:
+            fs = str(f).strip()
+            if fs and fs not in all_phase_files:
+                all_phase_files.append(fs)
+
+        lines = [
+            f"# {proj_name}",
+            "",
+            f"Local pure-Python + HTML/CSS/JS application (`{proj_slug}`) synthesized by SLMAgents.",
+            "",
+        ]
+        if reqs:
+            lines.append("## Features & Requirements")
+            for r in reqs[:8]:
+                lines.append(f"- {r}")
+            lines.append("")
+        lines.append("## Architecture")
+        lines.append(f"- **Core Engine:** `{cls_name}` in `engine.py`")
+        if actions:
+            act_names = ", ".join(f"`{a.get('action')}`" for a in actions[:10])
+            lines.append(f"- **API Actions:** {act_names}")
+        if all_phase_files:
+            lines.append("- **Workspace Files:** " + ", ".join(f"`{f}`" for f in all_phase_files[:12]))
+        lines.extend([
+            "",
+            "## Run Locally",
+            "```bash",
+            "python3 server.py --host 127.0.0.1 --port 8080",
+            "```",
+            "",
+            "## Run Verification Tests",
+            "```bash",
+            "python3 -m unittest discover -s tests -p \"test_*.py\" -v",
+            "```",
+            "",
+        ])
+        return "\n".join(lines)
 
     # ------------------------------------------------------------------
     # SLM Invocation Helpers
@@ -1264,30 +1340,111 @@ class AgenticSoftwareArchitect:
         emit_reasoning_meta: Optional[Tuple[str, str, str]] = None,
     ) -> Tuple[str, str, str]:
         """
-        Invokes the local CPU SLM and returns `(clean_text, model_id, backend)`.
-        When `enable_thinking=True` and `reasoning_effort == 'high'`, lets hybrid reasoning models
-        emit `<think>...</think>` traces (streamed via `EventType.REASONING_DELTA`), with an
-        automatic direct fallback if thinking consumes the full token budget.
+        Invokes the local CPU SLM via streaming with:
+          - Cooperative `CancellationToken` preemption (`■ Stop` works in <50ms)
+          - `StreamDegenerationGuard` to break small-SLM repetition loops immediately
+          - Wall-clock deadline safety ceiling + `lite`/2-vCPU token calibration
+          - Live periodic progress updates so UI/SSE never appear frozen on slow CPUs
         """
+        if self._cancel_token is not None:
+            self._cancel_token.check()
+
         rt = get_runtime()
-        use_thinking = bool(enable_thinking and str(reasoning_effort or "").lower() == "high")
-        eff_max_tokens = min(max_tokens + 600, 3200) if use_thinking else max_tokens
-        gen = rt.generate(
-            role=role,
-            reasoning_effort=reasoning_effort,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            max_tokens=eff_max_tokens,
-            temperature=temperature,
-            enable_thinking=use_thinking,
-        )
-        self.last_ttft_ms = float(getattr(gen, "ttft_ms", 0.0) or 0.0)
-        self.last_tok_per_sec = float(getattr(gen, "tok_per_sec", 0.0) or 0.0)
-        think_txt, clean_txt = strip_thinking_blocks(gen.text or "")
-        reasoning_out = (getattr(gen, "reasoning", "") or think_txt or "").strip()
-        if reasoning_out and emit_reasoning_meta:
+        constrained = self._is_constrained_cpu()
+        use_thinking = bool(enable_thinking and str(reasoning_effort or "").lower() == "high" and not constrained)
+        base_cap = min(int(max_tokens), 1150) if constrained else int(max_tokens)
+        eff_max_tokens = min(base_cap + 600, 3200) if use_thinking else base_cap
+        deadline_sec = 60.0 if constrained else 160.0
+
+        def _stream_once(tok_limit: int, allow_think: bool) -> Tuple[str, str, str, str]:
+            guard = StreamDegenerationGuard()
+            pieces: List[str] = []
+            reasoning_pieces: List[str] = []
+            model_id = ""
+            backend = ""
+            ttft_ms = 0.0
+            tps = 0.0
+            tok_count = 0
+            t0 = time.perf_counter()
+            last_hb = t0
+            label = self._active_synth_label or "Synthesizing response"
+
+            for ch in rt.stream(
+                role=role,
+                reasoning_effort=reasoning_effort,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                max_tokens=tok_limit,
+                temperature=temperature,
+                enable_thinking=allow_think,
+                cancel_token=self._cancel_token,
+            ):
+                if self._cancel_token is not None:
+                    self._cancel_token.check()
+                model_id = ch.model_id or model_id
+                backend = ch.backend or backend
+                now = time.perf_counter()
+                elapsed = now - t0
+
+                if ch.kind == "prefill":
+                    if self._step_callback and elapsed >= 4.0 and (now - last_hb) >= 4.0:
+                        last_hb = now
+                        self._step_callback(
+                            "slm_code_interpreter",
+                            f"{label} — prefilled {ch.prefill_done}/{ch.prefill_total} prompt tokens ({elapsed:.0f}s) on {model_id or 'local SLM'}...",
+                        )
+                elif ch.kind == "reasoning":
+                    if ch.text:
+                        reasoning_pieces.append(ch.text)
+                        if emit_reasoning_meta:
+                            r_run_id, r_sess_id, r_agent = emit_reasoning_meta
+                            try:
+                                get_event_bus().emit(
+                                    EventType.REASONING_DELTA,
+                                    r_run_id,
+                                    r_sess_id,
+                                    agent=r_agent,
+                                    text=ch.text,
+                                )
+                            except Exception:
+                                pass
+                elif ch.kind == "token":
+                    if ch.text:
+                        if guard.push(ch.text):
+                            break
+                        pieces.append(ch.text)
+                        tok_count = ch.completion_tokens or (tok_count + 1)
+                        ttft_ms = ttft_ms or float(ch.ttft_ms or 0.0)
+                        tps = float(ch.tok_per_sec or tps)
+                    if self._step_callback and (now - last_hb) >= 10.0:
+                        last_hb = now
+                        rate_str = f" · {tps:.1f} tok/s" if tps > 0 else ""
+                        self._step_callback(
+                            "slm_code_interpreter",
+                            f"{label} — {tok_count} tokens generated ({elapsed:.0f}s{rate_str}) via {model_id or 'local SLM'}...",
+                        )
+                    if elapsed >= deadline_sec and (len(pieces) >= 16 or elapsed >= deadline_sec + 15.0):
+                        if self._step_callback:
+                            self._step_callback(
+                                "slm_code_interpreter",
+                                f"{label} — reached CPU time budget ({elapsed:.0f}s, {tok_count} tokens); finalizing output cleanly...",
+                            )
+                        break
+                elif ch.kind == "done":
+                    ttft_ms = ttft_ms or float(ch.ttft_ms or 0.0)
+                    tps = float(ch.tok_per_sec or tps)
+
+            self.last_ttft_ms = ttft_ms
+            self.last_tok_per_sec = tps
+            raw_txt = guard.clean_text() if guard.triggered else "".join(pieces)
+            return raw_txt, "".join(reasoning_pieces), model_id, backend
+
+        raw_out, raw_reason, model_id, backend = _stream_once(eff_max_tokens, use_thinking)
+        think_txt, clean_txt = strip_thinking_blocks(raw_out)
+        reasoning_out = (raw_reason or think_txt or "").strip()
+        if reasoning_out and not raw_reason and emit_reasoning_meta:
             r_run_id, r_sess_id, r_agent = emit_reasoning_meta
             try:
                 get_event_bus().emit(
@@ -1301,20 +1458,10 @@ class AgenticSoftwareArchitect:
                 pass
         txt = clean_txt.strip()
         if use_thinking and not txt:
-            gen2 = rt.generate(
-                role=role,
-                reasoning_effort=reasoning_effort,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                max_tokens=max_tokens,
-                temperature=temperature,
-                enable_thinking=False,
-            )
-            _, clean2 = strip_thinking_blocks(gen2.text or "")
-            return clean2.strip(), gen2.model_id, gen2.backend
-        return txt, gen.model_id, gen.backend
+            raw2, _, mdl2, bck2 = _stream_once(base_cap, False)
+            _, clean2 = strip_thinking_blocks(raw2)
+            return clean2.strip(), mdl2 or model_id, bck2 or backend
+        return txt, model_id, backend
 
     def _call_slm_json(
         self,
@@ -1719,14 +1866,23 @@ class AgenticSoftwareArchitect:
             "}"
         )
 
-        curated_json, model_id, backend = self._call_slm_json(
-            system_prompt=sys_prompt,
-            user_prompt=user_prompt,
-            reasoning_effort=reasoning_effort,
-            max_tokens=1150,
-            enable_thinking=True,
-            emit_reasoning_meta=(run_id, session_id, "slm_task_planner"),
-        )
+        prev_cb_cur = self._step_callback
+        prev_lbl_cur = self._active_synth_label
+        if step_callback is not None:
+            self._step_callback = step_callback
+        self._active_synth_label = "Curating multi-phase engineering specification"
+        try:
+            curated_json, model_id, backend = self._call_slm_json(
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                reasoning_effort=reasoning_effort,
+                max_tokens=900 if self._is_constrained_cpu() else 1150,
+                enable_thinking=True,
+                emit_reasoning_meta=(run_id, session_id, "slm_task_planner"),
+            )
+        finally:
+            self._step_callback = prev_cb_cur
+            self._active_synth_label = prev_lbl_cur
 
         proj_name, proj_slug = _slugify_project_name(
             str(curated_json.get("project_name") or state.get("project_name") or ""),
@@ -2898,83 +3054,117 @@ class AgenticSoftwareArchitect:
         orig_reqs = "\n".join(f"- {r}" for r in (curated_spec.get("confirmed_requirements") or []))
         eng_contract = json.dumps(curated_spec.get("engine_contract") or {}, indent=2, ensure_ascii=False)
         ui_contract = json.dumps(curated_spec.get("ui_contract") or {}, indent=2, ensure_ascii=False)
+        constrained = self._is_constrained_cpu()
 
         arch_brief = ""
         if existing_files:
             try:
                 arch_brief = build_project_architecture_map(
                     existing_files, project_name=proj_name, project_slug=proj_slug
-                ).to_architect_brief(max_chars=2600)
+                ).to_architect_brief(max_chars=1000 if constrained else 2600)
             except Exception:
                 arch_brief = ""
 
         existing_ctx = self._build_compact_project_context(
             existing_files,
             focus_files=target_files,
-            total_char_budget=7500,
+            total_char_budget=2600 if constrained else 7500,
             label_prefix="EXISTING VERIFIED FILE",
         )
 
+        # Build a concise, file-scoped system prompt so small CPU models prefill 2x faster and never hit mid-prompt truncation
         has_css_file = any(f.lower().endswith(".css") for f in list(target_files) + list(existing_files.keys()))
-        css_rule = (
-            "\n8. Put styling inside `styles.css` and link `<link rel=\"stylesheet\" href=\"styles.css\">` in `index.html`; keep `index.html` focused on complete `<body>...</body>` markup without inline CSS bloat."
-            if has_css_file
-            else ""
+        t_low = [f.lower() for f in target_files]
+        has_py = any(f.endswith(".py") for f in t_low)
+        has_engine = any(os.path.basename(f) == "engine.py" for f in t_low)
+        has_server = any(os.path.basename(f) in ("server.py", "app.py") for f in t_low)
+        has_test = any(f.startswith("tests/") or os.path.basename(f).startswith("test_") for f in t_low)
+        has_html = any(f.endswith(".html") for f in t_low)
+        has_js = any(f.endswith(".js") for f in t_low)
+        needs_file_upload = bool(
+            re.search(r"\b(?:upload|pdf|xlsx|docx|csv|file\s+import|parse_file|bank\s+statement)\b", orig_reqs, re.IGNORECASE)
         )
 
-        sys_prompt = (
-            "You are a Principal Full-Stack Software Engineer writing clean, bug-free, bespoke production code from scratch. "
-            "STRICT RULES:\n"
+        rules = [
             "1. Output EVERY requested file using exact header markers:\n"
             "   ===FILE: <relative_path>===\n"
             "   ```<lang>\n"
             "   <complete runnable code>\n"
-            "   ```\n"
-            "2. ZERO DUMMY PRE-FILLED DATA: All initial collections/tables/inputs MUST start empty (`[]`, `{}`, `value=\"\"`).\n"
-            "3. Python files must use ONLY Python 3.11 standard library modules (`json`, `os`, `re`, `math`, `time`, `datetime`, "
-            "`sqlite3`, `urllib.request`, `urllib.parse`, `html.parser`, `ssl`, `http.server`, `mimetypes`, `unittest`, `dataclasses`, `typing`, `statistics`, `hashlib`, `uuid`) "
-            "so they run offline with zero external pip install failures.\n"
-            "4. `engine.py` MUST define the domain class with `__init__(self)` and `handle_action(self, payload: dict) -> dict` "
-            "handling `action = str(payload.get('action') or 'get_state')` plus all domain actions, returning JSON-serializable dicts "
-            "with `'status': 'ok'` or `'status': 'error'` and `'message'` on invalid inputs.\n"
-            "5. `server.py` MUST use ONLY Python stdlib `http.server` (`ThreadingHTTPServer` + `BaseHTTPRequestHandler`), NEVER import `flask` or `fastapi`, "
-            "parse request routes via `path = urllib.parse.urlparse(self.path).path` (so query strings like `/?_t=1` never 404), "
-            "import the engine class from `engine`, expose `GET /api/health` (`200` JSON) and `POST /api/action` forwarding JSON body to "
-            "`engine.handle_action(payload)`, handle `OPTIONS` CORS and set `Cache-Control: no-store`, serve static files (`index.html`, `styles.css`, `app.js`) via `mimetypes.guess_type`, "
-            "and start serving via `--host` / `--port` inside `if __name__ == '__main__':`.\n"
-            f"6. `app.js` MUST compute the API endpoint as:\n"
-            f"   `const API_URL = window.location.pathname.includes('/projects/') ? '/api/projects/{proj_slug}/action' : '/api/action';`\n"
-            "   and reference ONLY exact element `id`s present in `index.html` and exact action names & payload keys read by `engine.py`. "
-            "Whenever file uploads (`.pdf`, `.xlsx`, `.docx`, `.csv`, `.json`, images) are supported, "
-            "read files via `FileReader.readAsDataURL(file)` and `POST` `{ action: 'parse_file', filename: file.name, mime_type: file.type, content_base64: dataUrl }` to `API_URL` "
-            "(NEVER use `readAsText` on binary files, NEVER write `// In a real implementation...` stubs, and NEVER show `alert('Unsupported file format...')`).\n"
-            "7. Unit tests (`tests/test_*.py`) MUST add `sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))` "
-            "and test real domain behavior using `unittest.TestCase` without blocking on network servers."
-            + css_rule
+            "   ```",
+            "2. ZERO DUMMY PRE-FILLED DATA: All initial collections/tables/inputs MUST start empty (`[]`, `{}`, `value=\"\"`).",
+        ]
+        if has_py:
+            rules.append(
+                "3. Use ONLY Python 3.11 standard library modules (`json`, `os`, `re`, `math`, `time`, `datetime`, "
+                "`sqlite3`, `urllib.parse`, `http.server`, `mimetypes`, `unittest`, `dataclasses`, `typing`, `statistics`, `uuid`) — zero external pip packages."
+            )
+        if has_engine:
+            rules.append(
+                "4. `engine.py` MUST define the domain class with `__init__(self)` and `handle_action(self, payload: dict) -> dict` "
+                "handling `action = str(payload.get('action') or 'get_state')` plus all domain actions, returning JSON-serializable dicts "
+                "with `'status': 'ok'` or `'status': 'error'` and `'message'` on invalid inputs."
+            )
+        if has_server:
+            rules.append(
+                "5. `server.py` MUST use ONLY stdlib `http.server` (`ThreadingHTTPServer` + `BaseHTTPRequestHandler`), NEVER import `flask` or `fastapi`, "
+                "parse routes via `path = urllib.parse.urlparse(self.path).path`, import the engine class from `engine`, expose `GET /api/health` (`200` JSON) "
+                "and `POST /api/action` calling `engine.handle_action(payload)`, handle `OPTIONS` CORS with `Cache-Control: no-store`, serve static files via `mimetypes.guess_type`, "
+                "and start via `--host`/`--port` inside `if __name__ == '__main__':`."
+            )
+        if has_js:
+            upload_note = (
+                " For file uploads, read via `FileReader.readAsDataURL(file)` and `POST` `{ action: 'parse_file', filename: file.name, mime_type: file.type, content_base64: dataUrl }`."
+                if needs_file_upload
+                else ""
+            )
+            rules.append(
+                f"6. `app.js` MUST define `const API_URL = window.location.pathname.includes('/projects/') ? '/api/projects/{proj_slug}/action' : '/api/action';` "
+                f"and reference ONLY exact element `id`s present in `index.html` and exact action names & payload keys read by `engine.py`.{upload_note}"
+            )
+        if has_test:
+            rules.append(
+                "7. Unit tests (`tests/test_*.py`) MUST add `sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))` "
+                "and test real domain behavior using `unittest.TestCase` without starting blocking servers."
+            )
+        if has_html and has_css_file:
+            rules.append(
+                "8. Link `<link rel=\"stylesheet\" href=\"styles.css\">` in `index.html` and keep `index.html` focused on clean semantic `<body>...</body>` markup."
+            )
+
+        sys_prompt = (
+            "You are a Principal Full-Stack Software Engineer writing clean, concise, bug-free production code from scratch.\n"
+            "STRICT RULES:\n" + "\n".join(rules)
         )
 
         files_bullet = "\n".join(f"- `{f}`" for f in target_files)
+        include_ui_contract = has_html or has_js or any(f.endswith(".css") for f in t_low)
         user_prompt = (
             f"Project: {proj_name} (`{proj_slug}`)\n"
             f"Phase {phase_info.get('phase')}: {phase_info.get('title')}\n"
             f"Phase Objective: {phase_info.get('objective', '')}\n\n"
             f"Confirmed User Requirements:\n{orig_reqs}\n\n"
             f"Backend Engine Contract:\n{eng_contract}\n\n"
-            f"UI Contract:\n{ui_contract}\n\n"
+            + (f"UI Contract:\n{ui_contract}\n\n" if include_ui_contract else "")
             + (f"Codebase Architecture Map (Exact Symbols & Contracts):\n{arch_brief}\n\n" if arch_brief else "")
             + (f"{existing_ctx}\n\n" if existing_ctx else "")
             + (f"{extra_context}\n\n" if extra_context else "")
             + f"Write COMPLETE, runnable source code for ONLY these Phase {phase_info.get('phase')} files now:\n{files_bullet}\n"
         )
 
-        raw_out, model_id, backend = self._call_slm_text(
-            system_prompt=sys_prompt,
-            user_prompt=user_prompt,
-            role="primary",
-            reasoning_effort=reasoning_effort,
-            max_tokens=max_tokens,
-            temperature=0.18,
-        )
+        eff_batch_tokens = min(max_tokens, 1150) if constrained else max_tokens
+        prev_label = self._active_synth_label
+        self._active_synth_label = f"Phase {phase_info.get('phase')} — Synthesizing {', '.join(target_files)}"
+        try:
+            raw_out, model_id, backend = self._call_slm_text(
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                role="primary",
+                reasoning_effort=reasoning_effort,
+                max_tokens=eff_batch_tokens,
+                temperature=0.18,
+            )
+        finally:
+            self._active_synth_label = prev_label
         parsed_files = parse_slm_file_blocks(raw_out)
 
         # If only 1 file was requested and SLM output a single code block without ===FILE:=== header, capture it cleanly
@@ -3011,7 +3201,7 @@ class AgenticSoftwareArchitect:
                 ctx_snip = self._build_compact_project_context(
                     ref_map,
                     focus_files=["engine.py", html_entry] if html_entry else ["engine.py"],
-                    total_char_budget=6800,
+                    total_char_budget=2200 if constrained else 6800,
                     label_prefix="REFERENCE",
                 )
                 dom_hint = ""
@@ -3026,14 +3216,18 @@ class AgenticSoftwareArchitect:
                     + dom_hint
                     + f"\nWrite the COMPLETE file `{req_f}` now using:\n===FILE: {req_f}===\n"
                 )
-                single_raw, s_mdl, s_bck = self._call_slm_text(
-                    system_prompt=sys_prompt,
-                    user_prompt=single_prompt,
-                    role="primary",
-                    reasoning_effort=reasoning_effort,
-                    max_tokens=2200,
-                    temperature=0.15,
-                )
+                self._active_synth_label = f"Phase {phase_info.get('phase')} — Completing {req_f}"
+                try:
+                    single_raw, s_mdl, s_bck = self._call_slm_text(
+                        system_prompt=sys_prompt,
+                        user_prompt=single_prompt,
+                        role="primary",
+                        reasoning_effort=reasoning_effort,
+                        max_tokens=1050 if constrained else 2200,
+                        temperature=0.15,
+                    )
+                finally:
+                    self._active_synth_label = prev_label
                 if s_mdl:
                     model_id = s_mdl
                 if s_bck:
@@ -3606,6 +3800,34 @@ class AgenticSoftwareArchitect:
         if not state.get("dev_permission_granted"):
             raise PermissionError("Development cannot start before the user explicitly grants Development Permission.")
 
+        prev_cb = self._step_callback
+        if step_callback is not None:
+            self._step_callback = step_callback
+        constrained_cpu = self._is_constrained_cpu()
+        try:
+            return self._execute_phased_development_impl(
+                state=state,
+                run_all_remaining=run_all_remaining,
+                session_id=session_id,
+                run_id=run_id,
+                step_callback=step_callback,
+                reasoning_effort=reasoning_effort,
+                constrained_cpu=constrained_cpu,
+            )
+        finally:
+            self._step_callback = prev_cb
+
+    def _execute_phased_development_impl(
+        self,
+        *,
+        state: Dict[str, Any],
+        run_all_remaining: bool,
+        session_id: str,
+        run_id: str,
+        step_callback: Optional[Callable[[str, str], None]],
+        reasoning_effort: str,
+        constrained_cpu: bool,
+    ) -> Tuple[Dict[str, Any], ArchitectTurnResult]:
         def _emit(agent: str, msg: str) -> None:
             if step_callback:
                 step_callback(agent, msg)
@@ -3683,6 +3905,8 @@ class AgenticSoftwareArchitect:
         )
 
         for p_idx in target_indices:
+            if self._cancel_token is not None:
+                self._cancel_token.check()
             ph = phases[p_idx]
             p_num = ph.get("phase") or (p_idx + 1)
             p_title = str(ph.get("title") or f"Phase {p_num}")
@@ -3697,26 +3921,34 @@ class AgenticSoftwareArchitect:
 
             existing_files = self._read_existing_project_files(project_dir)
 
-            # 4-Pass High-Accuracy Harness Synthesis per Phase:
+            # 4-Pass High-Accuracy Harness Synthesis per Phase (with deterministic <1ms README.md & per-file progress!):
+            #   Pass A0: `README.md` generated deterministically from curated_spec (<1ms — never stalls Phase 1 on slow CPUs!)
             #   Pass A1: HTML markup (`index.html`) so semantic DOM structure & classes are established first
-            #   Pass A2: Styles & Docs (`styles.css`, `README.md`) receiving exact extracted HTML classes & IDs
+            #   Pass A2: Styles (`styles.css`) receiving exact extracted HTML classes & IDs
             #   Pass B: Implementation (`engine.py`, `server.py`, `app.js` — receiving lossless Codebase Architecture Map + exact DOM IDs)
             #   Pass C: Automated Unit Tests (`tests/test_*.py` — receiving exact synthesized `engine.py`/`server.py` code!)
-            markup_files = [f for f in p_files if f.endswith((".html", ".css", ".md"))]
+            readme_files = [f for f in p_files if os.path.basename(f).lower() == "readme.md"]
+            markup_files = [f for f in p_files if f not in readme_files and f.endswith((".html", ".css", ".md"))]
             html_files = [f for f in markup_files if f.endswith(".html")]
             style_doc_files = [f for f in markup_files if not f.endswith(".html")]
-            test_files = [f for f in p_files if f not in markup_files and (f.startswith("tests/") or os.path.basename(f).startswith("test_"))]
-            impl_files = [f for f in p_files if f not in markup_files and f not in test_files]
+            test_files = [f for f in p_files if f not in readme_files and f not in markup_files and (f.startswith("tests/") or os.path.basename(f).startswith("test_"))]
+            impl_files = [f for f in p_files if f not in readme_files and f not in markup_files and f not in test_files]
 
             generated_in_phase: Dict[str, str] = {}
+            for r_file in readme_files:
+                readme_md = self._render_project_readme(curated_spec, p_files)
+                generated_in_phase[r_file] = readme_md
+                existing_files[r_file] = readme_md
+
             if html_files and style_doc_files:
+                _emit("slm_code_interpreter", f"Phase {p_num}/{total_phases} — Synthesizing `{', '.join(html_files)}`...")
                 h_map, last_model_id, last_backend = self._synthesize_files_batch_with_slm(
                     target_files=html_files,
                     curated_spec=curated_spec,
                     phase_info=ph,
                     existing_files=existing_files,
                     reasoning_effort=reasoning_effort,
-                    max_tokens=2200,
+                    max_tokens=1050 if constrained_cpu else 2200,
                 )
                 generated_in_phase.update(h_map)
                 existing_files.update(h_map)
@@ -3729,6 +3961,7 @@ class AgenticSoftwareArchitect:
                         f"STYLE ALIGNMENT — `{html_entry_now}` uses these exact CSS classes: {ui_map.get('classes', [])[:40]} "
                         f"and DOM IDs: {ui_map.get('dom_ids', [])[:30]}. Style EVERY layout, card, form, table, button, and responsive breakpoint cleanly using `:root` CSS variables."
                     )
+                _emit("slm_code_interpreter", f"Phase {p_num}/{total_phases} — Synthesizing `{', '.join(style_doc_files)}`...")
                 s_map, last_model_id, last_backend = self._synthesize_files_batch_with_slm(
                     target_files=style_doc_files,
                     curated_spec=curated_spec,
@@ -3736,17 +3969,19 @@ class AgenticSoftwareArchitect:
                     existing_files=existing_files,
                     extra_context=css_hint,
                     reasoning_effort=reasoning_effort,
-                    max_tokens=2200,
+                    max_tokens=1000 if constrained_cpu else 2200,
                 )
                 generated_in_phase.update(s_map)
                 existing_files.update(s_map)
             elif markup_files:
+                _emit("slm_code_interpreter", f"Phase {p_num}/{total_phases} — Synthesizing `{', '.join(markup_files)}`...")
                 m_map, last_model_id, last_backend = self._synthesize_files_batch_with_slm(
                     target_files=markup_files,
                     curated_spec=curated_spec,
                     phase_info=ph,
                     existing_files=existing_files,
                     reasoning_effort=reasoning_effort,
+                    max_tokens=1050 if constrained_cpu else 2400,
                 )
                 generated_in_phase.update(m_map)
                 existing_files.update(m_map)
@@ -3757,6 +3992,7 @@ class AgenticSoftwareArchitect:
                 if html_entry_now and html_entry_now in existing_files and any(f.endswith(".js") for f in impl_files):
                     dom_ids = extract_html_dom_ids(existing_files[html_entry_now])
                     dom_ctx = f"IMPORTANT — `{html_entry_now}` defines these exact DOM element IDs (use ONLY these IDs in `app.js`): {dom_ids}"
+                _emit("slm_code_interpreter", f"Phase {p_num}/{total_phases} — Synthesizing `{', '.join(impl_files)}`...")
                 l_map, last_model_id, last_backend = self._synthesize_files_batch_with_slm(
                     target_files=impl_files,
                     curated_spec=curated_spec,
@@ -3764,6 +4000,7 @@ class AgenticSoftwareArchitect:
                     existing_files=existing_files,
                     extra_context=dom_ctx,
                     reasoning_effort=reasoning_effort,
+                    max_tokens=1150 if constrained_cpu else 2400,
                 )
                 generated_in_phase.update(l_map)
                 existing_files.update(l_map)
@@ -3773,6 +4010,7 @@ class AgenticSoftwareArchitect:
                     "CRITICAL UNIT TEST RULE: Import and test the EXACT class/method names, action verbs, input keys, and returned dictionary keys "
                     "shown in `Codebase Architecture Map` and `EXISTING VERIFIED FILE engine.py` / `server.py` above! Never invent method or key names not defined in `engine.py`."
                 )
+                _emit("slm_code_interpreter", f"Phase {p_num}/{total_phases} — Synthesizing `{', '.join(test_files)}`...")
                 t_map, last_model_id, last_backend = self._synthesize_files_batch_with_slm(
                     target_files=test_files,
                     curated_spec=curated_spec,
@@ -3780,7 +4018,7 @@ class AgenticSoftwareArchitect:
                     existing_files=existing_files,
                     extra_context=test_ctx,
                     reasoning_effort=reasoning_effort,
-                    max_tokens=1500,
+                    max_tokens=850 if constrained_cpu else 1500,
                 )
                 generated_in_phase.update(t_map)
                 existing_files.update(t_map)
@@ -3834,8 +4072,9 @@ class AgenticSoftwareArchitect:
                 ok=ok_diag,
                 duration_ms=round(latest_test_ms, 1),
             )
+            max_repairs = 1 if constrained_cpu else 2
             repair_attempt = 0
-            while not ok_diag and repair_attempt < 2:
+            while not ok_diag and repair_attempt < max_repairs:
                 repair_attempt += 1
                 bus.emit(
                     EventType.VERIFIER_FAILED,
@@ -3846,7 +4085,7 @@ class AgenticSoftwareArchitect:
                 )
                 _emit(
                     "slm_code_interpreter",
-                    f"Phase {p_num}/{total_phases} — Harness Verifier caught {len(diag_errors)} issue(s); running autonomous SLM self-repair pass {repair_attempt}/2...",
+                    f"Phase {p_num}/{total_phases} — Harness Verifier caught {len(diag_errors)} issue(s); running autonomous SLM self-repair pass {repair_attempt}/{max_repairs}...",
                 )
                 all_now = self._repair_phase_with_slm(
                     project_dir=project_dir,
@@ -3902,7 +4141,7 @@ class AgenticSoftwareArchitect:
                     diag_errors=diag_errors,
                     step_callback=step_callback,
                     reasoning_effort=reasoning_effort,
-                    max_iterations=3,
+                    max_iterations=1 if constrained_cpu else 3,
                     target_score=85,
                     emit_initial_artifact=False,
                 )
