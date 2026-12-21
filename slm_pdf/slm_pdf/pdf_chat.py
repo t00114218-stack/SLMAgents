@@ -69,8 +69,8 @@ class SLMPDFChat:
         if not extracted_text:
             try:
                 import fitz
-                doc = fitz.open(pdf_path)
-                pages = [page.get_text("text") or "" for page in doc]
+                with fitz.open(pdf_path) as doc:
+                    pages = [page.get_text("text") or "" for page in doc]
                 extracted_text = "\n".join(pages)
             except Exception:
                 try:

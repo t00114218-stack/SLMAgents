@@ -203,13 +203,36 @@ class MemoryArena:
             max_bg_workers=3,
         )
 
-    def check_memory_pressure(self) -> Dict[str, Any]:
-        """Proactively inspects RSS and host available RAM; evicts idle models if under pressure."""
+    def check_memory_pressure(self, keep_model_id: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Proactively inspects RSS and host available RAM; evicts *other* idle unpinned models
+        when RSS exceeds `ram_soft_limit_mb`, without tearing down `keep_model_id` (or the sole
+        hot active LLM whose clean `mmap` pages are already mapped).
+        """
         topo = get_cpu_topology()
         rss = get_process_rss_mb()
         evicted = 0
         if rss > self.config.ram_soft_limit_mb:
-            evicted = self.purge_unpinned()
+            with self._lock:
+                unpinned = [
+                    mid
+                    for mid, entry in self._entries.items()
+                    if not entry.spec.pinned and entry.ref_count == 0
+                ]
+                # Preserve `keep_model_id` (or the most-recently-used active LLM when unspecified)
+                # so file-backed `mmap` RSS never causes thrashing reload on every inference call.
+                protected = keep_model_id or (unpinned[-1] if len(unpinned) == 1 else None)
+                candidates = [mid for mid in unpinned if mid != protected]
+                for mid in candidates:
+                    if get_process_rss_mb() <= self.config.ram_soft_limit_mb:
+                        break
+                    entry = self._entries.pop(mid, None)
+                    if entry is not None:
+                        self._close_entry(entry)
+                        self.eviction_count += 1
+                        evicted += 1
+            if evicted:
+                gc.collect()
         return {
             "process_rss_mb": rss,
             "available_ram_mb": topo.available_ram_mb,

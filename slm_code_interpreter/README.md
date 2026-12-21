@@ -181,9 +181,9 @@ The server will output:
 `[SLMCodeInterpreter] Local VS Code integration server active on http://127.0.0.1:8085`
 
 ### Step 2: Install the VS Code Extension Blueprint
-The package includes a lightweight, pre-configured VS Code extension folder located at [vscode-extension/](file:///Users/revathysuryaprakash/Documents/SLMAgents/slm_code_interpreter/vscode-extension).
+The package includes a lightweight, pre-configured VS Code extension folder located at [vscode-extension/](slm_code_interpreter/vscode-extension).
 
-1. Open the [vscode-extension](file:///Users/revathysuryaprakash/Documents/SLMAgents/slm_code_interpreter/vscode-extension) folder in VS Code.
+1. Open the [vscode-extension](slm_code_interpreter/vscode-extension) folder in VS Code.
 2. Press `F5` to start a new VS Code debug window with the extension activated.
 3. In the new window, select any text or code prompt, right-click, and select:
    **"SLM Code Interpreter: Execute Selected Prompt / Code"**

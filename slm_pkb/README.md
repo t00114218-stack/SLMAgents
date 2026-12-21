@@ -64,13 +64,13 @@ print(f"Suggested Links: {result['suggested_links']}")
 ### Input & Output Example
 
 #### Input (Vault Directory):
-`"/Users/revathysuryaprakash/Documents/SLMAgents"`
+`"."`
 
 #### Output:
 ```json
 {
   "success": true,
-  "vault_path": "/Users/revathysuryaprakash/Documents/SLMAgents",
+  "vault_path": ".",
   "notes_indexed": 175,
   "suggested_links": [
     {

@@ -86,6 +86,7 @@ def main():
         "SLMAgents.command",
         "SLMAgents.bat",
         "README.md",
+        "LICENSE",
         "config.xml",
         "download_models.py",
     ]:

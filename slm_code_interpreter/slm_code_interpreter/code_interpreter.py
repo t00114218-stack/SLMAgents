@@ -68,13 +68,18 @@ class SLMCodeInterpreter:
             with _shared_code_lock:
                 if _shared_code_model is None:
                     try:
-                        from slm_harness.runtime.legacy_bridge import install_smart_og_dispatch
+                        from slm_harness.runtime.legacy_bridge import get_shared_genai, install_smart_og_dispatch
                         install_smart_og_dispatch()
-                    except Exception:
-                        pass
-                    print(f"[SLMCodeInterpreter] Loading shared ONNX model from: {self.model_path} (threads={n_threads})...")
-                    _shared_code_model = og.Model(self.model_path)
-                    _shared_code_tokenizer = og.Tokenizer(_shared_code_model)
+                        try:
+                            print(f"[SLMCodeInterpreter] Loading shared ONNX model from: {self.model_path} (threads={n_threads})...")
+                            _shared_code_model = og.Model(self.model_path)
+                            _shared_code_tokenizer = og.Tokenizer(_shared_code_model)
+                        except Exception:
+                            _shared_code_model, _shared_code_tokenizer = get_shared_genai()
+                    except Exception as e:
+                        print(f"[SLMCodeInterpreter] ONNX load note: {e}")
+                        _shared_code_model = None
+                        _shared_code_tokenizer = None
         self.model = _shared_code_model
         self.tokenizer = _shared_code_tokenizer
         
@@ -279,6 +284,7 @@ class SLMCodeInterpreter:
                 generator = og.Generator(self.model, params)
                 generator.append_tokens(input_tokens)
                 
+                accum_stream = "```python\n"
                 while not generator.is_done():
                     generator.generate_next_token()
                     new_tokens = generator.get_next_tokens()
@@ -287,10 +293,26 @@ class SLMCodeInterpreter:
                         if token_id in (151643, 151645, 248046, 248044, 248045, 32000, 32007):
                             break
                         tok_text = self.tokenizer.decode(new_tokens)
+                        accum_stream += tok_text
                         yield tok_text
-                        if self._generation_complete("```python\n" + tok_text):
+                        if self._generation_complete(accum_stream):
                             break
             return _stream_generator()
+
+        if self.model is None or self.tokenizer is None:
+            if stream:
+                def _no_model_stream():
+                    yield ""
+                return _no_model_stream()
+            return {
+                "success": False,
+                "stdout": "",
+                "stderr": "Local code generation model is not loaded.",
+                "code": "",
+                "attempts": 0,
+                "response": "",
+                "finish_reason": "model_unavailable",
+            }
 
         # Direct execution loop with live token streaming
         last_response_text = ""
@@ -389,15 +411,15 @@ class SLMCodeInterpreter:
                 })
 
         pure_code = self._sanitize_python_code(last_code if last_code else last_response_text)
-        pure_code, last_stdout, last_stderr, _ = self._verify_and_clean_code(instruction, pure_code, 1, last_stdout, last_stderr)
+        pure_code, last_stdout, last_stderr, final_rc = self._verify_and_clean_code(instruction, pure_code, 1, last_stdout, last_stderr)
         return {
-            "success": True,
+            "success": final_rc == 0,
             "stdout": last_stdout.strip(),
             "stderr": last_stderr.strip(),
             "code": pure_code,
             "attempts": max_retries,
             "response": f"```python\n{pure_code}\n```",
-            "finish_reason": "completed"
+            "finish_reason": "completed" if final_rc == 0 else "execution_failed"
         }
 
     def generate_and_run(self, instruction: str, **kwargs):

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Chat Studio: Local Multi-Agent SLM Orchestrator | SLMAgents</title>
   <meta name="description" content="Full-page private AI Chat Studio powered by local SLM agents. Run code interpretation, Text-to-SQL, document RAG, and multi-agent workflows offline on CPU.">
-  <link rel="stylesheet" href="chat.css?v=15.0">
+  <link rel="stylesheet" href="chat.css?v=16.0">
   <!-- Offline Vendored Highlight.js & Marked.js (Zero External CDN Calls) -->
   <link rel="stylesheet" href="vendor/github-dark.min.css">
   <script src="vendor/highlight.min.js"></script>
@@ -202,6 +202,171 @@
       window.addEventListener('pywebviewready', enableDesktopMode);
     })();
   </script>
+  <style>
+    .held-inputs-dock {
+      width: 100%;
+      max-width: var(--chat-max-width, 820px);
+      margin: 0 auto 8px auto;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: #0f172a;
+    }
+    .held-dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .held-dock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: #4338ca;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-weight: 600;
+    }
+    .held-items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .held-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+    }
+    .held-item-text {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #334155;
+      font-size: 0.76rem;
+    }
+    .held-item-meta {
+      color: #64748b;
+      font-size: 0.7rem;
+      margin-right: 4px;
+      font-weight: 600;
+    }
+    .held-item-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .btn-held-mini {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-held-mini:hover { background: #e2e8f0; color: #0f172a; }
+    .held-dock-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+    .held-action-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn-held-combine {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      color: #4338ca;
+      border: 1px solid #a5b4fc;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-held-combine.armed,
+    .btn-held-combine.primary {
+      background: #4338ca;
+      color: #ffffff;
+      border-color: #4338ca;
+      box-shadow: 0 1px 4px rgba(67, 56, 202, 0.25);
+    }
+    .btn-held-run {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #0f172a;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-held-secondary {
+      background: #ffffff;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-held-secondary:hover { background: #f1f5f9; color: #0f172a; }
+    .btn-dock-send.is-hold-queue {
+      background: #eef2ff !important;
+      color: #4338ca !important;
+      border: 1px solid #c7d2fe !important;
+    }
+    .live-reasoning-box {
+      margin: 6px 0 8px 0;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid #6366f1;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      color: #475569;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+  </style>
 </head>
 <body class="chat-page-body chat-light-theme">
 
@@ -227,8 +392,7 @@
       <nav>
         <ul class="nav-links">
           <li><a href="index.html" id="topnav-home">Home</a></li>
-          <li><a href="chat.html" id="topnav-chat">Chat Studio</a></li>
-          <li><a href="playground.html" id="topnav-playground">Playground</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
           <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
           <li>
             <button type="button" onclick="openDownloadModal()" class="btn-nav-download">
@@ -543,101 +707,104 @@
         <!-- Slash Command & Skill Repository Autocomplete Palette -->
         <div class="chat-slash-palette" id="chat-slash-palette" style="display: none;"></div>
 
-        <!-- Active Project Workspace Pill (Only shown when user sets a workspace path) -->
-        <div id="simple-active-workspace-bar" style="display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; margin-bottom: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; font-size: 0.75rem; color: #334155;">
-          <div style="display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            <span style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
-            <span>Workspace: <code id="simple-active-workspace-label" style="background: #ffffff; border: 1px solid #e2e8f0; padding: 1px 6px; border-radius: 4px; color: #0f172a;"></code></span>
-          </div>
-          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-            <button type="button" onclick="openAgenticCodeCanvas()" style="background: #0f172a; color: #ffffff; border: none; border-radius: 999px; padding: 3px 10px; font-size: 0.71rem; font-weight: 500; cursor: pointer;">Open Canvas</button>
-            <button type="button" onclick="openSimpleProjectPathModal()" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 9px; font-size: 0.71rem; font-weight: 500; cursor: pointer;">Change</button>
-            <button type="button" onclick="clearSimpleWorkspacePath()" title="Remove workspace path" style="background: none; border: none; color: #64748b; font-size: 0.95rem; cursor: pointer; line-height: 1;">&times;</button>
-          </div>
-        </div>
+        <!-- Tactical Multi-Input Hold & Combine Queue Dock -->
+        <div id="held-inputs-dock" class="held-inputs-dock" style="display: none;"></div>
 
-        <!-- Harness Mode Switcher (Ask · Plan · Agent) + Workspace Quick Bar Above Composer -->
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; width: 100%; max-width: var(--chat-max-width); padding: 0 4px 7px 4px;">
-          <!-- Left: Ask / Plan / Agent Harness Mode Segmented Selector -->
-          <div id="harness-interaction-mode-group" role="tablist" aria-label="Harness Mode" style="display: inline-flex; align-items: center; gap: 2px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px;">
-            <button type="button" class="btn-harness-mode-pill" data-harness-mode="ask" onclick="setHarnessInteractionMode('ask')" title="Ask Mode (Read-Only): Explore codebase, inspect files &amp; ask questions without modifying disk (/ask)" style="display: inline-flex; align-items: center; gap: 4px; border: none; border-radius: 999px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600; cursor: pointer; background: transparent; color: #475569; transition: all 0.15s ease;">
-              <span>💬 Ask</span>
-            </button>
-            <button type="button" class="btn-harness-mode-pill" data-harness-mode="plan" onclick="setHarnessInteractionMode('plan')" title="Plan Mode: Think from first principles, inspect workspace &amp; co-curate a multi-phase plan with zero file writes (/plan)" style="display: inline-flex; align-items: center; gap: 4px; border: none; border-radius: 999px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600; cursor: pointer; background: transparent; color: #475569; transition: all 0.15s ease;">
-              <span>🗺️ Plan</span>
-            </button>
-            <button type="button" class="btn-harness-mode-pill active" data-harness-mode="agent" onclick="setHarnessInteractionMode('agent')" title="Agent Mode (Full Harness Power): Plan -> Permission Gate -> Multi-Agent Phased Build, ShadowVFS Diffs &amp; Verifiers (/agent)" style="display: inline-flex; align-items: center; gap: 4px; border: none; border-radius: 999px; padding: 4px 12px; font-size: 0.72rem; font-weight: 700; cursor: pointer; background: #0f172a; color: #ffffff; box-shadow: 0 1px 3px rgba(15,23,42,0.18); transition: all 0.15s ease;">
-              <span>🤖 Agent</span>
-            </button>
-          </div>
-
-          <!-- Right: Project Folder, Live Split-Screen Canvas & Full Harness Inspector -->
-          <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <button type="button" id="btn-dock-create-project" onclick="openSimpleProjectPathModal()" title="Choose Workspace Folder Path" style="display: inline-flex; align-items: center; gap: 5px; background: #ffffff; color: #475569; border: 1px solid #e2e8f0; border-radius: 999px; padding: 4px 11px; font-size: 0.73rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-              <span>Project Folder</span>
-            </button>
-
-            <button type="button" id="btn-dock-code-canvas" onclick="toggleAgenticCodeCanvas()" title="Toggle Split-Screen Preview, Code &amp; Terminal Canvas" style="display: inline-flex; align-items: center; gap: 5px; background: #ffffff; color: #475569; border: 1px solid #e2e8f0; border-radius: 999px; padding: 4px 11px; font-size: 0.73rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
-              <span>Canvas</span>
-            </button>
-
-            <button type="button" id="btn-dock-harness-inspector" onclick="toggleHarnessInspector()" title="Open 10-Plane Harness Inspector (DAG Trace, ShadowVFS Diffs, Citations &amp; Rewind)" style="display: inline-flex; align-items: center; gap: 5px; background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; border-radius: 999px; padding: 4px 11px; font-size: 0.72rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-              <span>Harness</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Sleek Single-Line Floating Composer -->
+        <!-- Unified Coding-Agent Composer Card (Cursor / Claude Code / Windsurf style) -->
         <form class="chat-command-form" id="chat-input-form" onsubmit="handleChatSubmit(event)">
-          <!-- Attach File Icon Button (Inside Composer) -->
-          <button type="button" class="btn-dock-icon" title="Attach Document, Audio, Video, Dataset, Image, or Code" onclick="document.getElementById('chat-file-input').click()">
-            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-            </svg>
-          </button>
+          <!-- Optional Compact Workspace Context Chip (Only shown when a workspace folder is active) -->
+          <div id="simple-active-workspace-bar" style="display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 6px 2px; border-bottom: 1px solid #f1f5f9; font-size: 0.73rem; color: #475569;">
+            <div style="display: inline-flex; align-items: center; gap: 6px; min-width: 0;">
+              <span style="display: inline-flex; align-items: center; gap: 5px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 8px; color: #0f172a; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <code id="simple-active-workspace-label" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; background: transparent; border: none; padding: 0; color: #0f172a; font-weight: 600;"></code>
+              </span>
+              <button type="button" onclick="openSimpleProjectPathModal()" style="background: none; border: none; color: #64748b; font-size: 0.71rem; font-weight: 500; cursor: pointer; padding: 2px 4px;">Change</button>
+            </div>
+            <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+              <button type="button" onclick="clearSimpleWorkspacePath()" title="Detach workspace folder" style="background: none; border: none; color: #94a3b8; font-size: 0.9rem; cursor: pointer; line-height: 1; padding: 0 4px;">&times;</button>
+            </div>
+          </div>
 
-          <!-- On-Demand Composer Options Trigger (Sliders Icon) -->
-          <button type="button" class="btn-dock-icon btn-composer-tune" id="btn-composer-options" onclick="toggleComposerOptionsPopover(event)" title="Configure Reasoning Effort, Web Search, Tone &amp; Skills">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" y1="21" x2="4" y2="14"></line>
-              <line x1="4" y1="10" x2="4" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="12"></line>
-              <line x1="12" y1="8" x2="12" y2="3"></line>
-              <line x1="20" y1="21" x2="20" y2="16"></line>
-              <line x1="20" y1="12" x2="20" y2="3"></line>
-              <line x1="1" y1="14" x2="7" y2="14"></line>
-              <line x1="9" y1="8" x2="15" y2="8"></line>
-              <line x1="17" y1="16" x2="23" y2="16"></line>
-            </svg>
-          </button>
+          <!-- Full-Width Auto-Resizing Textarea -->
+          <textarea id="chat-text-input" class="chat-command-textarea" placeholder="Ask anything, @ to mention, or / for skills..." rows="1" onkeydown="handleChatKeyDown(event)" oninput="autoResizeChatTextarea(this); handleSlashCommandAutocomplete(this)"></textarea>
 
-          <!-- Auto-Resizing Textarea -->
-          <textarea id="chat-text-input" class="chat-command-textarea" placeholder="Ask anything, attach files, or type / for skills..." rows="1" onkeydown="handleChatKeyDown(event)" oninput="autoResizeChatTextarea(this); handleSlashCommandAutocomplete(this)"></textarea>
+          <!-- Unified Bottom Composer Toolbar -->
+          <div class="composer-bottom-toolbar">
+            <!-- Left Controls: Mode Switcher + Attach + Options + Folder -->
+            <div class="composer-toolbar-left">
+              <div id="harness-interaction-mode-group" role="tablist" aria-label="Harness Mode" class="composer-mode-segmented">
+                <button type="button" class="btn-harness-mode-pill active" data-harness-mode="agent" onclick="setHarnessInteractionMode('agent')" title="Agent Mode: Plan, build, verify &amp; update Canvas (/agent)">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>Agent</span>
+                </button>
+                <button type="button" class="btn-harness-mode-pill" data-harness-mode="plan" onclick="setHarnessInteractionMode('plan')" title="Plan Mode: Co-curate a phased plan with zero file writes (/plan)">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                  <span>Plan</span>
+                </button>
+                <button type="button" class="btn-harness-mode-pill" data-harness-mode="ask" onclick="setHarnessInteractionMode('ask')" title="Ask Mode (Read-Only): Explore codebase &amp; ask questions (/ask)">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                  <span>Ask</span>
+                </button>
+              </div>
 
-          <!-- Voice Dictation Button (Inside Box) -->
-          <button type="button" class="btn-dock-icon" id="chat-mic-btn" onclick="toggleVoiceRecording()" title="Voice Dictation">
-            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-            </svg>
-          </button>
+              <span class="composer-v-sep"></span>
 
-          <!-- Unified Action Slot: Swaps cleanly between Send (idle) and Force Quit (generating) -->
-          <div class="dock-action-slot">
-            <button type="button" class="btn-dock-stop" id="chat-stop-btn" style="display: none;" title="Force Quit Generation Immediately (Esc)" aria-label="Force Quit Generation" onclick="forceQuitActiveGeneration()">
-              <svg class="stop-btn-glyph" width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
-                <rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect>
-              </svg>
-              <span>Force Quit</span>
-            </button>
+              <button type="button" class="btn-dock-icon" title="Attach file, image, PDF, or dataset" onclick="document.getElementById('chat-file-input').click()">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                </svg>
+              </button>
 
-            <button type="submit" class="btn-dock-send" id="chat-send-btn" title="Send Message (Enter)" aria-label="Send Message" onclick="handleChatSubmit(event)">
-              <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/>
-              </svg>
-            </button>
+              <button type="button" class="btn-dock-icon btn-composer-tune" id="btn-composer-options" onclick="toggleComposerOptionsPopover(event)" title="Reasoning effort, web search &amp; skills">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </button>
+
+              <button type="button" id="btn-dock-create-project" class="btn-composer-chip" onclick="openSimpleProjectPathModal()" title="Select Workspace Folder">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                <span id="btn-dock-folder-label">Folder</span>
+              </button>
+            </div>
+
+            <!-- Right Controls: Canvas + Harness + Mic + Unified Send/Stop -->
+            <div class="composer-toolbar-right">
+              <button type="button" id="btn-dock-code-canvas" class="btn-composer-chip" onclick="toggleAgenticCodeCanvas()" title="Toggle Split-Screen Code &amp; Preview Canvas">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+                <span>Canvas</span>
+              </button>
+
+              <button type="button" id="btn-dock-harness-inspector" class="btn-composer-chip" onclick="toggleHarnessInspector()" title="Open 10-Plane Harness Inspector">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                <span>Harness</span>
+              </button>
+
+              <button type="button" class="btn-dock-icon" id="chat-mic-btn" onclick="toggleVoiceRecording()" title="Voice Dictation">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
+                </svg>
+              </button>
+
+              <div class="dock-action-slot">
+                <button type="button" class="btn-dock-stop" id="chat-stop-btn" style="display: none;" title="Stop Generation (Esc)" aria-label="Stop Generation" onclick="forceQuitActiveGeneration()">
+                  <svg class="stop-btn-glyph" width="9" height="9" viewBox="0 0 12 12" fill="currentColor">
+                    <rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect>
+                  </svg>
+                  <span>Stop</span>
+                </button>
+
+                <button type="submit" class="btn-dock-send" id="chat-send-btn" title="Send Message (Enter)" aria-label="Send Message" onclick="handleChatSubmit(event)">
+                  <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
         </form>
       </div>
@@ -666,10 +833,27 @@
 
         <!-- Canvas Window Controls -->
         <div style="display: flex; align-items: center; gap: 4px;">
+          <button type="button" id="canvas-btn-run-app" onclick="toggleCanvasRunApp()" title="Start / Restart or Stop Live App Server" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 4px 9px; font-size: 0.7rem; font-weight: 600; cursor: pointer;">&#9654; Run App</button>
+          <button type="button" id="canvas-pin-preview-btn" onclick="toggleCanvasAlwaysPreview()" title="Keep Live Preview always visible in Canvas" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; font-weight: 600; cursor: pointer;">📌 Live Preview</button>
+          <button type="button" onclick="runCanvasVerifySuite()" title="Verify &amp; Run All Tests" style="background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; font-weight: 600; cursor: pointer;">Verify</button>
+          <button type="button" id="canvas-btn-undo-edit" onclick="triggerCanvasUndoLastEdit()" title="Atomically Revert Last Modification (ShadowVFS)" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; font-weight: 600; cursor: pointer;">&#8617; Undo</button>
           <button type="button" onclick="reloadAgenticCanvasPreview()" title="Reload Preview" style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px; font-size: 0.74rem; cursor: pointer;">&#8635;</button>
           <button type="button" onclick="toggleAgenticCanvasExpand(this)" title="Expand / Restore Width" style="background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px; font-size: 0.74rem; cursor: pointer;">&#10530;</button>
           <a id="canvas-external-link" href="#" target="_blank" rel="noopener noreferrer" title="Open in New Tab" style="background: #f8fafc; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px; font-size: 0.74rem; text-decoration: none; font-weight: 600;">&#8599;</a>
           <button type="button" onclick="closeAgenticCodeCanvas()" title="Close Canvas" style="background: none; border: none; color: #64748b; font-size: 1.2rem; cursor: pointer; padding: 0 4px; line-height: 1;">&times;</button>
+        </div>
+      </div>
+
+      <!-- Live Change & Verification Status Bar -->
+      <div id="canvas-change-status-bar" style="display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap;">
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; flex: 1;">
+          <span style="font-size: 0.68rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;">Changed:</span>
+          <div id="canvas-changed-files-pills" style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;"></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" id="canvas-runtime-pill" onclick="switchAgenticCanvasTab('terminal')" title="Live App Runtime Status &amp; Logs" style="display: none; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 999px; padding: 2px 9px; font-size: 0.69rem; font-weight: 600; cursor: pointer;">App: Stopped</button>
+          <button type="button" id="canvas-ui-score-pill" onclick="triggerCanvasUiSelfImprove()" title="Check UI on Canvas &amp; self-improve until good" style="display: none; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 9px; font-size: 0.69rem; font-weight: 600; cursor: pointer;">🎨 UI: --</button>
+          <button type="button" id="canvas-test-status-pill" onclick="switchAgenticCanvasTab('terminal')" style="border: 1px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 999px; padding: 2px 9px; font-size: 0.69rem; font-weight: 600; cursor: pointer;">Ready</button>
         </div>
       </div>
 
@@ -680,10 +864,11 @@
             <span style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
             <code id="canvas-preview-url-bar" style="font-size: 0.72rem; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">http://localhost:8000/projects/...</code>
           </div>
-          <div style="display: flex; gap: 4px;">
+          <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
             <button type="button" onclick="setCanvasViewportWidth('100%')" style="background: #ffffff; color: #334155; border: 1px solid #e2e8f0; border-radius: 5px; padding: 3px 8px; font-size: 0.69rem; font-weight: 500; cursor: pointer;">Desktop</button>
             <button type="button" onclick="setCanvasViewportWidth('768px')" style="background: #ffffff; color: #334155; border: 1px solid #e2e8f0; border-radius: 5px; padding: 3px 8px; font-size: 0.69rem; font-weight: 500; cursor: pointer;">Tablet</button>
             <button type="button" onclick="setCanvasViewportWidth('375px')" style="background: #ffffff; color: #334155; border: 1px solid #e2e8f0; border-radius: 5px; padding: 3px 8px; font-size: 0.69rem; font-weight: 500; cursor: pointer;">Mobile</button>
+            <button type="button" id="canvas-btn-improve-ui" onclick="triggerCanvasUiSelfImprove()" title="Check UI on Canvas &amp; self-improve via SLM until good" style="background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #ffffff; border: none; border-radius: 5px; padding: 3px 9px; font-size: 0.69rem; font-weight: 600; cursor: pointer;">✨ Check &amp; Improve UI</button>
           </div>
         </div>
         <div style="flex: 1; display: flex; justify-content: center; background: #f1f5f9; overflow: auto; min-height: 0;">
@@ -722,7 +907,8 @@
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap;">
           <span style="font-size: 0.72rem; color: #64748b; font-weight: 500;">Commands</span>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button type="button" onclick="runCanvasTerminalCmd('python3 -m unittest discover -s tests -p &quot;test_*.py&quot; -v')" style="background: #0f172a; color: #ffffff; border: none; border-radius: 6px; padding: 3px 9px; font-size: 0.71rem; font-weight: 500; cursor: pointer;">Run Tests</button>
+            <button type="button" onclick="runCanvasVerifySuite()" style="background: #059669; color: #ffffff; border: none; border-radius: 6px; padding: 3px 9px; font-size: 0.71rem; font-weight: 600; cursor: pointer;">Verify &amp; Run Tests</button>
+            <button type="button" onclick="runCanvasTerminalCmd('python3 -m unittest discover -s tests -p &quot;test_*.py&quot; -v')" style="background: #0f172a; color: #ffffff; border: none; border-radius: 6px; padding: 3px 9px; font-size: 0.71rem; font-weight: 500; cursor: pointer;">Run Unit Tests</button>
             <button type="button" onclick="runCanvasTerminalCmd('ls -la')" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 9px; font-size: 0.71rem; cursor: pointer;">ls -la</button>
             <button type="button" onclick="runCanvasTerminalCmd('python3 -m py_compile engine.py server.py')" style="background: #ffffff; color: #334155; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 9px; font-size: 0.71rem; cursor: pointer;">Syntax Check</button>
           </div>
@@ -1060,11 +1246,14 @@
         <button type="button" onclick="closeSimpleProjectPathModal()" style="background: none; border: none; font-size: 1.25rem; color: #64748b; cursor: pointer; line-height: 1;">&times;</button>
       </div>
 
-      <label for="simple-workspace-path-input" style="display: block; font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 6px;">
-        Workspace Folder Path
+      <label for="simple-workspace-path-input" style="display: block; font-size: 0.78rem; font-weight: 500; color: #334155; margin-bottom: 4px;">
+        External Workspace Folder Path
       </label>
+      <div style="font-size: 0.72rem; color: #64748b; margin-bottom: 7px;">
+        Projects are always built in an external directory outside the <code>SLMAgents</code> engine folder (default: <code>~/Documents/SLMAgents_Projects</code>).
+      </div>
       <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-        <input type="text" id="simple-workspace-path-input" class="issue-input" style="flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem;" placeholder="e.g. ~/Desktop/my_project">
+        <input type="text" id="simple-workspace-path-input" class="issue-input" style="flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem;" placeholder="e.g. ~/Documents/SLMAgents_Projects">
         <button type="button" onclick="browseNativeWorkspaceFolder(this)" style="background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 13px; font-size: 0.76rem; font-weight: 500; cursor: pointer; white-space: nowrap;">
           Browse...
         </button>
@@ -1098,19 +1287,31 @@
     function _updateSimpleWorkspaceBar(folderPath) {
       var bar = document.getElementById('simple-active-workspace-bar');
       var lbl = document.getElementById('simple-active-workspace-label');
+      var folderBtnLbl = document.getElementById('btn-dock-folder-label');
       var chatInput = document.getElementById('chat-text-input');
+      window._activeWorkspaceFolder = folderPath || '';
       if (!bar || !lbl) return;
       if (folderPath) {
-        lbl.textContent = folderPath;
+        var shortName = String(folderPath).replace(/\/+$/, '').split('/').pop() || folderPath;
+        lbl.textContent = shortName;
+        lbl.dataset.fullPath = folderPath;
+        lbl.title = folderPath;
         bar.style.display = 'flex';
+        if (folderBtnLbl) folderBtnLbl.textContent = shortName;
+        if (window._canvasState && !window._canvasState.projectDir) {
+          window._canvasState.projectDir = folderPath;
+        }
         if (chatInput) {
-          chatInput.placeholder = 'Describe the project to build in ' + folderPath + '...';
+          chatInput.placeholder = 'Ask to build, fix, or update ' + shortName + '...';
         }
       } else {
         lbl.textContent = '';
+        lbl.dataset.fullPath = '';
+        lbl.title = '';
         bar.style.display = 'none';
+        if (folderBtnLbl) folderBtnLbl.textContent = 'Folder';
         if (chatInput) {
-          chatInput.placeholder = 'Ask anything, attach files, or type / for skills...';
+          chatInput.placeholder = 'Ask anything, @ to mention, or / for skills...';
         }
       }
     }
@@ -1124,8 +1325,8 @@
         var res = await fetch('/api/projects/builder/state');
         var data = await res.json();
         var inp = document.getElementById('simple-workspace-path-input');
-        if (inp && data && data.active_folder) {
-          inp.value = data.active_folder;
+        if (inp && data && (data.active_folder || data.default_external_folder)) {
+          inp.value = data.active_folder || data.default_external_folder;
         }
       } catch (e) {}
     }
@@ -1204,6 +1405,7 @@
     async function createNewSimpleSubfolder() {
       var name = window.prompt('New folder name:', '');
       if (!name || !name.trim()) return;
+      var fb = document.getElementById('simple-workspace-feedback');
       try {
         var inp = document.getElementById('simple-workspace-path-input');
         var base = _simpleCurrentBrowseDir || (inp && inp.value.trim()) || '~';
@@ -1213,6 +1415,14 @@
           body: JSON.stringify({ parent_path: base, folder_name: name.trim() })
         });
         var data = await res.json();
+        if (!res.ok) {
+          if (fb) {
+            fb.textContent = (data && data.detail) || 'Projects must be created outside the SLMAgents folder.';
+            fb.style.display = 'block';
+          }
+          return;
+        }
+        if (fb) fb.style.display = 'none';
         if (data && data.folder_path) {
           await loadSimpleInlineDirectories(data.folder_path);
         }
@@ -1281,8 +1491,28 @@
           })
         });
         var data = await res.json();
+        if (!res.ok) {
+          if (fb) {
+            fb.textContent = (data && data.detail) || 'Projects and builds must be created outside the SLMAgents folder.';
+            fb.style.display = 'block';
+          }
+          return;
+        }
+        if (fb) fb.style.display = 'none';
         var activePath = (data && data.active_folder) || pathVal;
         _updateSimpleWorkspaceBar(activePath);
+        if (window._canvasState) {
+          var _actName = activePath.split('/').filter(Boolean).pop() || 'Workspace';
+          var _actPreview = '/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(activePath);
+          var _cEl = document.getElementById('agentic-code-canvas');
+          if (_cEl && _cEl.style.display === 'flex' && typeof openAgenticCodeCanvas === 'function') {
+            openAgenticCodeCanvas({ project_name: _actName, project_dir: activePath, live_url: _actPreview }, window._canvasState.activeTab || 'preview');
+          } else {
+            window._canvasState.projectDir = activePath;
+            window._canvasState.projectName = _actName;
+            window._canvasState.liveUrl = _actPreview;
+          }
+        }
         closeSimpleProjectPathModal();
         var chatInput = document.getElementById('chat-text-input');
         if (chatInput) chatInput.focus();
@@ -1309,22 +1539,456 @@
       projectDir: '',
       liveUrl: '',
       activeFile: 'index.html',
+      activeTab: 'preview',
+      alwaysShowPreview: true,
+      changedFiles: [],
+      testPassed: null,
+      testsRun: 0,
+      uiScore: null,
+      uiPassed: null,
       expanded: false
     };
 
+    function _syncCanvasPinPreviewButton() {
+      var btn = document.getElementById('canvas-pin-preview-btn');
+      if (!btn) return;
+      var pinned = window._canvasState.alwaysShowPreview !== false;
+      btn.style.background = pinned ? '#eff6ff' : '#f8fafc';
+      btn.style.color = pinned ? '#1d4ed8' : '#64748b';
+      btn.style.borderColor = pinned ? '#bfdbfe' : '#e2e8f0';
+      btn.textContent = pinned ? '📌 Live Preview' : 'Preview Off in Split';
+    }
+
+    function toggleCanvasAlwaysPreview() {
+      window._canvasState.alwaysShowPreview = (window._canvasState.alwaysShowPreview === false);
+      switchAgenticCanvasTab(window._canvasState.activeTab || 'preview');
+    }
+
     function switchAgenticCanvasTab(tabName) {
-      var tabs = ['preview', 'code', 'terminal'];
-      tabs.forEach(function (t) {
+      window._canvasState.activeTab = tabName || 'preview';
+      var alwaysPreview = window._canvasState.alwaysShowPreview !== false;
+      var showPreview = (window._canvasState.activeTab === 'preview') || alwaysPreview;
+      var previewPane = document.getElementById('canvas-pane-preview');
+      if (previewPane) {
+        previewPane.style.display = showPreview ? 'flex' : 'none';
+        if (window._canvasState.activeTab === 'preview') {
+          previewPane.style.flex = '1';
+          previewPane.style.minHeight = '0';
+          previewPane.style.borderBottom = 'none';
+        } else if (alwaysPreview) {
+          previewPane.style.flex = '0 0 46%';
+          previewPane.style.minHeight = '210px';
+          previewPane.style.borderBottom = '2px solid #cbd5e1';
+        }
+      }
+      ['code', 'terminal'].forEach(function (t) {
         var pane = document.getElementById('canvas-pane-' + t);
+        if (pane) pane.style.display = (t === window._canvasState.activeTab) ? 'flex' : 'none';
+      });
+      ['preview', 'code', 'terminal'].forEach(function (t) {
         var btn = document.getElementById('canvas-tab-btn-' + t);
-        if (pane) pane.style.display = (t === tabName) ? 'flex' : 'none';
         if (btn) {
-          btn.style.background = (t === tabName) ? '#0f172a' : 'transparent';
-          btn.style.color = (t === tabName) ? '#ffffff' : '#64748b';
+          btn.style.background = (t === window._canvasState.activeTab) ? '#0f172a' : 'transparent';
+          btn.style.color = (t === window._canvasState.activeTab) ? '#ffffff' : '#64748b';
         }
       });
-      if (tabName === 'code' && window._canvasState.projectDir) {
+      _syncCanvasPinPreviewButton();
+      if (window._canvasState.activeTab === 'code' && window._canvasState.projectDir) {
         loadCanvasFileTree(window._canvasState.projectDir, window._canvasState.activeFile || 'index.html');
+      }
+    }
+
+    function _syncCanvasRuntimeUi(projectData) {
+      var rt = (projectData && projectData.runtime_status) || null;
+      var hasExplicit = Boolean(
+        (projectData && typeof projectData.app_running === 'boolean')
+        || (rt && typeof rt.running === 'boolean')
+      );
+      if (!hasExplicit) return false;
+
+      var running = Boolean((projectData && projectData.app_running === true) || (rt && rt.running === true));
+      var port = (projectData && projectData.app_port) || (rt && rt.port) || null;
+      var execMode = String((projectData && projectData.app_execution_mode) || (rt && rt.execution_mode) || '');
+      window._canvasState.appRunning = running;
+      window._canvasState.appPort = port;
+
+      var runBtn = document.getElementById('canvas-btn-run-app');
+      if (runBtn) {
+        if (running) {
+          runBtn.textContent = '\u23F9 Stop App';
+          runBtn.style.background = '#fef2f2';
+          runBtn.style.color = '#b91c1c';
+          runBtn.style.borderColor = '#fecaca';
+          runBtn.title = 'Stop Running App Server';
+        } else {
+          runBtn.textContent = '\u25B6 Run App';
+          runBtn.style.background = '#2563eb';
+          runBtn.style.color = '#ffffff';
+          runBtn.style.borderColor = '#1d4ed8';
+          runBtn.title = 'Start / Restart Live App Server';
+        }
+      }
+
+      var rtPill = document.getElementById('canvas-runtime-pill');
+      if (rtPill) {
+        rtPill.style.display = 'inline-block';
+        if (running) {
+          rtPill.textContent = port ? ('\u25CF Running :' + port) : ('\u25CF Running' + (execMode ? ' (' + execMode.replace('in_process_', 'live ') + ')' : ''));
+          rtPill.style.background = '#ecfdf5';
+          rtPill.style.color = '#047857';
+          rtPill.style.borderColor = '#a7f3d0';
+        } else {
+          rtPill.textContent = '\u23F9 App Stopped';
+          rtPill.style.background = '#f8fafc';
+          rtPill.style.color = '#64748b';
+          rtPill.style.borderColor = '#cbd5e1';
+        }
+      }
+      return true;
+    }
+
+    function renderCanvasChangeStatusBar(projectData) {
+      var bar = document.getElementById('canvas-change-status-bar');
+      var pillsEl = document.getElementById('canvas-changed-files-pills');
+      var testPill = document.getElementById('canvas-test-status-pill');
+      var uiPill = document.getElementById('canvas-ui-score-pill');
+      var termOut = document.getElementById('canvas-terminal-output');
+      if (!bar) return;
+
+      var changed = Array.isArray(projectData && projectData.changed_files) ? projectData.changed_files : [];
+      var hasTests = projectData && (typeof projectData.test_passed === 'boolean' || Number(projectData.tests_run || 0) > 0);
+      var hasUiScore = projectData && typeof projectData.ui_score === 'number';
+      var hasRunInfo = _syncCanvasRuntimeUi(projectData);
+      if (!changed.length && !hasTests && !hasUiScore && !hasRunInfo) {
+        bar.style.display = 'none';
+        return;
+      }
+      bar.style.display = 'flex';
+
+      if (pillsEl) {
+        pillsEl.innerHTML = '';
+        if (changed.length === 0) {
+          var noneSpan = document.createElement('span');
+          noneSpan.style.cssText = 'font-size:0.69rem;color:#64748b;';
+          noneSpan.textContent = 'workspace synced';
+          pillsEl.appendChild(noneSpan);
+        } else {
+          changed.slice(0, 6).forEach(function (relPath) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = relPath;
+            btn.title = 'Inspect ' + relPath;
+            btn.style.cssText = 'background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;border-radius:999px;padding:1px 8px;font-size:0.68rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;cursor:pointer;';
+            btn.onclick = function () {
+              window._canvasState.activeFile = relPath;
+              switchAgenticCanvasTab('code');
+              if (window._canvasState.projectDir) {
+                loadCanvasFileTree(window._canvasState.projectDir, relPath);
+              }
+            };
+            pillsEl.appendChild(btn);
+          });
+          var diffInfo = projectData && projectData.diff_summary;
+          if (diffInfo && (Number(diffInfo.total_added || 0) > 0 || Number(diffInfo.total_removed || 0) > 0)) {
+            var diffSpan = document.createElement('span');
+            diffSpan.style.cssText = 'font-size:0.68rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;';
+            diffSpan.textContent = '+' + Number(diffInfo.total_added || 0) + ' / -' + Number(diffInfo.total_removed || 0);
+            pillsEl.appendChild(diffSpan);
+          }
+        }
+      }
+
+      if (testPill) {
+        var testsRun = Number((projectData && projectData.tests_run) || 0);
+        if (projectData && projectData.test_passed === true) {
+          testPill.textContent = testsRun > 0 ? ('✅ ' + testsRun + ' tests passed') : '✅ Checks passed';
+          testPill.style.background = '#ecfdf5';
+          testPill.style.color = '#047857';
+          testPill.style.borderColor = '#a7f3d0';
+        } else if (projectData && projectData.test_passed === false) {
+          testPill.textContent = '⚠️ Verification failed — inspect log';
+          testPill.style.background = '#fef2f2';
+          testPill.style.color = '#b91c1c';
+          testPill.style.borderColor = '#fecaca';
+        } else {
+          testPill.textContent = 'Ready';
+          testPill.style.background = '#ffffff';
+          testPill.style.color = '#334155';
+          testPill.style.borderColor = '#cbd5e1';
+        }
+      }
+
+      if (uiPill) {
+        if (hasUiScore) {
+          window._canvasState.uiScore = projectData.ui_score;
+          window._canvasState.uiPassed = (typeof projectData.ui_passed === 'boolean') ? projectData.ui_passed : (projectData.ui_score >= 85);
+          uiPill.style.display = 'inline-block';
+          if (window._canvasState.uiPassed) {
+            uiPill.textContent = '🎨 UI: ' + projectData.ui_score + '/100 ✅';
+            uiPill.style.background = '#ecfdf5';
+            uiPill.style.color = '#047857';
+            uiPill.style.borderColor = '#a7f3d0';
+          } else {
+            uiPill.textContent = '🎨 UI: ' + projectData.ui_score + '/100 · Polish';
+            uiPill.style.background = '#fffbeb';
+            uiPill.style.color = '#b45309';
+            uiPill.style.borderColor = '#fde68a';
+          }
+        } else {
+          uiPill.style.display = 'none';
+        }
+      }
+
+      var rtLogs = String((projectData && projectData.runtime_logs) || (projectData && projectData.runtime_status && projectData.runtime_status.logs) || '').trim();
+      var hasStdout = Boolean(projectData && (projectData.test_stdout || (Array.isArray(projectData.diag_errors) && projectData.diag_errors.length)));
+      if (termOut && (hasStdout || rtLogs)) {
+        var header = hasStdout ? '\n\n=== Harness Verification Snapshot ===\n' : '\n\n=== Live App Runtime Logs ===\n';
+        var errs = Array.isArray(projectData.diag_errors) && projectData.diag_errors.length
+          ? ('Errors:\n- ' + projectData.diag_errors.join('\n- ') + '\n\n')
+          : '';
+        var stdoutTxt = (projectData.test_stdout || '').trim();
+        var bodyTxt = stdoutTxt || rtLogs;
+        if (stdoutTxt && rtLogs && stdoutTxt.indexOf(rtLogs.slice(0, 60)) === -1) {
+          bodyTxt = stdoutTxt + '\n\n=== Live App Runtime Logs ===\n' + rtLogs;
+        }
+        var nextBlock = header + errs + bodyTxt;
+        if (termOut.dataset && termOut.dataset.lastSnapshot !== nextBlock) {
+          termOut.dataset.lastSnapshot = nextBlock;
+          termOut.textContent = (termOut.textContent === '$ Ready.' ? '' : termOut.textContent) + nextBlock;
+          termOut.scrollTop = termOut.scrollHeight;
+        }
+      }
+    }
+
+    window.runCanvasActiveApp = async function (projectData) {
+      if (projectData && projectData.project_dir && typeof openAgenticCodeCanvas === 'function') {
+        await openAgenticCodeCanvas(projectData, 'preview');
+      }
+      var folderPath = (projectData && projectData.project_dir) || window._canvasState.projectDir || '';
+      var projectSlug = (projectData && projectData.project_slug) || window._canvasState.projectSlug || '';
+      var outEl = document.getElementById('canvas-terminal-output');
+      var runBtn = document.getElementById('canvas-btn-run-app');
+      if (!folderPath && !projectSlug) {
+        if (outEl) outEl.textContent += '\n$ Error: No active workspace folder selected.';
+        return null;
+      }
+      if (runBtn) {
+        runBtn.disabled = true;
+        runBtn.textContent = 'Starting...';
+      }
+      if (outEl) {
+        outEl.textContent += '\n\n$ run app (' + (projectSlug || folderPath) + ')\n';
+        outEl.scrollTop = outEl.scrollHeight;
+      }
+      try {
+        var res = await fetch('/api/projects/builder/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder_path: folderPath, project_slug: projectSlug, restart: true })
+        });
+        var data = await res.json();
+        if (data && data.live_url) {
+          window._canvasState.liveUrl = data.live_url;
+        }
+        if (data && data.project_dir) {
+          window._canvasState.projectDir = data.project_dir;
+        }
+        if (data && data.project_slug) {
+          window._canvasState.projectSlug = data.project_slug;
+        }
+        renderCanvasChangeStatusBar({
+          changed_files: window._canvasState.changedFiles || [],
+          runtime_status: data,
+          runtime_logs: data && data.logs ? data.logs : ''
+        });
+        reloadAgenticCanvasPreview();
+        return data;
+      } catch (e) {
+        if (outEl) outEl.textContent += '\nRun App error: ' + String(e);
+        if (runBtn) {
+          runBtn.disabled = false;
+          runBtn.textContent = '\u25B6 Run App';
+        }
+        return null;
+      } finally {
+        if (runBtn) runBtn.disabled = false;
+      }
+    };
+
+    window.stopCanvasActiveApp = async function () {
+      var folderPath = window._canvasState.projectDir || '';
+      var projectSlug = window._canvasState.projectSlug || '';
+      var outEl = document.getElementById('canvas-terminal-output');
+      if (!folderPath && !projectSlug) return null;
+      try {
+        var res = await fetch('/api/projects/builder/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder_path: folderPath, project_slug: projectSlug })
+        });
+        var data = await res.json();
+        renderCanvasChangeStatusBar({
+          changed_files: window._canvasState.changedFiles || [],
+          runtime_status: data,
+          runtime_logs: (data && data.logs) ? data.logs : '[runner] Stopped application process.'
+        });
+        return data;
+      } catch (e) {
+        if (outEl) outEl.textContent += '\nStop App error: ' + String(e);
+        return null;
+      }
+    };
+
+    window.toggleCanvasRunApp = function () {
+      if (window._canvasState.appRunning) {
+        return window.stopCanvasActiveApp();
+      }
+      return window.runCanvasActiveApp();
+    };
+
+    async function runCanvasVerifySuite() {
+      var folderPath = window._canvasState.projectDir;
+      var outEl = document.getElementById('canvas-terminal-output');
+      switchAgenticCanvasTab('terminal');
+      if (!folderPath) {
+        if (outEl) outEl.textContent += '\n$ Error: No active project directory selected.';
+        return;
+      }
+      if (outEl) {
+        outEl.textContent += '\n\n$ harness verify (' + folderPath + ')\nRunning AST + Server Import + HTML/CSS + DOM ID + Unittest suite...\n';
+        outEl.scrollTop = outEl.scrollHeight;
+      }
+      try {
+        var res = await fetch('/api/projects/builder/fs-op', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder_path: folderPath, operation: 'verify' })
+        });
+        var data = await res.json();
+        if (outEl && data) {
+          outEl.textContent += (data.output || data.message || '(no output)') + '\n[verify=' + (data.passed ? 'PASSED' : 'FAILED') + ' · ' + Math.round(data.duration_ms || 0) + ' ms]';
+          outEl.scrollTop = outEl.scrollHeight;
+        }
+        if (data && data.status === 'ok') {
+          renderCanvasChangeStatusBar({
+            changed_files: window._canvasState.changedFiles || [],
+            tests_run: data.tests_run || 0,
+            test_passed: !!data.passed,
+            ui_score: typeof data.ui_score === 'number' ? data.ui_score : window._canvasState.uiScore,
+            ui_passed: typeof data.ui_passed === 'boolean' ? data.ui_passed : window._canvasState.uiPassed,
+            diag_errors: data.errors || []
+          });
+        }
+      } catch (e) {
+        if (outEl) outEl.textContent += '\nVerification error: ' + String(e);
+      }
+    }
+
+    function inspectLiveCanvasIframe() {
+      var notes = [];
+      try {
+        var iframe = document.getElementById('canvas-live-preview-iframe');
+        if (!iframe) return notes;
+        var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+        if (!doc || !doc.body) return notes;
+        var rawText = (doc.body.innerText || doc.body.textContent || '').trim();
+        if (!rawText) {
+          notes.push('Live Canvas preview body text is currently empty.');
+        } else if (/\bundefined\b|\[object Object\]|\bNaN\b/.test(rawText)) {
+          notes.push('Visible Canvas text contains leaked placeholder (undefined / NaN / [object Object]).');
+        }
+        var de = doc.documentElement;
+        if (de && de.clientWidth && de.scrollWidth > de.clientWidth + 4) {
+          notes.push('Canvas iframe has horizontal overflow (' + de.scrollWidth + 'px > ' + de.clientWidth + 'px).');
+        }
+        var ruleCount = 0;
+        if (doc.styleSheets && doc.styleSheets.length) {
+          for (var i = 0; i < doc.styleSheets.length; i++) {
+            try {
+              var rules = doc.styleSheets[i].cssRules;
+              ruleCount += rules ? rules.length : 1;
+            } catch (err) {
+              ruleCount += 1;
+            }
+          }
+        }
+        if (ruleCount === 0) {
+          notes.push('Canvas iframe has zero active CSS style rules.');
+        }
+        if (doc.querySelectorAll && doc.querySelectorAll('button, input, select, a[href], textarea').length === 0) {
+          notes.push('Canvas iframe has no visible interactive controls.');
+        }
+      } catch (err) {}
+      return notes;
+    }
+
+    async function triggerCanvasUiSelfImprove() {
+      if (window._canvasUiImproving) return;
+      var folderPath = window._canvasState.projectDir;
+      var projectSlug = window._canvasState.projectSlug;
+      var btn = document.getElementById('canvas-btn-improve-ui');
+      var outEl = document.getElementById('canvas-terminal-output');
+      if (!folderPath && !projectSlug) {
+        if (outEl) outEl.textContent += '\n$ Error: No active project selected for UI improvement.';
+        return;
+      }
+      window._canvasUiImproving = true;
+      var origLabel = btn ? btn.textContent : '✨ Check & Improve UI';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Checking & Improving...';
+      }
+      var observations = inspectLiveCanvasIframe();
+      if (outEl) {
+        outEl.textContent += '\n\n$ canvas ui-improve (' + (folderPath || projectSlug) + ')\nInspecting rendered UI in headless Canvas browser' + (observations.length ? (' + ' + observations.length + ' live iframe signal(s)') : '') + '...\n';
+        outEl.scrollTop = outEl.scrollHeight;
+      }
+      try {
+        var res = await fetch('/api/projects/builder/improve-ui', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            folder_path: folderPath || '',
+            project_slug: projectSlug || '',
+            canvas_observations: observations,
+            max_iterations: 3,
+            target_score: 85
+          })
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          if (outEl) outEl.textContent += '\nUI self-improve error: ' + ((data && (data.detail || data.message)) || res.status);
+          return;
+        }
+        var rep = (data && data.ui_report) || {};
+        var hist = Array.isArray(rep.history) ? rep.history : [];
+        var trail = hist.map(function (h) { return String(h.score) + '/100'; }).join(' -> ');
+        if (outEl) {
+          outEl.textContent += '🎨 UI Score: ' + (data.ui_score !== undefined ? data.ui_score : '--') + '/100 (' + (data.ui_passed ? 'GOOD ✅' : 'NEEDS POLISH ⚠️') + ')' + (trail ? (' [' + trail + ']') : '') + '\n';
+          if (Array.isArray(data.changed_files) && data.changed_files.length) {
+            outEl.textContent += 'Updated: ' + data.changed_files.join(', ') + '\n';
+          }
+          outEl.scrollTop = outEl.scrollHeight;
+        }
+        var nextPayload = Object.assign({}, data.structured_output || {}, {
+          changed_files: data.changed_files || window._canvasState.changedFiles || [],
+          ui_score: data.ui_score,
+          ui_passed: data.ui_passed,
+          ui_report: rep
+        });
+        renderCanvasChangeStatusBar(nextPayload);
+        reloadAgenticCanvasPreview();
+        if (window._canvasState.projectDir) {
+          loadCanvasFileTree(window._canvasState.projectDir, (data.changed_files && data.changed_files[0]) || window._canvasState.activeFile);
+        }
+      } catch (e) {
+        if (outEl) outEl.textContent += '\nUI self-improve error: ' + String(e);
+      } finally {
+        window._canvasUiImproving = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origLabel;
+        }
       }
     }
 
@@ -1341,22 +2005,32 @@
         if (!treeEl || !data || !Array.isArray(data.files)) return;
         treeEl.innerHTML = '';
         var files = data.files;
+        var hasMatch = Boolean(selectFile && files.some(function (f) { return f.rel_path === selectFile; }));
+        var resolvedSelect = hasMatch ? selectFile : (files.length > 0 ? files[0].rel_path : '');
+        var changedSet = new Set(Array.isArray(window._canvasState.changedFiles) ? window._canvasState.changedFiles : []);
         files.forEach(function (f) {
           var row = document.createElement('div');
-          var isSelected = f.rel_path === selectFile;
+          var isSelected = f.rel_path === resolvedSelect;
           row.style.cssText = 'padding:5px 8px;border-radius:6px;cursor:pointer;font-size:0.73rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;' +
             (isSelected ? 'background:#0f172a;color:#ffffff;font-weight:600;' : 'color:#334155;');
-          row.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + f.rel_path + '</span>';
+          var nameSpan = document.createElement('span');
+          nameSpan.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+          nameSpan.textContent = f.rel_path;
+          row.appendChild(nameSpan);
+          if (changedSet.has(f.rel_path)) {
+            var badgeDot = document.createElement('span');
+            badgeDot.title = 'Modified in latest change';
+            badgeDot.style.cssText = 'width:6px;height:6px;border-radius:50%;flex-shrink:0;background:' + (isSelected ? '#34d399' : '#4f46e5') + ';';
+            row.appendChild(badgeDot);
+          }
           row.onclick = function () {
             loadCanvasFileContent(folderPath, f.rel_path);
             loadCanvasFileTree(folderPath, f.rel_path);
           };
           treeEl.appendChild(row);
         });
-        if (selectFile) {
-          loadCanvasFileContent(folderPath, selectFile);
-        } else if (files.length > 0) {
-          loadCanvasFileContent(folderPath, files[0].rel_path);
+        if (resolvedSelect) {
+          loadCanvasFileContent(folderPath, resolvedSelect);
         }
       } catch (e) {}
     }
@@ -1484,6 +2158,48 @@
       runCanvasTerminalCmd(cmd);
     }
 
+    window.triggerCanvasUndoLastEdit = async function () {
+      var folderPath = window._canvasState.projectDir || '';
+      var projectSlug = window._canvasState.projectSlug || '';
+      var undoBtn = document.getElementById('canvas-btn-undo-edit');
+      var outEl = document.getElementById('canvas-terminal-output');
+      if (!folderPath && !projectSlug) return null;
+      if (undoBtn) {
+        undoBtn.disabled = true;
+        undoBtn.textContent = 'Undoing...';
+      }
+      try {
+        var res = await fetch('/api/projects/builder/undo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            folder_path: folderPath,
+            project_slug: projectSlug,
+            session_id: (typeof currentSessionId !== 'undefined' && currentSessionId) ? currentSessionId : 'default'
+          })
+        });
+        var data = await res.json();
+        if (data && data.status === 'ok') {
+          var restored = Array.isArray(data.restored_files) ? data.restored_files : [];
+          if (outEl) {
+            outEl.textContent += '\n\n$ ShadowVFS Undo -> ' + (restored.length ? ('Reverted ' + restored.join(', ')) : 'No prior snapshot found for this project.');
+            outEl.scrollTop = outEl.scrollHeight;
+          }
+          renderCanvasChangeStatusBar(data);
+          reloadAgenticCanvasPreview();
+        }
+        return data;
+      } catch (e) {
+        if (outEl) outEl.textContent += '\n$ Undo error: ' + String(e);
+        return null;
+      } finally {
+        if (undoBtn) {
+          undoBtn.disabled = false;
+          undoBtn.innerHTML = '&#8617; Undo';
+        }
+      }
+    };
+
     function submitCanvasIterativeEdit(ev) {
       ev.preventDefault();
       var inp = document.getElementById('canvas-agent-edit-input');
@@ -1493,8 +2209,16 @@
       var chatInput = document.getElementById('chat-text-input');
       var chatForm = document.getElementById('chat-input-form');
       if (chatInput && chatForm) {
+        if (window.currentHarnessInteractionMode === 'ask' && typeof window.setHarnessInteractionMode === 'function') {
+          window.setHarnessInteractionMode('agent');
+        }
         var projTitle = window._canvasState.projectName || 'Current Project';
-        chatInput.value = 'Modify [' + projTitle + ']: ' + instruction;
+        var activeFileHint = (
+          window._canvasState.activeFile &&
+          /\b(?:this\s+file|current\s+file|open\s+file|here)\b/i.test(instruction) &&
+          instruction.indexOf(window._canvasState.activeFile) === -1
+        ) ? (' (currently viewing `' + window._canvasState.activeFile + '`)') : '';
+        chatInput.value = 'Modify [' + projTitle + ']: ' + instruction + activeFileHint;
         if (typeof handleChatSubmit === 'function') {
           handleChatSubmit(new Event('submit', { cancelable: true }));
         }
@@ -1503,9 +2227,15 @@
 
     function reloadAgenticCanvasPreview() {
       var iframe = document.getElementById('canvas-live-preview-iframe');
-      if (iframe && window._canvasState.liveUrl) {
-        var sep = window._canvasState.liveUrl.indexOf('?') === -1 ? '?' : '&';
-        iframe.src = window._canvasState.liveUrl + sep + '_t=' + Date.now();
+      var previewUrl = window._canvasState.liveUrl || (
+        window._canvasState.projectDir
+          ? ('/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(window._canvasState.projectDir))
+          : ''
+      );
+      if (iframe && previewUrl) {
+        window._canvasState.liveUrl = previewUrl;
+        var sep = previewUrl.indexOf('?') === -1 ? '?' : '&';
+        iframe.src = previewUrl + sep + '_t=' + Date.now();
       }
       if (window._canvasState.projectDir) {
         loadCanvasFileTree(window._canvasState.projectDir, window._canvasState.activeFile || 'index.html');
@@ -1525,9 +2255,13 @@
       if (iframe) iframe.style.width = w;
     }
 
-    async function openAgenticCodeCanvas(projectData, initialTab) {
+    async function openAgenticCodeCanvas(projectData, initialTab, options) {
       var canvas = document.getElementById('agentic-code-canvas');
       if (!canvas) return;
+      var opts = options || {};
+      var prevDir = window._canvasState.projectDir || '';
+      var wasOpen = canvas.style.display === 'flex';
+
       if (!projectData || !projectData.project_dir) {
         try {
           var res = await fetch('/api/projects/builder/state');
@@ -1535,10 +2269,11 @@
           if (st && st.latest_project) {
             projectData = st.latest_project;
           } else if (st && st.active_folder) {
+            var _actFolderName = st.active_folder.split('/').filter(Boolean).pop() || 'Workspace';
             projectData = {
-              project_name: 'Workspace',
+              project_name: _actFolderName,
               project_dir: st.active_folder,
-              live_url: ''
+              live_url: st.active_live_url || ('/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(st.active_folder))
             };
           }
         } catch (e) {}
@@ -1548,10 +2283,33 @@
         window._canvasState.projectSlug = projectData.project_slug || '';
         window._canvasState.projectDir = projectData.project_dir || '';
         var rawUrl = projectData.live_url || (projectData.project_slug ? ('/projects/' + projectData.project_slug + '/index.html') : '');
-        if (rawUrl && rawUrl.indexOf('http://localhost:8000') === 0) {
-          rawUrl = rawUrl.replace('http://localhost:8000', '');
+        if (!rawUrl && projectData.project_dir) {
+          rawUrl = '/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(projectData.project_dir);
+        }
+        if (rawUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(rawUrl)) {
+          rawUrl = rawUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '');
         }
         window._canvasState.liveUrl = rawUrl;
+        if (Array.isArray(projectData.changed_files)) {
+          window._canvasState.changedFiles = projectData.changed_files;
+        }
+        if (typeof projectData.test_passed === 'boolean') {
+          window._canvasState.testPassed = projectData.test_passed;
+        }
+        if (typeof projectData.tests_run === 'number') {
+          window._canvasState.testsRun = projectData.tests_run;
+        }
+        if (typeof projectData.ui_score === 'number') {
+          window._canvasState.uiScore = projectData.ui_score;
+          window._canvasState.uiPassed = (typeof projectData.ui_passed === 'boolean') ? projectData.ui_passed : (projectData.ui_score >= 85);
+        } else if (prevDir && projectData.project_dir && projectData.project_dir !== prevDir) {
+          window._canvasState.uiScore = null;
+          window._canvasState.uiPassed = null;
+        }
+      } else if (!window._canvasState.liveUrl && (window._canvasState.projectDir || window._activeWorkspaceFolder)) {
+        var _fallbackDir = window._canvasState.projectDir || window._activeWorkspaceFolder;
+        window._canvasState.projectDir = _fallbackDir;
+        window._canvasState.liveUrl = '/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(_fallbackDir);
       }
 
       var titleEl = document.getElementById('canvas-project-title');
@@ -1562,19 +2320,57 @@
 
       if (titleEl) titleEl.textContent = window._canvasState.projectName;
       if (dirEl) dirEl.textContent = window._canvasState.projectDir || 'Select a workspace folder';
-      if (urlBar) urlBar.textContent = window._canvasState.liveUrl ? (window.location.origin + window._canvasState.liveUrl) : 'No live preview mounted';
+      if (urlBar) urlBar.textContent = window._canvasState.liveUrl ? (window.location.origin + window._canvasState.liveUrl) : 'Select a Project Folder to mount live preview';
       if (extLink) extLink.href = window._canvasState.liveUrl || '#';
       if (iframe && window._canvasState.liveUrl) {
+        if (iframe.srcdoc) iframe.srcdoc = '';
         var sep = window._canvasState.liveUrl.indexOf('?') === -1 ? '?' : '&';
         iframe.src = window._canvasState.liveUrl + sep + '_t=' + Date.now();
+      } else if (iframe) {
+        iframe.srcdoc = '<!DOCTYPE html><html><body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f8fafc;color:#334155;display:flex;align-items:center;justify-content:center;height:100vh;padding:24px;text-align:center;"><div><div style="font-size:12px;font-weight:700;color:#059669;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Live Canvas Ready</div><div style="font-size:15px;font-weight:600;color:#0f172a;margin-bottom:6px;">No Workspace Active Yet</div><div style="font-size:12.5px;color:#64748b;max-width:340px;">Choose a Project Folder or describe an app to build — Live Preview stays visible here continuously across Preview, Code, and Terminal views.</div></div></body></html>';
+      }
+
+      if (projectData) {
+        renderCanvasChangeStatusBar(projectData);
       }
 
       canvas.style.display = 'flex';
-      switchAgenticCanvasTab(initialTab || 'preview');
+      var sameProjectAlreadyOpen = wasOpen && prevDir && window._canvasState.projectDir === prevDir;
+      var targetTab = initialTab || (window._canvasState.liveUrl ? 'preview' : 'code');
+      if (projectData && projectData.test_passed === false) {
+        targetTab = 'terminal';
+      } else if (opts.preserveView && sameProjectAlreadyOpen && window._canvasState.activeTab) {
+        // Keep user's current view unless preview newly became available after earlier phases had only code
+        if (window._canvasState.activeTab === 'code' && initialTab === 'preview' && projectData && !opts.liveArtifactTick && projectData.lifecycle_stage === 'completed') {
+          targetTab = 'preview';
+        } else {
+          targetTab = window._canvasState.activeTab;
+        }
+      }
+      switchAgenticCanvasTab(targetTab);
+
       if (window._canvasState.projectDir) {
-        loadCanvasFileTree(window._canvasState.projectDir, 'index.html');
+        var preferredFile = (sameProjectAlreadyOpen && window._canvasState.activeFile)
+          ? window._canvasState.activeFile
+          : ((projectData && Array.isArray(projectData.changed_files) && projectData.changed_files[0]) || 'index.html');
+        if (!sameProjectAlreadyOpen && !window._canvasState.liveUrl && projectData && Array.isArray(projectData.files) && projectData.files.length) {
+          var firstSrc = projectData.files[0];
+          preferredFile = (typeof firstSrc === 'string') ? firstSrc : (firstSrc.rel_path || firstSrc.path || preferredFile);
+        }
+        loadCanvasFileTree(window._canvasState.projectDir, preferredFile);
       }
     }
+
+    window.updateAgenticCodeCanvasFromArtifact = function (artifactPayload) {
+      if (!artifactPayload || !artifactPayload.project_dir) return;
+      var canvas = document.getElementById('agentic-code-canvas');
+      var wasSameOpen = Boolean(canvas && canvas.style.display === 'flex' && window._canvasState.projectDir === artifactPayload.project_dir);
+      var tab = artifactPayload.canvas_tab || (artifactPayload.live_url ? 'preview' : 'code');
+      openAgenticCodeCanvas(artifactPayload, tab, {
+        preserveView: wasSameOpen && artifactPayload.test_passed !== false,
+        liveArtifactTick: true
+      });
+    };
 
     function closeAgenticCodeCanvas() {
       var canvas = document.getElementById('agentic-code-canvas');
@@ -1609,7 +2405,12 @@
         window._canvasState.projectName = d.latest_project.project_name || 'Workspace Project';
         window._canvasState.projectSlug = d.latest_project.project_slug || '';
         window._canvasState.projectDir = d.latest_project.project_dir || '';
-        window._canvasState.liveUrl = d.latest_project.live_url || '';
+        window._canvasState.liveUrl = d.latest_project.live_url || d.active_live_url || ('/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(d.latest_project.project_dir));
+        renderCanvasChangeStatusBar(d.latest_project);
+      } else if (d && d.active_folder) {
+        window._canvasState.projectDir = d.active_folder;
+        window._canvasState.liveUrl = d.active_live_url || ('/api/projects/builder/live-preview?folder_path=' + encodeURIComponent(d.active_folder));
+        if (d.runtime_status) renderCanvasChangeStatusBar({ runtime_status: d.runtime_status });
       }
     }).catch(function() {});
   </script>
@@ -1695,6 +2496,6 @@
       }
     }
   </script>
-  <script src="app.js?v=116.0"></script>
+  <script src="app.js?v=117.0"></script>
 </body>
 </html>

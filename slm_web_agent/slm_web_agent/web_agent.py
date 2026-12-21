@@ -125,11 +125,20 @@ class SLMWebAgent:
             return False
 
     def close_browser(self):
-        """Closes Playwright browser."""
+        """Closes Playwright browser cleanly and resets handles."""
         if hasattr(self, "browser") and self.browser:
-            self.browser.close()
+            try:
+                self.browser.close()
+            except Exception:
+                pass
+            self.browser = None
         if hasattr(self, "playwright") and self.playwright:
-            self.playwright.stop()
+            try:
+                self.playwright.stop()
+            except Exception:
+                pass
+            self.playwright = None
+        self.page = None
 
     def _extract_interactive_elements(self, html: str) -> list[dict]:
         """Simple regex parser to pull buttons and links for the agent to select."""
@@ -157,40 +166,66 @@ class SLMWebAgent:
             except Exception:
                 pass
 
-        if not getattr(self, "page", None):
-            started = self.start_browser()
-            if not started and not getattr(self, "page", None):
-                return {
-                    "success": False,
-                    "history": [f"Browser startup failed for {start_url}"],
-                    "current_url": start_url,
-                    "stdout": "Browser dependency unavailable.",
-                    "finish_reason": "dependency_unavailable"
-                }
-
         history = [f"Navigated to {start_url}"]
         html = ""
         final_text = ""
 
-        if self.page:
+        browser_ready = bool(getattr(self, "page", None))
+        if not browser_ready:
+            browser_ready = bool(self.start_browser()) and bool(getattr(self, "page", None))
+
+        if browser_ready and self.page:
             try:
                 self.page.goto(start_url, timeout=10000)
                 html = self.page.content()
                 final_text = self.page.inner_text("body")
             except Exception as e:
                 history.append(f"Browser navigation error: {e}")
-        
-        # Fallback to direct HTTP fetch if Playwright is unavailable
+
+        # Fallback: local file:// pages can be read offline without Playwright;
+        # remote URLs require Playwright when the browser dependency is unavailable.
         if not html:
-            try:
-                import urllib.request
-                req = urllib.request.Request(start_url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"})
-                with urllib.request.urlopen(req, timeout=8) as res:
-                    html = res.read().decode("utf-8", errors="ignore")
+            if start_url.startswith("file://"):
+                try:
+                    local_file = start_url[len("file://"):]
+                    with open(local_file, "r", encoding="utf-8", errors="ignore") as f:
+                        html = f.read()
                     final_text = re.sub(r'<[^>]+>', ' ', html)
                     final_text = "\n".join([l.strip() for l in final_text.splitlines() if l.strip()])
-            except Exception as fetch_err:
-                history.append(f"Direct fetch note: {fetch_err}")
+                except Exception as fetch_err:
+                    history.append(f"Local file fetch error: {fetch_err}")
+                    return {
+                        "success": False,
+                        "history": history,
+                        "current_url": start_url,
+                        "stdout": f"Unable to read {start_url}: {fetch_err}",
+                        "finish_reason": "fetch_failed",
+                    }
+            elif not browser_ready:
+                return {
+                    "success": False,
+                    "history": history,
+                    "current_url": start_url,
+                    "stdout": f"Playwright browser dependency unavailable for {start_url}.",
+                    "finish_reason": "dependency_unavailable",
+                }
+            else:
+                try:
+                    import urllib.request
+                    req = urllib.request.Request(start_url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"})
+                    with urllib.request.urlopen(req, timeout=8) as res:
+                        html = res.read().decode("utf-8", errors="ignore")
+                    final_text = re.sub(r'<[^>]+>', ' ', html)
+                    final_text = "\n".join([l.strip() for l in final_text.splitlines() if l.strip()])
+                except Exception as fetch_err:
+                    history.append(f"Direct fetch note: {fetch_err}")
+                    return {
+                        "success": False,
+                        "history": history,
+                        "current_url": start_url,
+                        "stdout": f"Unable to fetch {start_url}: {fetch_err}",
+                        "finish_reason": "fetch_failed",
+                    }
 
         elements = self._extract_interactive_elements(html) if html else []
         valid_targets = [el["text"] for el in elements if el.get("text")]

@@ -167,7 +167,7 @@ class SLMSummarizer:
             
         return chunks
 
-    def _generate_summary(self, text: str, system_prompt: str, max_tokens: int, temperature: float, stream: bool = False, token_callback: callable = None):
+    def _generate_summary(self, text: str, system_prompt: str, max_tokens: int, temperature: float, stream: bool = False, token_callback: callable = None, output_format: str = "bullet_points"):
         """
         Executes text generation using local ONNX Runtime GenAI.
         """
@@ -177,18 +177,29 @@ class SLMSummarizer:
             system_prompt += " Do not output <think> tags."
 
         if not self.model or not self.tokenizer:
-            paragraphs = [p.strip() for p in text.split("\n") if p.strip()]
-            if format == "bullet_points":
-                return "\n".join([f"- {p}" for p in paragraphs[:3]]) if paragraphs else "- Summary unavailable."
-            elif format == "tldr":
-                return f"TL;DR: {paragraphs[0]}" if paragraphs else "TL;DR: Summary unavailable."
+            paragraphs = [p.strip() for p in re.split(r"\n+|(?<=[.!?])\s+", text) if p.strip()]
+            fmt = (output_format or "bullet_points").lower()
+            if fmt == "bullet_points":
+                fb = "\n".join([f"- {p}" for p in paragraphs[:3]]) if paragraphs else "- Summary unavailable."
+            elif fmt == "tldr":
+                fb = f"TL;DR: {paragraphs[0]}" if paragraphs else "TL;DR: Summary unavailable."
             else:
-                return " ".join(paragraphs[:2]) if paragraphs else text[:300]
+                fb = " ".join(paragraphs[:2]) if paragraphs else text[:300]
+            if token_callback:
+                try:
+                    token_callback(fb)
+                except Exception:
+                    pass
+            if stream:
+                def _fb_stream():
+                    yield fb
+                return _fb_stream()
+            return fb
 
         # Format in ChatML template syntax
         prompt = (
             "<|im_start|>system\n"
-            f"{system_prompt}\nThink step-by-step inside <think>...</think> tags before finalizing your summary.<|im_end|>\n"
+            f"{system_prompt}<|im_end|>\n"
             "<|im_start|>user\n"
             f"{text}<|im_end|>\n"
             "<|im_start|>assistant\n"
@@ -409,7 +420,7 @@ class SLMSummarizer:
                     "and beautifully formatted summary of the user's text. Avoid hallucinating details.\n"
                     f"Instruction: {format_instr}"
                 )
-            initial_summary = self._generate_summary(text, system_prompt, max_length, temperature, stream=stream)
+            initial_summary = self._generate_summary(text, system_prompt, max_length, temperature, stream=stream, token_callback=token_callback, output_format=format)
             if stream:
                 return initial_summary
         else:
@@ -466,7 +477,7 @@ class SLMSummarizer:
                     "into a single final unified summary. Ensure no external facts are introduced.\n"
                     f"Instruction: {format_instr}"
                 )
-            initial_summary = self._generate_summary(combined_summaries, final_system_prompt, max_length, temperature, stream=stream)
+            initial_summary = self._generate_summary(combined_summaries, final_system_prompt, max_length, temperature, stream=stream, token_callback=token_callback, output_format=format)
             if stream:
                 return initial_summary
 

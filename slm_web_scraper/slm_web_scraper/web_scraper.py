@@ -125,19 +125,24 @@ class SLMWebScraper:
                 except Exception:
                     pass
                 
-            # Clean elements by classes or IDs matching navigation/advertising terms
-            for element in soup.find_all(True):
+            # Clean elements by classes or IDs matching navigation/advertising terms (collect first to avoid mutating during iteration)
+            to_remove = []
+            for element in list(soup.find_all(True)):
+                if getattr(element, "attrs", None) is None:
+                    continue
                 cls = element.get("class", [])
                 if isinstance(cls, list):
                     cls = " ".join(cls)
                 cls = str(cls).lower()
                 element_id = str(element.get("id", "")).lower()
-                
+
                 if any(term in cls or term in element_id for term in ["menu", "nav", "sidebar", "ad-", "banner", "footer"]):
-                    try:
-                        element.extract()
-                    except Exception:
-                        pass
+                    to_remove.append(element)
+            for element in to_remove:
+                try:
+                    element.extract()
+                except Exception:
+                    pass
                     
             # Get clean text representation
             text = soup.get_text(separator="\n")
@@ -168,6 +173,8 @@ class SLMWebScraper:
     def process_images_in_html(self, html_content: str, base_url: str = None) -> str:
         """Locates all <img> tags, downloads them, describes them via SLMVisionParser, and replaces tags with descriptions."""
         soup = self._make_soup(html_content)
+        if soup is None:
+            return html_content
         img_tags = soup.find_all("img")
         
         if not img_tags:
@@ -202,9 +209,9 @@ class SLMWebScraper:
                 if "slmagents.ai" in src_url or "spcv-slm-agents.hf.space" in src_url or src_url.startswith("file://") or not src_url.startswith("http"):
                     # Check locally
                     basename = src_url.split("/")[-1]
-                    local_path = f"/Users/revathysuryaprakash/Documents/SLMAgents/website/{basename}"
+                    local_path = f"./website/{basename}"
                     if not os.path.exists(local_path):
-                        local_path = f"/Users/revathysuryaprakash/Documents/SLMAgentsPortal/{basename}"
+                        local_path = f".Portal/{basename}"
                     if os.path.exists(local_path):
                         temp_path = local_path
                 else:
@@ -232,12 +239,23 @@ class SLMWebScraper:
         return str(soup)
 
     def describe_tables_in_html(self, html_content: str) -> str:
-        """Finds all <table> elements and describes them using the local Phi-3.5 model, replacing them in-place."""
+        """Finds all <table> elements and describes them using the local model (or deterministic text fallback), replacing them in-place."""
         soup = self._make_soup(html_content)
+        if soup is None:
+            return html_content
         tables = soup.find_all("table")
-        
         if not tables:
             return html_content
+        if self.model is None or self.tokenizer is None:
+            for table in tables:
+                rows = []
+                for tr in table.find_all("tr"):
+                    cells = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
+                    if any(cells):
+                        rows.append(" | ".join(cells))
+                if rows:
+                    table.replace_with(soup.new_string(" [Table: " + "; ".join(rows) + "] "))
+            return str(soup)
             
         for table in tables:
             table_str = str(table)
@@ -292,9 +310,9 @@ class SLMWebScraper:
             basename = url.split("/")[-1]
             if not basename:
                 basename = "index.html"
-            local_path = f"/Users/revathysuryaprakash/Documents/SLMAgents/website/{basename}"
+            local_path = f"./website/{basename}"
             if not os.path.exists(local_path):
-                local_path = f"/Users/revathysuryaprakash/Documents/SLMAgentsPortal/{basename}"
+                local_path = f".Portal/{basename}"
             
             with open(local_path, "r", encoding="utf-8", errors="ignore") as f:
                 html_content = f.read()
@@ -323,7 +341,7 @@ class SLMWebScraper:
 
     def scrape(self, html_or_url: str = "", schema_dict: dict = None, max_retries: int = 3, url: str = None, token_callback: callable = None, **kwargs) -> dict:
         """Strips HTML content or fetches URL and parses the remainder into a schema compliant JSON structure with live token streaming."""
-        target_url = url or (html_or_url if html_or_url.startswith("http") else None)
+        target_url = url or (html_or_url.strip() if isinstance(html_or_url, str) and html_or_url.strip().startswith("http") else None)
         if target_url:
             if token_callback:
                 try:
@@ -331,15 +349,27 @@ class SLMWebScraper:
                 except Exception:
                     pass
             cleaned_text = self.scrape_url(target_url, schema_dict=None)
-            html_content = cleaned_text
         else:
-            html_content = html_or_url
+            html_content = html_or_url or ""
+            html_content = self.process_images_in_html(html_content)
+            html_content = self.describe_tables_in_html(html_content)
+            cleaned_text = self.clean_html(html_content)
 
         if schema_dict is None:
             schema_dict = {"summary": "Overview of page", "content": "Cleaned page content"}
-        html_content = self.process_images_in_html(html_content)
-        html_content = self.describe_tables_in_html(html_content)
-        cleaned_text = self.clean_html(html_content)
+
+        if self.model is None or self.tokenizer is None:
+            lines = [l for l in cleaned_text.splitlines() if l.strip()]
+            out = {}
+            for k in schema_dict.keys():
+                kl = str(k).lower()
+                if kl in ("title", "heading", "name") and lines:
+                    out[k] = lines[0]
+                elif kl in ("summary", "overview"):
+                    out[k] = " ".join(lines[:3])[:400]
+                else:
+                    out[k] = cleaned_text[:2000]
+            return out
         
         system_prompt = (
             "You are a local Web Scraper utility.\n"

@@ -69,14 +69,13 @@ class SLMMemoryManager:
     Manages long-term personal state and session working memory graphs.
     Maintains vector store paths, document references, session assets, and multi-turn state graphs.
     """
-    _session_store: dict[str, SessionState] = {}
-
     def __init__(self, db_path=None):
         self._lock = threading.RLock()
+        self._session_store: dict[str, SessionState] = {}
         self.config, _ = load_config()
         path = db_path or self.config.get("storage", {}).get("db_path", "~/.cache/slm_memory/user_state.db")
         self.db_path = os.path.expanduser(path)
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         self._init_db()
 
     def _connect(self):
@@ -131,37 +130,40 @@ class SLMMemoryManager:
         """Retrieves or creates the SessionState graph object for the given session ID."""
         if not session_id:
             session_id = "default_session"
-        if session_id not in self._session_store:
-            session = SessionState(session_id)
-            # Restore state for this specific session from SQLite database if available
-            try:
-                conn = sqlite3.connect(self.db_path)
-                cursor = conn.cursor()
-                cursor.execute("SELECT active_doc_data, vector_db_path, agent_states, assets_data, turns_data, variables_data, last_agent FROM session_metadata WHERE session_id = ?", (session_id,))
-                row = cursor.fetchone()
-                conn.close()
-                if row:
-                    active_doc_data, v_path, a_states, a_assets, t_turns, v_vars, l_agent = row
-                    if active_doc_data:
-                        doc_info = json.loads(active_doc_data)
-                        session.active_document = doc_info
-                        session.documents.append(doc_info)
-                    if v_path:
-                        session.vector_db_path = v_path
-                    if a_states:
-                        session.agent_states = json.loads(a_states)
-                    if a_assets:
-                        session.assets = json.loads(a_assets)
-                    if t_turns:
-                        session.turns = json.loads(t_turns)
-                    if v_vars:
-                        session.variables = json.loads(v_vars)
-                    if l_agent:
-                        session.last_agent = l_agent
-            except Exception:
-                pass
-            self._session_store[session_id] = session
-        return self._session_store[session_id]
+        with self._lock:
+            if session_id not in self._session_store:
+                session = SessionState(session_id)
+                # Restore state for this specific session from SQLite database if available
+                try:
+                    conn = self._connect()
+                    cursor = conn.cursor()
+                    cursor.execute("SELECT active_topic, active_doc_data, vector_db_path, agent_states, assets_data, turns_data, variables_data, last_agent FROM session_metadata WHERE session_id = ?", (session_id,))
+                    row = cursor.fetchone()
+                    conn.close()
+                    if row:
+                        a_topic, active_doc_data, v_path, a_states, a_assets, t_turns, v_vars, l_agent = row
+                        if a_topic:
+                            session.active_topic = a_topic
+                        if active_doc_data:
+                            doc_info = json.loads(active_doc_data)
+                            session.active_document = doc_info
+                            session.documents.append(doc_info)
+                        if v_path:
+                            session.vector_db_path = v_path
+                        if a_states:
+                            session.agent_states = json.loads(a_states)
+                        if a_assets:
+                            session.assets = json.loads(a_assets)
+                        if t_turns:
+                            session.turns = json.loads(t_turns)
+                        if v_vars:
+                            session.variables = json.loads(v_vars)
+                        if l_agent:
+                            session.last_agent = l_agent
+                except Exception:
+                    pass
+                self._session_store[session_id] = session
+            return self._session_store[session_id]
 
 
     def clear_session(self, session_id: str) -> bool:
@@ -474,6 +476,7 @@ class SLMMemoryManager:
             session.turns = session.turns[-15:]
         if agent:
             session.last_agent = agent
+        self._sync_session_to_db(session)
 
         # Extract long-term facts via Phi 4B engine
         self.extract_memory_facts_with_phi(user_text)

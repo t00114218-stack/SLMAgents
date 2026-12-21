@@ -5,22 +5,69 @@ Hybrid RAG, SymPy Math, Procedural Memory, Shell & Human Clarification.
 
 from __future__ import annotations
 
+import ast
 import difflib
 import fnmatch
+import json
 import os
 import re
 from typing import Any, Dict, List
 
 from ..config import get_config
 from ..context.artifacts import get_artifact_store
-from ..governance.policy import RiskLevel, WorkspaceJail, run_sandboxed_subprocess
+from ..governance.policy import (
+    RiskLevel,
+    WorkspaceJail,
+    get_folder_permission_manager,
+    run_sandboxed_subprocess,
+)
 from ..governance.privacy import scrub_secrets_and_pii
 from ..memory.blackboard import get_blackboard
 from ..memory.hybrid_index import get_hybrid_index
 from ..memory.procedural import get_procedural_memory
+from ..verifiers.code_healer import (
+    apply_whitespace_tolerant_replace,
+    check_js_syntax_with_node,
+    find_missing_class_methods,
+    python_truncation_reason,
+)
 from ..verifiers.code_sql_json import verify_and_execute_sql, verify_python_code
 from ..verifiers.grounding_math import verify_or_solve_sympy
 from .registry import ToolExecutionContext, ToolRegistry, ToolSpec
+
+
+def _quick_syntax_feedback(target_path: str, content: str) -> str:
+    """Returns instant compiler/syntax validation feedback after `fs_write` or `fs_edit`."""
+    low = (target_path or "").lower()
+    rel = os.path.basename(target_path)
+    if low.endswith(".py"):
+        try:
+            ast.parse(content, filename=rel)
+        except SyntaxError as exc:
+            return f" [SYNTAX WARNING: Python SyntaxError line {exc.lineno}: {exc.msg}]"
+        trunc = python_truncation_reason(content, rel)
+        if trunc:
+            return f" [TRUNCATION WARNING: {trunc}]"
+        missing = find_missing_class_methods(content)
+        if missing:
+            cls_n, m_list = missing[0]
+            return f" [WARNING: class `{cls_n}` calls undefined method(s) {m_list}]"
+        return " [syntax: Python AST OK]"
+    if low.endswith(".js"):
+        ok, err = check_js_syntax_with_node(content)
+        return " [syntax: JS OK]" if ok else f" [SYNTAX WARNING: {err.splitlines()[0][:160]}]"
+    if low.endswith(".json"):
+        try:
+            json.loads(content)
+            return " [syntax: JSON OK]"
+        except Exception as exc:
+            return f" [SYNTAX WARNING: Invalid JSON: {exc}]"
+    if low.endswith(".html"):
+        lh = content.lower()
+        if "<html" in lh and ("<body" not in lh or "</body>" not in lh):
+            return " [HTML WARNING: missing `<body>...</body>`]"
+        return " [syntax: HTML check OK]"
+    return ""
 
 
 def _unified_diff_preview(old_text: str, new_text: str, path_label: str) -> str:
@@ -194,7 +241,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "w", encoding="utf-8") as f:
             f.write(content)
-        return f"Wrote {len(content)} chars to {target}"
+        return f"Wrote {len(content)} chars to {target}" + _quick_syntax_feedback(target, content)
 
     registry.register(
         ToolSpec(
@@ -223,8 +270,10 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         target = jail.resolve_path(p, for_write=True, operation="edit")
         with open(target, "r", encoding="utf-8", errors="replace") as f:
             old = f.read()
-        new = old.replace(str(args.get("target", "")), str(args.get("replacement", "")), 1)
-        return _unified_diff_preview(old, new, p)
+        new_txt, _ = apply_whitespace_tolerant_replace(
+            old, str(args.get("target", "")), str(args.get("replacement", ""))
+        )
+        return _unified_diff_preview(old, new_txt if new_txt is not None else old, p)
 
     def _fs_edit(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
         jail = WorkspaceJail()
@@ -232,12 +281,26 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         with open(target, "r", encoding="utf-8", errors="replace") as f:
             old = f.read()
         needle = str(args["target"])
-        if needle not in old:
-            raise ValueError(f"Target snippet not found in {args['path']}. Read file first with fs_read.")
-        updated = old.replace(needle, str(args.get("replacement", "")), 1)
+        replacement = str(args.get("replacement", ""))
+        updated, match_mode = apply_whitespace_tolerant_replace(old, needle, replacement)
+        if updated is None:
+            first_line = next((ln.strip() for ln in needle.splitlines() if ln.strip()), "")
+            hint = ""
+            if first_line:
+                near = [
+                    f"L{idx}: {ln}"
+                    for idx, ln in enumerate(old.splitlines(), 1)
+                    if first_line[:24].lower() in ln.lower()
+                ][:3]
+                if near:
+                    hint = " Closest lines in file:\n" + "\n".join(near)
+            raise ValueError(
+                f"{match_mode} in {args['path']}. Read exact lines first with fs_read.{hint}"
+            )
         with open(target, "w", encoding="utf-8") as f:
             f.write(updated)
-        return f"Edited {target} successfully."
+        mode_note = "" if match_mode == "exact" else f" (matched via {match_mode})"
+        return f"Edited {target} successfully{mode_note}." + _quick_syntax_feedback(target, updated)
 
     registry.register(
         ToolSpec(
@@ -693,6 +756,68 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
             risk_level=RiskLevel.L2_SANDBOX_COMPUTE,
             handler=_analyze_media_or_document,
             tags=["youtube", "video", "audio", "document", "pdf", "transcript", "analyze", "summarize"],
+        )
+    )
+
+    # 18. diagnose_project (Deterministic Multi-Language Compiler, Contract, DOM & Unittest Diagnostics)
+    def _diagnose_project(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
+        from .agentic_architect import AgenticSoftwareArchitect
+
+        raw_path = str(args.get("path") or "").strip()
+        jail = WorkspaceJail()
+        if raw_path:
+            target_dir = jail.resolve_path(raw_path, for_write=False)
+        else:
+            active_folder = get_folder_permission_manager().get_active_folder()
+            target_dir = active_folder if (active_folder and os.path.isdir(active_folder)) else ctx.workspace_dir
+        if os.path.isfile(target_dir):
+            target_dir = os.path.dirname(target_dir)
+        arch = AgenticSoftwareArchitect(workspace_dir=ctx.workspace_dir)
+        files_map = arch._read_existing_project_files(target_dir)
+        if not files_map:
+            return f"No source files found in {target_dir}."
+        ok_diag, errors, test_stdout, tests_run, test_ms = arch._run_phase_diagnostics(target_dir, files_map)
+        header = (
+            f"DIAGNOSTICS PASS ({len(files_map)} files, {tests_run} unit tests passed in {test_ms:.1f}ms) — {target_dir}"
+            if ok_diag
+            else f"DIAGNOSTICS FAIL ({len(errors)} issue(s) across {len(files_map)} files, {tests_run} tests run) — {target_dir}"
+        )
+        parts = [header]
+        if errors:
+            parts.append("Issues to Fix:\n" + "\n".join(f"- {e}" for e in errors[:12]))
+        if test_stdout:
+            parts.append("Test Output:\n" + test_stdout[-1200:])
+        return "\n\n".join(parts)
+
+    registry.register(
+        ToolSpec(
+            name="diagnose_project",
+            description=(
+                "Run deterministic Python AST, truncation, undefined-method, server import, JS `node --check`, "
+                "undefined JS call, HTML/DOM/CSS alignment, and `unittest` checks on a project folder."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                },
+            },
+            risk_level=RiskLevel.L1_WORKSPACE_READ,
+            handler=_diagnose_project,
+            tags=[
+                "diagnose",
+                "debug",
+                "verify",
+                "test",
+                "unittest",
+                "syntax",
+                "error",
+                "bug",
+                "fix",
+                "check",
+                "blank",
+                "ui",
+            ],
         )
     )
 

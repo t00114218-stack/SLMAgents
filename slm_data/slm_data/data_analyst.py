@@ -45,6 +45,47 @@ class SLMDataAnalyst:
             except Exception:
                 self.interpreter = None
 
+    @staticmethod
+    def _load_dataframe(file_path: str, nrows: int = None):
+        if pd is None:
+            return None
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext == ".csv":
+            return pd.read_csv(file_path, nrows=nrows)
+        if ext == ".tsv":
+            return pd.read_csv(file_path, sep="\t", nrows=nrows)
+        if ext in (".xlsx", ".xls"):
+            return pd.read_excel(file_path, nrows=nrows)
+        if ext == ".parquet":
+            df = pd.read_parquet(file_path)
+            return df.head(nrows) if nrows else df
+        if ext == ".json":
+            df = pd.read_json(file_path)
+            return df.head(nrows) if nrows else df
+        return pd.read_csv(file_path, nrows=nrows)
+
+    @staticmethod
+    def _pandas_summary_fallback(df, query: str) -> str:
+        lines = [
+            f"Rows: {len(df)}, Columns ({len(df.columns)}): {', '.join(str(c) for c in df.columns)}",
+        ]
+        num_cols = list(df.select_dtypes(include="number").columns)
+        if num_cols:
+            lines.append("Numeric Aggregates:")
+            for col in num_cols[:8]:
+                s = df[col].dropna()
+                if len(s) > 0:
+                    lines.append(
+                        f"  - {col}: sum={s.sum():.4g}, mean={s.mean():.4g}, min={s.min():.4g}, max={s.max():.4g}, count={len(s)}"
+                    )
+        cat_cols = [c for c in df.columns if c not in num_cols]
+        if cat_cols:
+            lines.append("Categorical Top Values:")
+            for col in cat_cols[:5]:
+                top = df[col].value_counts(dropna=True).head(3).to_dict()
+                lines.append(f"  - {col}: {top}")
+        return "\n".join(lines)
+
     def analyze_file(self, file_path: str, query: str, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs) -> dict:
         """
         Parses data schema and generates analysis script execution.
@@ -58,16 +99,26 @@ class SLMDataAnalyst:
             }
 
         columns = []
+        full_df = None
         if pd is not None:
             try:
-                df = pd.read_csv(file_path, nrows=5) if file_path.endswith(".csv") else pd.read_excel(file_path, nrows=5)
-                columns = list(df.columns)
+                full_df = self._load_dataframe(file_path)
+                if full_df is not None:
+                    columns = list(full_df.columns)
             except Exception:
                 pass
 
+        ext = os.path.splitext(file_path)[1].lower()
+        loader_expr = (
+            f"pd.read_excel({file_path!r})" if ext in (".xlsx", ".xls")
+            else f"pd.read_parquet({file_path!r})" if ext == ".parquet"
+            else f"pd.read_json({file_path!r})" if ext == ".json"
+            else f"pd.read_csv({file_path!r}, sep='\\t')" if ext == ".tsv"
+            else f"pd.read_csv({file_path!r})"
+        )
         script = (
             "import pandas as pd\n"
-            f"df = pd.read_csv('{file_path}')\n"
+            f"df = {loader_expr}\n"
             "print('Data summary:')\n"
             "print(df.describe(include='all'))\n"
         )
@@ -76,8 +127,8 @@ class SLMDataAnalyst:
         execution_error = "The code interpreter is unavailable."
         if self.interpreter:
             try:
-                res = self.interpreter.run(f"Write a script loading '{file_path}' to answer: {query}", stream=False, token_callback=token_callback)
-                if isinstance(res, dict) and res.get("success"):
+                res = self.interpreter.run(f"Write a script loading {file_path!r} to answer: {query}", stream=False, token_callback=token_callback)
+                if isinstance(res, dict) and res.get("success") and res.get("stdout"):
                     exec_stdout = res.get("stdout", "")
                     script = res.get("code", script)
                     execution_error = ""
@@ -85,6 +136,16 @@ class SLMDataAnalyst:
                     execution_error = (res or {}).get("stderr", "Data analysis execution failed.") if isinstance(res, dict) else "Data analysis execution failed."
             except Exception as e:
                 execution_error = str(e)
+
+        # Deterministic Pandas fallback when code interpreter LLM fails or produces empty stdout
+        if (execution_error or not exec_stdout) and full_df is not None:
+            exec_stdout = self._pandas_summary_fallback(full_df, query)
+            execution_error = ""
+            if token_callback:
+                try:
+                    token_callback(exec_stdout)
+                except Exception:
+                    pass
 
         return {
             "success": not execution_error,

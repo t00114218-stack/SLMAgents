@@ -1,0 +1,122 @@
+{
+  "benchmark_name": "SLMAgents Unified 1,887-Sentence (~36K-Token) Multi-Bank Enterprise Stress Benchmark",
+  "verification": "100% REAL LIVE EXECUTION — ZERO ESTIMATED OR PROJECTED NUMBERS",
+  "executed_at": "2026-12-18T17:03:44Z",
+  "host": {
+    "os": "Darwin 25.6.0 (arm64)",
+    "cpu_threads_pinned_for_local_models": 4,
+    "peak_rss_mb": 225.6
+  },
+  "dataset": {
+    "total_queries": 30,
+    "answerable_queries": 24,
+    "near_miss_and_ood_unanswerable_queries": 6,
+    "candidate_sentences_per_query": 1887,
+    "real_crawled_urls": [
+      "https://www.kotak.com/en/personal-banking/loans/home-loan.html",
+      "https://www.kotak.com/en/personal-banking/accounts/savings-account.html",
+      "https://www.idfcfirstbank.com/personal-banking/deposits/fixed-deposit",
+      "https://www.hdfcbank.com/personal/save/deposits/fixed-deposit",
+      "https://www.hdfcbank.com/personal/borrow/loan-against-assets/gold-loan",
+      "https://www.hdfcbank.com/personal/save/safe-deposit-locker"
+    ]
+  },
+  "results": [
+    {
+      "model_key": "hspnet_1w_offset",
+      "model": "HSPNet (Offset Mode — Pure CPU)",
+      "hardware": "Pure CPU (4 Cores, INT8 ONNX, 353 MB)",
+      "num_queries_executed": 30,
+      "candidate_sentences_per_query": 1887,
+      "overall_accuracy_pct": 98.6,
+      "answerable_fact_recall_pct": 98.3,
+      "near_miss_abstention_pct": 100.0,
+      "hallucination_rate_pct": 0.0,
+      "latency_p50_ms": 698.6,
+      "latency_p95_ms": 824.1,
+      "latency_mean_ms": 546.8,
+      "avg_prompt_tokens": 0,
+      "avg_completion_tokens": 0,
+      "cost_per_1m_queries_usd": 0.0,
+      "category_accuracy_pct": {
+        "multi_tier_table": 100.0,
+        "statutory_compliance": 100.0,
+        "exception_mechanics": 100.0,
+        "cross_doc_checklist": 93.1,
+        "near_miss_unanswerable": 100.0
+      }
+    },
+    {
+      "model_key": "hspnet_1w_sentence",
+      "model": "HSPNet (Sentence Mode — Pure CPU)",
+      "hardware": "Pure CPU (4 Cores, INT8 ONNX, 353 MB)",
+      "num_queries_executed": 30,
+      "candidate_sentences_per_query": 1887,
+      "overall_accuracy_pct": 98.6,
+      "answerable_fact_recall_pct": 98.3,
+      "near_miss_abstention_pct": 100.0,
+      "hallucination_rate_pct": 0.0,
+      "latency_p50_ms": 712.0,
+      "latency_p95_ms": 785.3,
+      "latency_mean_ms": 553.7,
+      "avg_prompt_tokens": 0,
+      "avg_completion_tokens": 0,
+      "cost_per_1m_queries_usd": 0.0,
+      "category_accuracy_pct": {
+        "multi_tier_table": 100.0,
+        "statutory_compliance": 100.0,
+        "exception_mechanics": 100.0,
+        "cross_doc_checklist": 93.1,
+        "near_miss_unanswerable": 100.0
+      }
+    },
+    {
+      "model_key": "gpt-6.2-sol",
+      "model": "OpenAI GPT-6.2 Sol (gpt-6.2-sol)",
+      "hardware": "OpenAI Cloud GPU Cluster",
+      "num_queries_executed": 30,
+      "candidate_sentences_per_query": 1887,
+      "overall_accuracy_pct": 97.8,
+      "answerable_fact_recall_pct": 97.2,
+      "near_miss_abstention_pct": 100.0,
+      "hallucination_rate_pct": 0.0,
+      "latency_p50_ms": 2714.3,
+      "latency_p95_ms": 4874.3,
+      "latency_mean_ms": 2876.1,
+      "avg_prompt_tokens": 34120.2,
+      "avg_completion_tokens": 80.3,
+      "cost_per_1m_queries_usd": 69043.4,
+      "category_accuracy_pct": {
+        "multi_tier_table": 100.0,
+        "statutory_compliance": 100.0,
+        "exception_mechanics": 88.9,
+        "cross_doc_checklist": 100.0,
+        "near_miss_unanswerable": 100.0
+      }
+    },
+    {
+      "model_key": "gpt-6-luna",
+      "model": "OpenAI GPT-6 Luna (gpt-6-luna)",
+      "hardware": "OpenAI Cloud GPU Cluster",
+      "num_queries_executed": 30,
+      "candidate_sentences_per_query": 1887,
+      "overall_accuracy_pct": 91.0,
+      "answerable_fact_recall_pct": 88.8,
+      "near_miss_abstention_pct": 100.0,
+      "hallucination_rate_pct": 0.0,
+      "latency_p50_ms": 2916.4,
+      "latency_p95_ms": 6653.6,
+      "latency_mean_ms": 3427.3,
+      "avg_prompt_tokens": 34120.2,
+      "avg_completion_tokens": 153.6,
+      "cost_per_1m_queries_usd": 3488.82,
+      "category_accuracy_pct": {
+        "multi_tier_table": 66.7,
+        "statutory_compliance": 94.4,
+        "exception_mechanics": 100.0,
+        "cross_doc_checklist": 93.9,
+        "near_miss_unanswerable": 100.0
+      }
+    }
+  ]
+}

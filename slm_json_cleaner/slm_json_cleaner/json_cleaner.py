@@ -109,14 +109,124 @@ class SLMJSONCleaner:
             
         return text.strip()
 
-    def clean_json(self, malformed_text: str, schema_dict: dict, stream: bool = False, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs):
+    @staticmethod
+    def _deterministic_repair(raw_text: str, schema_dict: dict = None):
+        """Deterministically repairs malformed JSON without corrupting string literals."""
+        import ast
+        if not raw_text or not str(raw_text).strip():
+            return None, False
+
+        # 1. Try harness RFC 8259 JSON repair first
+        try:
+            from slm_harness.runtime.constrained import extract_and_repair_json
+            parsed, err = extract_and_repair_json(raw_text, schema=schema_dict if isinstance(schema_dict, dict) and "properties" in schema_dict else None)
+            if err is None and isinstance(parsed, (dict, list)):
+                return parsed, True
+        except Exception:
+            pass
+
+        candidate = raw_text.strip()
+        m = re.search(r"```(?:json)?\s*(.*?)\s*```", candidate, re.DOTALL)
+        if m:
+            candidate = m.group(1).strip()
+
+        # 2. Strict JSON
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, (dict, list)):
+                return parsed, True
+        except Exception:
+            pass
+
+        # 3. Trailing commas + unquoted keys + single quotes outside strings
+        fixed = re.sub(r",\s*([}\]])", r"\1", candidate)
+        fixed = re.sub(r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)(\s*:)', r'\1"\2"\3', fixed)
+        try:
+            parsed = json.loads(fixed)
+            if isinstance(parsed, (dict, list)):
+                return parsed, True
+        except Exception:
+            pass
+
+        # 4. Safe Python AST literal_eval (only replace bare true/false/null outside quotes)
+        def _replace_bare_keywords(s: str) -> str:
+            out = []
+            in_str = False
+            quote_ch = ""
+            i = 0
+            n = len(s)
+            while i < n:
+                ch = s[i]
+                if in_str:
+                    out.append(ch)
+                    if ch == "\\" and i + 1 < n:
+                        out.append(s[i + 1])
+                        i += 2
+                        continue
+                    if ch == quote_ch:
+                        in_str = False
+                    i += 1
+                else:
+                    if ch in ('"', "'"):
+                        in_str = True
+                        quote_ch = ch
+                        out.append(ch)
+                        i += 1
+                    else:
+                        matched = False
+                        for kw, repl in (("true", "True"), ("false", "False"), ("null", "None")):
+                            if s[i : i + len(kw)] == kw:
+                                prev_ok = i == 0 or not (s[i - 1].isalnum() or s[i - 1] == "_")
+                                next_ok = i + len(kw) >= n or not (s[i + len(kw)].isalnum() or s[i + len(kw)] == "_")
+                                if prev_ok and next_ok:
+                                    out.append(repl)
+                                    i += len(kw)
+                                    matched = True
+                                    break
+                        if not matched:
+                            out.append(ch)
+                            i += 1
+            return "".join(out)
+
+        for cand in (fixed, candidate):
+            try:
+                parsed = ast.literal_eval(_replace_bare_keywords(cand))
+                if isinstance(parsed, (dict, list)):
+                    return parsed, True
+            except Exception:
+                pass
+        return None, False
+
+    def clean_json(self, malformed_text: str, schema_dict: dict = None, stream: bool = False, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs):
         """
         Sanitizes raw broken JSON input strings to match a schema schema_dict.
         If stream=True, returns a token generator.
-        If stream=False, runs to completion and parses the cleaned structured response.
+        If stream=False, runs deterministic repair first and falls back to local SLM repair if needed.
         """
-        import ast
-        system_prompt = (
+        schema_dict = schema_dict or {}
+
+        # Fast deterministic repair path (zero hallucination, <1ms, preserves string contents)
+        if not stream:
+            parsed_fast, ok_fast = self._deterministic_repair(malformed_text, schema_dict)
+            if ok_fast:
+                if token_callback:
+                    try:
+                        token_callback(json.dumps(parsed_fast))
+                    except Exception:
+                        pass
+                return parsed_fast, True
+
+        if self.model is None or self.tokenizer is None:
+            parsed_fb, ok_fb = self._deterministic_repair(malformed_text, schema_dict)
+            if stream:
+                def _fb_stream():
+                    yield json.dumps(parsed_fb) if ok_fb else "{}"
+                return _fb_stream()
+            if ok_fb:
+                return parsed_fb, True
+            return {"raw_output": malformed_text, "error": "Standard JSON decoding failed"}, False
+
+        system_prompt = system_prompt or (
             "You are a local JSON sanitization utility.\n"
             "Analyze the malformed text and output ONLY the valid JSON object inside a ```json ... ``` code block. "
             "Never append explanations or <think> tags outside the code block."
@@ -138,7 +248,7 @@ class SLMJSONCleaner:
         input_tokens = self.tokenizer.encode(full_prompt)
         max_tokens = int(os.environ.get("SLM_JSON_CLEANER_MAX_TOKENS", 3000))
         params = og.GeneratorParams(self.model)
-        params.set_search_options(max_length=len(input_tokens) + max_tokens, temperature=0.7)
+        params.set_search_options(max_length=len(input_tokens) + max_tokens, temperature=0.2)
 
         if stream:
             def _stream_generator():
@@ -176,30 +286,8 @@ class SLMJSONCleaner:
                 response_text += self.tokenizer.decode(new_tokens)
 
         json_block = self._extract_json_block(response_text)
-        
-        # 1. Try standard JSON parser
-        try:
-            parsed = json.loads(json_block)
+        parsed, ok = self._deterministic_repair(json_block, schema_dict)
+        if ok:
             return parsed, True
-        except Exception:
-            pass
-
-        # 2. Try Python AST literal_eval fallback (fixes single quotes, trailing commas)
-        try:
-            cleaned_py = json_block.replace("true", "True").replace("false", "False").replace("null", "None")
-            parsed = ast.literal_eval(cleaned_py)
-            if isinstance(parsed, (dict, list)):
-                return parsed, True
-        except Exception:
-            pass
-
-        # 3. Try AST on the raw malformed text directly
-        try:
-            cleaned_py = malformed_text.replace("true", "True").replace("false", "False").replace("null", "None")
-            parsed = ast.literal_eval(cleaned_py)
-            if isinstance(parsed, (dict, list)):
-                return parsed, True
-        except Exception:
-            pass
 
         return {"raw_output": json_block, "error": "Standard JSON decoding failed"}, False

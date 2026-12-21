@@ -113,7 +113,7 @@ class HarnessSteppedGenerator:
         self.tokens_history.extend(tok_list)
 
         max_len = int(self.params.search_options.get("max_length", len(self.tokens_history) + 512))
-        cap = int(os.environ.get("SLM_MAX_GENERATED_TOKENS", 1200))
+        cap = int(os.environ.get("SLM_MAX_GENERATED_TOKENS", 2400))
         self.max_new_tokens = max(1, min(cap, max_len - len(self.tokens_history)))
 
         chunk_sz = 256
@@ -192,11 +192,15 @@ def _load_onnx_dir_via_harness(model_dir: str) -> HarnessONNXModelHandle:
             break
 
     onnx_sub = os.path.join(abspath, "onnx")
-    has_local_onnx = (
-        os.path.isdir(onnx_sub) and any(f.endswith(".onnx") for f in os.listdir(onnx_sub))
-    ) or (
-        os.path.isdir(abspath) and any(f.endswith(".onnx") for f in os.listdir(abspath))
-    )
+    has_local_onnx = False
+    for search_dir in (onnx_sub, abspath):
+        if os.path.isdir(search_dir):
+            for fname in os.listdir(search_dir):
+                if fname.endswith(".onnx") and rt._onnx_file_has_weights(os.path.join(search_dir, fname)):
+                    has_local_onnx = True
+                    break
+        if has_local_onnx:
+            break
     if has_local_onnx:
         adhoc_spec = ModelSpec(
             role="adhoc_onnx",
@@ -209,8 +213,14 @@ def _load_onnx_dir_via_harness(model_dir: str) -> HarnessONNXModelHandle:
         return HarnessONNXModelHandle(backend)
 
     fallback_spec = rt.ensure_capability_model("coding")
-    if fallback_spec.backend != "onnx":
-        fallback_spec = MODEL_CATALOG["qwen2.5-coder-1.5b-onnx"]
+    if fallback_spec.backend != "onnx" or not rt._is_model_on_disk(fallback_spec):
+        for cand_id in ("qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"):
+            cand = MODEL_CATALOG.get(cand_id)
+            if cand and rt._is_model_on_disk(cand):
+                fallback_spec = cand
+                break
+        else:
+            fallback_spec = MODEL_CATALOG["qwen2.5-coder-1.5b-onnx"]
     backend = rt.arena.acquire(fallback_spec, rt._load_spec_instance)
     return HarnessONNXModelHandle(backend)
 
@@ -263,7 +273,7 @@ def get_shared_genai(role: str = "onnx_primary") -> Tuple[HarnessONNXModelHandle
     onnx_id = cfg.role_bindings.get(role) or cfg.role_bindings.get("onnx_primary") or "qwen2.5-coder-1.5b-onnx"
     spec = MODEL_CATALOG.get(onnx_id, MODEL_CATALOG["qwen2.5-coder-1.5b-onnx"])
     if spec.backend != "onnx" or not rt._is_model_on_disk(spec):
-        for cand_id in ("qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx"):
+        for cand_id in ("qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"):
             cand = MODEL_CATALOG.get(cand_id)
             if cand and rt._is_model_on_disk(cand):
                 spec = cand

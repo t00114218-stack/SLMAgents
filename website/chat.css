@@ -1321,27 +1321,47 @@ html.desktop-app-mode .chat-app-container {
 }
 
 /* ==========================================================================
-   6. Live Reasoning Engine Card (Streaming State)
+   6. Live Reasoning Engine Card (Coding-Agent Collapsible Step Trace)
    ========================================================================== */
 
 .live-engine-card {
   margin: 4px 0 10px 0;
-  border-radius: 0 10px 10px 0;
+  border-radius: 12px;
   background: #f8fafc;
-  border: none;
-  border-left: 2px solid #0f172a;
+  border: 1px solid #e2e8f0;
   overflow: hidden;
-  box-shadow: none;
-  animation: fadeInMsg 0.18s ease-out;
+  max-width: 680px;
+  animation: fadeInMsg 0.16s ease-out;
 }
 
 .live-engine-header {
-  padding: 8px 12px 4px 12px;
+  padding: 7px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: transparent;
+  gap: 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  user-select: none;
+}
+
+.live-engine-card.collapsed .live-engine-header {
   border-bottom: none;
+}
+
+.live-engine-card.collapsed .live-engine-timeline {
+  display: none;
+}
+
+.live-engine-chevron {
+  color: #94a3b8;
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.live-engine-card.collapsed .live-engine-chevron {
+  transform: rotate(-90deg);
 }
 
 .live-engine-title-wrap {
@@ -1349,47 +1369,65 @@ html.desktop-app-mode .chat-app-container {
   align-items: center;
   gap: 7px;
   color: #334155;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  min-width: 0;
+  flex: 1;
 }
 
 .live-engine-title {
   color: #0f172a;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-engine-step-count {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 500;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
 
 .live-engine-timer {
   font-family: var(--font-mono);
   font-size: 0.69rem;
   font-weight: 600;
-  color: #475569;
-  background: rgba(15, 23, 42, 0.05);
+  color: #64748b;
+  background: #f1f5f9;
   border: none;
-  padding: 1px 7px;
+  padding: 2px 7px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .live-engine-timeline {
-  padding: 4px 12px 9px 12px;
+  padding: 8px 12px 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  background: transparent;
+  gap: 5px;
+  background: #f8fafc;
 }
 
 .live-step-row {
   display: flex;
-  align-items: center;
-  gap: 9px;
+  align-items: flex-start;
+  gap: 8px;
   font-size: 0.75rem;
-  line-height: 1.4;
+  line-height: 1.45;
   color: #475569;
-  animation: fadeInMsg 0.15s ease-out;
+  animation: fadeInMsg 0.14s ease-out;
 }
 
 .live-step-row.completed .live-step-text {
   color: #64748b;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .live-step-row.active .live-step-text {
@@ -1398,49 +1436,63 @@ html.desktop-app-mode .chat-app-container {
 }
 
 .live-step-text {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: inline;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.step-code-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 0 5px;
+  border-radius: 4px;
+  margin: 0 2px;
+  line-height: 1.35;
 }
 
 .step-meta-pill {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-mono);
-  font-size: 0.67rem;
-  font-weight: 600;
+  font-size: 0.66rem;
+  font-weight: 500;
   color: #475569;
-  background: rgba(15, 23, 42, 0.05);
+  background: #eef2f6;
   border: none;
   padding: 1px 6px;
   border-radius: 999px;
+  margin-left: 5px;
 }
 
 .live-step-icon {
-  width: 16px;
-  height: 16px;
-  min-width: 16px;
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  margin-top: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: #f1f5f9;
+  background: transparent;
 }
 
 .live-step-row.completed .live-step-icon {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  color: #10b981;
 }
 
 .live-step-row.active .live-step-icon {
-  background: #f1f5f9;
+  background: transparent;
 }
 
 .step-spinner {
   width: 9px;
   height: 9px;
-  border: 1.75px solid #cbd5e1;
+  border: 1.6px solid #cbd5e1;
   border-top-color: #0f172a;
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
@@ -1451,7 +1503,7 @@ html.desktop-app-mode .chat-app-container {
 }
 
 /* ==========================================================================
-   7. Floating Command Center / Input Dock
+   7. Unified Coding-Agent Composer Dock (Cursor / Claude / Windsurf Style)
    ========================================================================== */
 
 .chat-floating-dock-container {
@@ -1461,11 +1513,11 @@ html.desktop-app-mode .chat-app-container {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 18px 12px;
+  padding: 8px 18px 14px;
   background: #ffffff;
-  border-top: 1px solid #f1f5f9;
+  border-top: none;
   z-index: 40;
-  gap: 7px;
+  gap: 6px;
   box-sizing: border-box;
 }
 
@@ -1473,44 +1525,137 @@ html.desktop-app-mode .chat-app-container {
   width: 100%;
   max-width: var(--chat-max-width);
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #d1d5db;
   border-radius: 16px;
-  padding: 7px 9px;
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  padding: 10px 12px 8px 12px;
+  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  box-sizing: border-box;
 }
 
 .chat-command-form:focus-within {
-  border-color: #64748b;
-  box-shadow: 0 8px 26px -4px rgba(15, 23, 42, 0.09), 0 0 0 3px rgba(15, 23, 42, 0.04);
+  border-color: #94a3b8;
+  box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 0 0 2px rgba(15, 23, 42, 0.03);
 }
 
 .chat-command-form.is-generating {
-  border-color: #94a3b8;
+  border-color: #cbd5e1;
 }
 
-.dock-left-controls {
+.chat-command-textarea {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.48;
+  resize: none;
+  outline: none;
+  padding: 2px 2px 4px 2px;
+  max-height: 150px;
+  min-height: 28px;
+  height: 28px;
+}
+
+.chat-command-textarea::placeholder {
+  color: #94a3b8;
+}
+
+.composer-bottom-toolbar {
   display: flex;
   align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
 }
 
-.dock-v-divider {
+.composer-toolbar-left,
+.composer-toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.composer-mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.btn-harness-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: #64748b;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.btn-harness-mode-pill:hover {
+  color: #0f172a;
+}
+
+.btn-harness-mode-pill.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.composer-v-sep {
   width: 1px;
-  height: 18px;
+  height: 15px;
   background: #e2e8f0;
   margin: 0 2px;
   flex-shrink: 0;
 }
 
+.btn-composer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.btn-composer-chip:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #e2e8f0;
+}
+
 .btn-dock-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: transparent;
   border: 1px solid transparent;
   color: #64748b;
@@ -1518,47 +1663,26 @@ html.desktop-app-mode .chat-app-container {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: all 0.14s ease;
   flex-shrink: 0;
 }
 
 .btn-dock-icon:hover {
   background: #f1f5f9;
   color: #0f172a;
-  border-color: #e2e8f0;
-}
-
-.chat-command-textarea {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 0.91rem;
-  line-height: 1.45;
-  resize: none;
-  outline: none;
-  padding: 7px 6px;
-  max-height: 140px;
-  height: 36px;
-}
-
-.chat-command-textarea::placeholder {
-  color: #94a3b8;
 }
 
 .dock-action-slot {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
   flex-shrink: 0;
 }
 
 .btn-dock-send {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   background: #0f172a;
   color: #ffffff;
   border: 1px solid #0f172a;
@@ -1566,22 +1690,18 @@ html.desktop-app-mode .chat-app-container {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.16s ease;
+  transition: all 0.15s ease;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 }
 
 .btn-dock-send:hover {
   background: #1e293b;
   border-color: #1e293b;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.2);
 }
 
 .btn-dock-send:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-  transform: none;
 }
 
 .chat-dock-footer {
@@ -2297,32 +2417,30 @@ html.desktop-app-mode .chat-app-container {
   color: #0f172a;
 }
 
-/* Force Quit Generation Button (Dock & Inline Reasoning Header) */
+/* Stop Generation Buttons (Dock & Inline Reasoning Header) */
 .btn-dock-stop {
   position: relative;
-  height: 36px;
-  padding: 0 12px;
-  gap: 6px;
-  border-radius: 10px;
-  background: #dc2626;
-  border: 1px solid #b91c1c;
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 8px;
+  background: #0f172a;
+  border: 1px solid #0f172a;
   color: #ffffff;
-  font-size: 0.78rem;
+  font-size: 0.73rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
-  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .btn-dock-stop:hover {
-  background: #b91c1c;
-  border-color: #991b1b;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.32);
+  background: #dc2626;
+  border-color: #dc2626;
 }
 
 .btn-dock-stop:active {
@@ -2332,21 +2450,24 @@ html.desktop-app-mode .chat-app-container {
 .btn-force-quit-inline {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 6px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
-  font-size: 0.72rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.69rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
 }
 
 .btn-force-quit-inline:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
 .stop-btn-ring {

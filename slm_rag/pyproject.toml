@@ -34,10 +34,10 @@ dependencies = [
 ]
 
 [[project.authors]]
-name = "Suryaprakash CV"
-email = "suryaprakash.c.v@gmail.com"
+name = "SLMAgents Core Team"
+email = "maintainers@slmagents.org"
 
 [project.urls]
-Homepage = "https://github.com/SuryaprakashCV/SLM-RAG"
-"Bug Tracker" = "https://github.com/SuryaprakashCV/SLM-RAG/issues"
-"Source Code" = "https://github.com/SuryaprakashCV/SLM-RAG"
+Homepage = "https://github.com/t00114218-stack/SLMAgents"
+"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"
+"Source Code" = "https://github.com/t00114218-stack/SLMAgents"

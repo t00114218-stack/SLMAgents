@@ -48,9 +48,12 @@ from ..personalization import detect_concierge_intent, get_concierge_engine
 from ..tools.machine_control import MachineControlEngine, detect_machine_control_intent
 from ..tools.agentic_architect import (
     AgenticSoftwareArchitect,
+    classify_active_app_query,
     classify_lifecycle_reply,
     is_app_or_project_request,
     is_iterative_project_modification,
+    is_ui_self_improve_request,
+    resolve_active_project_for_query,
 )
 from ..tools.project_builder import (
     LocalProjectBuilder,
@@ -70,7 +73,12 @@ from ..tools.web_search_engine import (
 )
 from ..verifiers.code_sql_json import verify_json_output
 from ..verifiers.grounding_math import try_deterministic_math_solve, verify_rag_citations
-from ..verifiers.stream_guard import StreamDegenerationGuard
+from ..verifiers.stream_guard import (
+    StreamDegenerationGuard,
+    merge_continuation_with_delta,
+    recover_or_continue_generation,
+    text_looks_truncated,
+)
 from .checkpoints import get_checkpoint_store, get_shadow_vfs, get_steer_queue
 from .events import EventBus, EventType, HarnessEvent, get_event_bus
 
@@ -589,6 +597,8 @@ class TurnStateMachine:
         clarification_choice: Optional[str] = None,
         cancel_token: Optional[CancellationToken] = None,
         client_surface: str = "desktop",
+        auto_build: bool = False,
+        active_project_dir: Optional[str] = None,
     ) -> TurnOutcome:
         rid = run_id or f"run_{uuid.uuid4().hex[:10]}"
         cancels = get_cancellation_registry()
@@ -774,41 +784,6 @@ class TurnStateMachine:
         # Proactively check memory arena pressure & multi-threaded worker status
         mem_status = rt.arena.check_memory_pressure()
 
-        # Zero-Template Co-Curated Architecture, Explicit Permission Gate & Phased SLM Builder
-        # (`ask` mode is strictly Read-Only Q&A / Exploration and NEVER enters file-writing project builds!)
-        if imode == "ask":
-            self.bus.emit(
-                EventType.STEP_COMPLETED,
-                rid,
-                session_id,
-                agent="slm_rag",
-                message="Harness [ASK Mode · Read-Only]: Inspecting workspace & answering without modifying any files on disk.",
-            )
-        elif json_schema is None and not attachments:
-            arch_outcome = self._try_handle_agentic_software_architect_turn(
-                raw_user_query=raw_turn_user_query,
-                clarification_choice=clarification_choice or "",
-                session_id=session_id,
-                run_id=rid,
-                root_span=root_span,
-                t0=t0,
-                effort=effort,
-                interaction_mode=imode,
-                active_skills=active_skills,
-            )
-            if arch_outcome is not None:
-                sess_mem.record_exchange(
-                    session_id=session_id,
-                    user_query=raw_turn_user_query,
-                    assistant_response=arch_outcome.final_text,
-                    agent_used=arch_outcome.agent_used,
-                    mode=arch_outcome.mode,
-                    citations=[],
-                    artifacts=[],
-                    run_id=rid,
-                )
-                return arch_outcome
-
         route_dec: Optional[RouteDecision] = None
         artifacts: List[ArtifactEntry] = []
         evidence_chunks: List[Dict[str, Any]] = []
@@ -821,10 +796,88 @@ class TurnStateMachine:
         try:
             ctok.check()
 
+            # Zero-Template Co-Curated Architecture, Explicit Permission Gate & Phased SLM Builder
+            # (`ask` mode is strictly Read-Only Q&A / Exploration and NEVER enters file-writing project builds!)
+            pre_ingested_artifacts: List[ArtifactEntry] = []
+            attachments_ingested = False
+            pre_analyzed_images: Dict[str, Any] = {}
+            if imode == "ask":
+                self.bus.emit(
+                    EventType.STEP_COMPLETED,
+                    rid,
+                    session_id,
+                    agent="slm_rag",
+                    message="Harness [ASK Mode · Read-Only]: Inspecting workspace & answering without modifying any files on disk.",
+                )
+                if json_schema is None:
+                    ask_app_outcome = self._try_handle_agentic_software_architect_turn(
+                        raw_user_query=raw_turn_user_query,
+                        clarification_choice=clarification_choice or "",
+                        session_id=session_id,
+                        run_id=rid,
+                        root_span=root_span,
+                        t0=t0,
+                        effort=effort,
+                        interaction_mode="ask",
+                        active_skills=active_skills,
+                        auto_build=False,
+                        active_project_dir=active_project_dir,
+                        attached_artifacts=pre_ingested_artifacts,
+                        pre_analyzed_images=pre_analyzed_images,
+                    )
+                    if ask_app_outcome is not None:
+                        sess_mem.record_exchange(
+                            session_id=session_id,
+                            user_query=raw_turn_user_query,
+                            assistant_response=ask_app_outcome.final_text,
+                            agent_used=ask_app_outcome.agent_used,
+                            mode=ask_app_outcome.mode,
+                            citations=[],
+                            artifacts=[],
+                            run_id=rid,
+                        )
+                        return ask_app_outcome
+            elif json_schema is None:
+                if attachments:
+                    with tracer.span(rid, "ingest_attachments", "context", parent_id=root_span.span_id):
+                        pre_ingested_artifacts = self._ingest_attachments(user_query, attachments, session_id, rid)
+                        proc_mem.extract_and_store_implicit_facts(user_query, workspace=self.config.workspace_dir)
+                    attachments_ingested = True
+                arch_outcome = self._try_handle_agentic_software_architect_turn(
+                    raw_user_query=raw_turn_user_query,
+                    clarification_choice=clarification_choice or "",
+                    session_id=session_id,
+                    run_id=rid,
+                    root_span=root_span,
+                    t0=t0,
+                    effort=effort,
+                    interaction_mode=imode,
+                    active_skills=active_skills,
+                    auto_build=bool(auto_build),
+                    active_project_dir=active_project_dir,
+                    attached_artifacts=pre_ingested_artifacts,
+                    pre_analyzed_images=pre_analyzed_images,
+                )
+                if arch_outcome is not None:
+                    sess_mem.record_exchange(
+                        session_id=session_id,
+                        user_query=raw_turn_user_query,
+                        assistant_response=arch_outcome.final_text,
+                        agent_used=arch_outcome.agent_used,
+                        mode=arch_outcome.mode,
+                        citations=[],
+                        artifacts=[a.uri for a in pre_ingested_artifacts],
+                        run_id=rid,
+                    )
+                    return arch_outcome
+
             # 1. Ingest attachments & implicit user facts
-            with tracer.span(rid, "ingest_attachments", "context", parent_id=root_span.span_id):
-                artifacts = self._ingest_attachments(user_query, attachments, session_id, rid)
-                proc_mem.extract_and_store_implicit_facts(user_query, workspace=self.config.workspace_dir)
+            if not attachments_ingested:
+                with tracer.span(rid, "ingest_attachments", "context", parent_id=root_span.span_id):
+                    artifacts = self._ingest_attachments(user_query, attachments, session_id, rid)
+                    proc_mem.extract_and_store_implicit_facts(user_query, workspace=self.config.workspace_dir)
+            else:
+                artifacts = list(pre_ingested_artifacts)
 
             if artifacts:
                 first_kind = artifacts[0].kind
@@ -1613,12 +1666,15 @@ class TurnStateMachine:
                         route_dec.primary_agent = "slm_vision_parser"
                         i_path = image_art.source_path if image_art is not None else local_media_hit[0]
                         i_name = image_art.name if image_art is not None else os.path.basename(i_path)
-                        md_out = md_engine.analyze_image_file(
-                            i_path,
-                            user_query=user_query,
-                            display_name=i_name,
-                            step_callback=_on_media_thought,
-                        )
+                        if i_path in pre_analyzed_images:
+                            md_out = pre_analyzed_images[i_path]
+                        else:
+                            md_out = md_engine.analyze_image_file(
+                                i_path,
+                                user_query=user_query,
+                                display_name=i_name,
+                                step_callback=_on_media_thought,
+                            )
                     else:
                         route_dec.primary_agent = "slm_pdf" if (doc_art and doc_art.kind == "pdf") else "slm_document_parser"
                         d_path = (
@@ -1703,6 +1759,7 @@ class TurnStateMachine:
                             artifacts=artifacts,
                             evidence_chunks=evidence_chunks,
                             cancel_token=ctok,
+                            max_tokens=max_tokens,
                             reasoning_effort=effort,
                         )
                     final_text = env.output_text
@@ -1747,6 +1804,13 @@ class TurnStateMachine:
                             message=f"Compiled context window ({compiled.estimated_tokens:,} tokens) — running local CPU synthesis on {target_spec.model_id} (reasoning={effort})...",
                         )
 
+                        wants_reasoning = bool(
+                            re.search(
+                                r"\b(?:with\s+reasoning|reasoning\s+too|only\s+reasoning|show\s+reasoning|step[- ]by[- ]step\s+reasoning)\b",
+                                raw_turn_user_query or user_query,
+                                re.IGNORECASE,
+                            )
+                        )
                         final_text, model_id_used, backend_used, ttft_ms, tok_per_sec = self._stream_llm_with_events(
                             run_id=rid,
                             session_id=session_id,
@@ -1754,7 +1818,7 @@ class TurnStateMachine:
                             role=route_dec.model_role,
                             messages=compiled.messages,
                             max_tokens=max_tokens,
-                            enable_thinking=enable_thinking or (effort == "high"),
+                            enable_thinking=enable_thinking or (effort == "high") or wants_reasoning,
                             agent_label=route_dec.primary_agent,
                             cancel_token=ctok,
                             reasoning_effort=effort,
@@ -1822,6 +1886,7 @@ class TurnStateMachine:
                     max_tokens=max_tokens,
                     cancel_token=ctok,
                     reasoning_effort=effort,
+                    active_project_dir=active_project_dir,
                 )
                 streamed_live_tokens = bool(final_text.strip())
 
@@ -1863,6 +1928,40 @@ class TurnStateMachine:
                 if vj.passed:
                     structured_out = vj.output
                     final_text = vj.cleaned_artifact
+                elif isinstance(json_schema.get("properties"), dict):
+                    # Deterministic key=value / key:value extraction fallback when small/specialist SLM fails schema adherence
+                    extracted: Dict[str, Any] = {}
+                    for prop_name, prop_def in json_schema["properties"].items():
+                        ptype = (prop_def or {}).get("type", "string")
+                        m_kv = re.search(
+                            rf"\b{re.escape(prop_name)}\s*(?:=|:|is)\s*[\"']?([^,;\n\"'}}\]]+)[\"']?",
+                            user_query,
+                            re.IGNORECASE,
+                        )
+                        if not m_kv:
+                            continue
+                        raw_v = m_kv.group(1).strip()
+                        try:
+                            if ptype == "integer":
+                                m_i = re.search(r"-?\d+", raw_v)
+                                if m_i:
+                                    extracted[prop_name] = int(m_i.group(0))
+                            elif ptype == "number":
+                                m_f = re.search(r"-?\d+(?:\.\d+)?", raw_v)
+                                if m_f:
+                                    extracted[prop_name] = float(m_f.group(0))
+                            elif ptype == "boolean":
+                                extracted[prop_name] = raw_v.lower() in ("true", "1", "yes")
+                            else:
+                                extracted[prop_name] = raw_v
+                        except Exception:
+                            pass
+                    if extracted:
+                        cand_json = json.dumps(extracted)
+                        vj2 = verify_json_output(cand_json, schema=json_schema)
+                        if vj2.passed:
+                            structured_out = vj2.output
+                            final_text = vj2.cleaned_artifact
 
             if final_text:
                 final_text = re.sub(r"\b(?:Slime\s*Minds|SLM\s+Minds|SlmMinds)\b", "SLMAgents", final_text, flags=re.IGNORECASE)
@@ -2085,17 +2184,20 @@ class TurnStateMachine:
         guard = StreamDegenerationGuard()
 
         pieces: List[str] = []
+        reasoning_pieces: List[str] = []
         model_id = ""
         backend = ""
         ttft = 0.0
         tps = 0.0
+        finish_reason = "stop"
+        eff_max_tokens = min(int(max_tokens or 2400) + 640, 3600) if enable_thinking else int(max_tokens or 2400)
 
         with tracer.span(run_id, f"llm_decode:{role}", "llm", parent_id=parent_span_id) as sp:
             for ch in rt.stream(
                 role=role,
                 reasoning_effort=reasoning_effort,
                 messages=messages,
-                max_tokens=max_tokens,
+                max_tokens=eff_max_tokens,
                 temperature=0.2,
                 enable_thinking=enable_thinking,
                 cancel_token=cancel_token,
@@ -2113,6 +2215,7 @@ class TurnStateMachine:
                         backend=backend,
                     )
                 elif ch.kind == "reasoning":
+                    reasoning_pieces.append(ch.text)
                     self.bus.emit(
                         EventType.REASONING_DELTA,
                         run_id,
@@ -2144,6 +2247,7 @@ class TurnStateMachine:
                 elif ch.kind == "done":
                     ttft = ch.ttft_ms
                     tps = ch.tok_per_sec
+                    finish_reason = ch.finish_reason or finish_reason
 
             sp.attributes.update(
                 {
@@ -2151,10 +2255,29 @@ class TurnStateMachine:
                     "backend": backend,
                     "ttft_ms": ttft,
                     "tok_per_sec": tps,
+                    "finish_reason": finish_reason,
                 }
             )
 
         text = guard.clean_text() if guard.triggered else "".join(pieces).strip()
+        text, _ = recover_or_continue_generation(
+            runtime=rt,
+            role=role,
+            reasoning_effort=reasoning_effort,
+            messages=messages,
+            text=text,
+            reasoning_text="".join(reasoning_pieces),
+            finish_reason=finish_reason,
+            degeneration_triggered=guard.triggered,
+            max_tokens=max_tokens,
+            temperature=0.18,
+            cancel_token=cancel_token,
+            bus=self.bus,
+            run_id=run_id,
+            session_id=session_id,
+            agent_label=agent_label,
+            token_event_type=EventType.TOKEN_DELTA,
+        )
         text = clean_export_content(text)
         return text, model_id, backend, ttft, tps
 
@@ -2171,22 +2294,42 @@ class TurnStateMachine:
         max_tokens: int,
         cancel_token: CancellationToken,
         reasoning_effort: str = "medium",
+        active_project_dir: str = "",
     ) -> tuple[str, str, str, float, float]:
         rt = get_runtime()
         tracer = get_trace_store()
         ckpt = get_checkpoint_store()
         reg = get_tool_registry()
 
-        selected_tools = reg.select_relevant_tools(user_query, top_k=6)
+        coding_or_debug = (
+            route_dec.primary_agent in ("slm_code_interpreter", "slm_cli_agent", "slm_task_planner")
+            or bool(
+                re.search(
+                    r"\b(?:bug|fix|error|broken|fail(?:ed|ing)?|debug|diagnose|test|edit|patch|refactor|blank|crash|file|code)\b",
+                    user_query,
+                    re.IGNORECASE,
+                )
+            )
+        )
+        base_tools = (
+            ("artifact_inspect", "diagnose_project", "fs_list", "fs_grep", "fs_read", "fs_edit", "fs_write")
+            if coding_or_debug
+            else ("artifact_inspect",)
+        )
+        selected_tools = reg.select_relevant_tools(user_query, top_k=10, always_include=base_tools)
         tools_prompt = reg.format_tools_prompt(selected_tools)
         step_grammar = reg.build_react_step_grammar(selected_tools)
+
+        eff_workspace = self.config.workspace_dir
+        if active_project_dir and os.path.isdir(active_project_dir):
+            eff_workspace = active_project_dir
 
         lineage = ckpt.get_branch_lineage(session_id, limit=10)
         compiled = get_context_compiler().compile(
             user_query=user_query,
             lineage=lineage,
             compacted_summary=ckpt.get_compacted_summary(session_id),
-            procedural_facts=get_procedural_memory().list_facts(workspace=self.config.workspace_dir),
+            procedural_facts=get_procedural_memory().list_facts(workspace=eff_workspace),
             tool_declarations_text=tools_prompt,
             evidence_chunks=evidence_chunks,
             artifacts=artifacts,
@@ -2199,7 +2342,7 @@ class TurnStateMachine:
         tool_ctx = ToolExecutionContext(
             run_id=run_id,
             session_id=session_id,
-            workspace_dir=self.config.workspace_dir,
+            workspace_dir=eff_workspace,
             cancel_token=cancel_token,
         )
 
@@ -2207,8 +2350,13 @@ class TurnStateMachine:
         backend = ""
         ttft = 0.0
         tps = 0.0
+        max_steps = (
+            max(self.config.max_react_steps, 10)
+            if str(reasoning_effort or "").lower() == "high"
+            else self.config.max_react_steps
+        )
 
-        for step_idx in range(1, self.config.max_react_steps + 1):
+        for step_idx in range(1, max_steps + 1):
             cancel_token.check()
 
             # Inject any mid-flight user steering messages
@@ -2223,7 +2371,7 @@ class TurnStateMachine:
                     role="primary",
                     reasoning_effort=reasoning_effort,
                     messages=messages,
-                    max_tokens=640,
+                    max_tokens=max(1400, int(max_tokens or 1400)),
                     temperature=0.0,
                     grammar=step_grammar,
                     cancel_token=cancel_token,
@@ -2384,6 +2532,7 @@ class TurnStateMachine:
                     evidence_chunks=evidence_chunks if node.agent in ("slm_rag", "slm_pdf") else (),
                     upstream_handoffs=upstream,
                     cancel_token=cancel_token,
+                    max_tokens=max_tokens,
                     reasoning_effort=reasoning_effort,
                 )
                 env.node_id = node.node_id
@@ -2494,6 +2643,8 @@ class TurnStateMachine:
             stripped.count("'") % 2 == 1 and len(stripped) < 120
         ):
             return False, "response contained degenerate token repetition or unclosed truncated string"
+        if text_looks_truncated(stripped):
+            return False, "response truncated before completion (unclosed code fence or mid-sentence cutoff)"
 
         return True, ""
 
@@ -2565,17 +2716,24 @@ class TurnStateMachine:
             except Exception:
                 pass
 
+        is_non_doc_media_turn = bool(
+            route_dec.primary_agent in ("slm_vision_parser", "slm_voice")
+            or any(getattr(a, "kind", "") in ("image", "audio", "video") for a in (artifacts or ()))
+        )
+
         # Pass 1: Document / File Recovery via Multi-Root MediaDocIntelligenceEngine
         doc_token_m = re.search(
             r"\b([A-Za-z0-9_.\-]+\.(?:md|txt|pdf|docx|doc|pptx|xlsx|csv|tsv|json|rst|html|yaml|yml|toml|py|js|ts))\b|\b(readme)\b",
             q_clean,
             re.IGNORECASE,
         )
-        if (
-            doc_token_m
-            or _DEEP_DOC_READ_INTENT_RE.search(q_clean)
-            or "0 words" in reason
-            or "local workspace file" in reason
+        if doc_token_m or (
+            not is_non_doc_media_turn
+            and (
+                _DEEP_DOC_READ_INTENT_RE.search(q_clean)
+                or "0 words" in reason
+                or "local workspace file" in reason
+            )
         ):
             try:
                 md_engine = MediaDocIntelligenceEngine(workspace_dir=self.config.workspace_dir)
@@ -2644,6 +2802,48 @@ class TurnStateMachine:
             pass
 
         evidence_str = "\n\n".join(rag_context_blocks)
+        if "truncated" in reason and candidate and candidate.strip():
+            try:
+                cont_msgs = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are completing an interrupted AI assistant response. Continue smoothly "
+                            "from the exact cutoff word, line, or code block without repeating already-written text."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": f"User Request:\n{q_clean}\n\nContinue seamlessly from the cutoff below:",
+                    },
+                    {"role": "assistant", "content": candidate[-2200:]},
+                ]
+                gen_cont = get_runtime().generate(
+                    role="primary",
+                    reasoning_effort=reasoning_effort,
+                    messages=cont_msgs,
+                    max_tokens=900,
+                    temperature=0.15,
+                    enable_thinking=False,
+                    cancel_token=cancel_token,
+                )
+                merged_cand, _ = merge_continuation_with_delta(candidate, gen_cont.text or "")
+                if merged_cand.count("```") % 2 == 1:
+                    merged_cand = merged_cand.rstrip() + "\n```"
+                ok_cont, _ = self._inspect_response_quality(merged_cand, q_clean)
+                if ok_cont:
+                    self.bus.emit(
+                        EventType.STEP_COMPLETED,
+                        run_id,
+                        session_id,
+                        agent="slm_quality_critic",
+                        message=f"Self-Critique Continuation Complete: Completed truncated response ({len(merged_cand.split()):,} words).",
+                    )
+                    return merged_cand, True
+                candidate = merged_cand
+            except Exception:
+                pass
+
         try:
             critique_msgs = [
                 {
@@ -2692,16 +2892,29 @@ class TurnStateMachine:
         cleaned_cand = cleaned_cand.replace(
             "Based on the analyzed content, see the detailed breakdown below.", ""
         ).strip()
+        if cleaned_cand.count("```") % 2 == 1:
+            cleaned_cand = cleaned_cand.rstrip() + "\n```"
         if len(cleaned_cand) >= 60 and "0 words" not in cleaned_cand.lower():
             return cleaned_cand, True
 
+        is_readme_or_doc_fallback = bool(
+            "readme" in q_clean.lower()
+            or (
+                not is_non_doc_media_turn
+                and (
+                    _DEEP_DOC_READ_INTENT_RE.search(q_clean)
+                    or "0 words" in reason
+                    or "local workspace file" in reason
+                )
+            )
+        )
         if rag_context_blocks:
             fallback_md = (
                 f"### 🎯 Grounded Answer & Workspace Findings\n\n"
                 f"Here are the verified details retrieved from your workspace for **`{q_clean[:90]}`**:\n\n"
                 + "\n\n".join(f"- {blk}" for blk in rag_context_blocks[:4])
             )
-        else:
+        elif is_readme_or_doc_fallback:
             md_engine = MediaDocIntelligenceEngine(workspace_dir=self.config.workspace_dir)
             md_out = md_engine.analyze_document_deep(
                 doc_text=md_engine._canonical_readme_fallback(),
@@ -2709,6 +2922,11 @@ class TurnStateMachine:
                 user_query=q_clean,
             )
             fallback_md = md_out.markdown_response
+        else:
+            fallback_md = (
+                cleaned_cand
+                or "Unable to finish synthesizing a full answer for this prompt on CPU right now. Please try simplifying the prompt or switching reasoning effort."
+            )
 
         self.bus.emit(
             EventType.STEP_COMPLETED,
@@ -2718,6 +2936,97 @@ class TurnStateMachine:
             message=f"Self-Critique Recovery Complete: Synthesized grounded fallback response ({len(fallback_md.split()):,} words).",
         )
         return fallback_md, True
+
+    def _inspect_attached_app_screenshots(
+        self,
+        user_query: str,
+        attached_artifacts: Sequence[ArtifactEntry],
+        pre_analyzed_images: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[bool, str, List[str]]:
+        """
+        Inspects attached image files (caching OCR/VLM output in `pre_analyzed_images`) to detect
+        whether the turn is reporting a UI/Canvas/DOM/verification bug in a built app rather than
+        asking a general image Q&A question.
+        """
+        image_arts = [a for a in (attached_artifacts or ()) if getattr(a, "kind", "") == "image"]
+        if not image_arts:
+            return False, "", []
+
+        q = (user_query or "").strip()
+        q_low = q.lower()
+        pure_media_qa = bool(
+            re.match(
+                r"^\s*(?:what\s+(?:is|are|does)|describe|caption|transcribe|extract\s+text|read\s+this|translate|identify|count|how\s+many|what\s+color)\b",
+                q_low,
+            )
+            and not re.search(
+                r"\b(?:fix|bug|blank|empty|error|fail(?:ed|ing)?|broken|ui|u\.i\.|canvas|body|screen|improve|polish|render|still|crash|not\s+working|doesn'?t\s+work)\b",
+                q_low,
+            )
+        )
+        if pure_media_qa:
+            return False, "", []
+
+        md_engine = MediaDocIntelligenceEngine(workspace_dir=self.config.workspace_dir)
+        obs_lines: List[str] = []
+        ocr_chunks: List[str] = []
+        combined_text_parts: List[str] = [q_low]
+
+        for art in image_arts[:2]:
+            i_path = getattr(art, "source_path", "") or ""
+            i_name = getattr(art, "name", "") or os.path.basename(i_path) or "screenshot.png"
+            md_out = None
+            if pre_analyzed_images is not None and i_path in pre_analyzed_images:
+                md_out = pre_analyzed_images[i_path]
+            elif i_path and os.path.isfile(i_path):
+                try:
+                    md_out = md_engine.analyze_image_file(
+                        i_path,
+                        user_query=q,
+                        display_name=i_name,
+                    )
+                    if pre_analyzed_images is not None and md_out is not None:
+                        pre_analyzed_images[i_path] = md_out
+                except Exception:
+                    md_out = None
+            if md_out is not None:
+                sdata = dict(getattr(md_out, "structured_data", None) or {})
+                ocr_txt = str(sdata.get("ocr_text") or "").strip()
+                cap_txt = str(sdata.get("vlm_caption") or "").strip()
+                if cap_txt:
+                    obs_lines.append(f"Screenshot '{i_name}' visual summary: {cap_txt[:260]}")
+                    combined_text_parts.append(cap_txt.lower())
+                if ocr_txt:
+                    ocr_chunks.append(ocr_txt)
+                    obs_lines.append(f"Screenshot '{i_name}' OCR text: {ocr_txt[:500]}")
+                    combined_text_parts.append(ocr_txt.lower())
+
+        combined_ocr = "\n".join(ocr_chunks).strip()
+        combined_low = "\n".join(combined_text_parts)
+
+        screenshot_url_hit = bool(re.search(r"/projects/[a-z0-9_\-]+|\b(?:localhost|127\.0\.0\.1)\s*[:/]", combined_low))
+        screenshot_dom_or_canvas_hit = bool(
+            re.search(
+                r"(?:<!doctype\s+html|<html\b|<head\b|<body\b|</body>|view-source|verification\s*failed|verificationfailed|"
+                r"inspect\s*log|inspectlog|ui\s*:\s*\d+\s*/\s*100|check\s*&\s*improve\s*ui|live\s+app\s+preview|"
+                r"referenceerror|typeerror|syntaxerror|uncaught|failed\s+to\s+load\s+resource|"
+                r"unsupported\s+file\s+format|choose\s+files?)",
+                combined_low,
+            )
+        )
+        query_app_cue = bool(
+            re.search(
+                r"\b(?:ui|u\.i\.|ux|html|css|dom|body|head|canvas|preview|page|screen|render(?:s|ed|ing)?|"
+                r"blank|empty|white\s*screen|black\s*screen|devtools|console|error|bug|broken|issue|crash|freeze|"
+                r"fail(?:ed|ing)?|verification|polish|fix|improve|update|redesign|layout|responsive|"
+                r"button|chart|table|form|not\s+working|doesn'?t\s+work|doesnt\s+work|isn'?t\s+working|still|"
+                r"not\s+support(?:ed|ing)?|not\s+allow(?:ed|ing)?|in\s+the\s+app|see\s+the\s+problem)\b",
+                q_low,
+            )
+            or re.search(r"/projects/[a-z0-9_\-]+", q_low)
+        )
+        is_app_bug = bool(screenshot_url_hit or screenshot_dom_or_canvas_hit or query_app_cue)
+        return is_app_bug, combined_ocr, obs_lines
 
     def _try_handle_agentic_software_architect_turn(
         self,
@@ -2730,6 +3039,10 @@ class TurnStateMachine:
         effort: str,
         interaction_mode: str = "agent",
         active_skills: Sequence[str] = (),
+        auto_build: bool = False,
+        active_project_dir: Optional[str] = None,
+        attached_artifacts: Sequence[ArtifactEntry] = (),
+        pre_analyzed_images: Optional[Dict[str, Any]] = None,
     ) -> Optional[TurnOutcome]:
         """
         Coordinates the Zero-Template Software Engineering lifecycle:
@@ -2741,8 +3054,22 @@ class TurnStateMachine:
         from ..governance.policy import get_folder_permission_manager
 
         q = (raw_user_query or "").strip()
-        if not q and not clarification_choice:
+        if not q and not clarification_choice and not attached_artifacts:
             return None
+
+        is_app_img = False
+        img_ocr = ""
+        img_obs: List[str] = []
+        if attached_artifacts:
+            is_app_img, img_ocr, img_obs = self._inspect_attached_app_screenshots(
+                q,
+                attached_artifacts,
+                pre_analyzed_images=pre_analyzed_images,
+            )
+            if not is_app_img:
+                return None
+            if not q:
+                q = "Fix the UI, DOM, or verification issues shown in the attached app screenshot."
 
         sreg = get_skill_registry()
         if sreg.is_skill_creation_intent(q) or sreg.is_skill_improvement_intent(q):
@@ -2762,6 +3089,7 @@ class TurnStateMachine:
         in_active_lifecycle = active_stage in (
             "awaiting_user_requirements",
             "awaiting_dev_permission",
+            "awaiting_edit_plan_approval",
             "in_phased_development",
         )
 
@@ -2828,12 +3156,14 @@ class TurnStateMachine:
             total_ms = round((time.perf_counter() - t0) * 1000.0, 1)
             mdl_id = arch_res.model_id or "qwen3-4b-gguf"
             bck_id = arch_res.backend or "gguf"
+            real_ttft = round(float(getattr(architect, "last_ttft_ms", 0.0) or 0.0), 1)
+            real_tps = round(float(getattr(architect, "last_tok_per_sec", 0.0) or 0.0), 1)
             root_span.finish(
                 status="ok",
                 agent=agent_used,
                 mode=arch_res.mode,
                 model_id=mdl_id,
-                tok_per_sec=32.0,
+                tok_per_sec=real_tps,
             )
             tracer.finalize_trace(
                 run_id,
@@ -2841,8 +3171,8 @@ class TurnStateMachine:
                 mode=arch_res.mode,
                 model_id=mdl_id,
                 backend=bck_id,
-                ttft_ms=min(total_ms, 120.0),
-                tok_per_sec=32.0,
+                ttft_ms=real_ttft,
+                tok_per_sec=real_tps,
                 total_ms=total_ms,
                 rss_mb=get_process_rss_mb(),
             )
@@ -2854,16 +3184,16 @@ class TurnStateMachine:
                 mode=arch_res.mode,
                 model_id=mdl_id,
                 backend=bck_id,
-                ttft_ms=min(total_ms, 120.0),
-                tok_per_sec=32.0,
+                ttft_ms=real_ttft,
+                tok_per_sec=real_tps,
                 total_ms=total_ms,
                 structured_output=so,
             )
             self.bus.emit(EventType.RUN_COMPLETED, run_id, session_id, agent=agent_used, **outcome.to_dict())
             return outcome
 
-        # 1. Handle active multi-turn project lifecycle (`awaiting_user_requirements` -> `awaiting_dev_permission` -> `in_phased_development`)
-        if in_active_lifecycle and isinstance(proj_state, dict):
+        # 1. Handle active multi-turn project lifecycle (`awaiting_user_requirements` -> `awaiting_dev_permission` -> `in_phased_development` / `awaiting_edit_plan_approval`)
+        if interaction_mode != "ask" and in_active_lifecycle and isinstance(proj_state, dict) and not is_app_img:
             orig_goal = str(proj_state.get("original_goal") or "").strip()
             # Check if user explicitly abandoned current draft to request a completely new app
             starts_brand_new_app = bool(
@@ -2891,6 +3221,25 @@ class TurnStateMachine:
                     reasoning_effort=effort,
                     message=f"Software Architect Lifecycle ({active_stage} -> {action})",
                 )
+
+                if action == "undo":
+                    p_dir = str(proj_state.get("project_dir") or active_project_dir or "")
+                    if p_dir and os.path.isdir(p_dir):
+                        cleared_state = dict(proj_state)
+                        cleared_state["stage"] = "completed"
+                        cleared_state.pop("pending_edit_plan", None)
+                        cleared_state.pop("pending_edit_instruction", None)
+                        cleared_state.pop("pending_edit_observations", None)
+                        with tracer.span(run_id, "architect:undo_last_edit", "tool", parent_id=root_span_id):
+                            next_state, arch_res = architect.undo_last_app_modification(
+                                project_dir=p_dir,
+                                state=cleared_state,
+                                session_id=session_id,
+                                run_id=run_id,
+                                step_callback=_emit_step,
+                            )
+                        bb.put(session_id, "project_lifecycle_state", next_state)
+                        return _finalize_architect_outcome(arch_res, "slm_cli_agent", q)
 
                 if action == "cancel":
                     bb.put(session_id, "project_lifecycle_state", None)
@@ -2974,6 +3323,55 @@ class TurnStateMachine:
                     bb.put(session_id, "project_lifecycle_state", next_state)
                     return _finalize_architect_outcome(arch_res, "slm_code_interpreter", orig_goal)
 
+                if action == "approve_edit_plan":
+                    p_dir = str(proj_state.get("project_dir") or "")
+                    pending_inst = str(proj_state.get("pending_edit_instruction") or orig_goal or effective_user_input)
+                    pending_plan = proj_state.get("pending_edit_plan")
+                    pending_obs = proj_state.get("pending_edit_observations") or None
+                    if p_dir and os.path.isdir(p_dir):
+                        exec_state = dict(proj_state)
+                        exec_state["stage"] = "completed"
+                        exec_state.pop("pending_edit_plan", None)
+                        exec_state.pop("pending_edit_instruction", None)
+                        exec_state.pop("pending_edit_observations", None)
+                        with tracer.span(run_id, "architect:apply_approved_edit_plan", "tool", parent_id=root_span_id):
+                            next_state, arch_res = architect.apply_iterative_slm_modification(
+                                project_dir=p_dir,
+                                edit_instruction=pending_inst,
+                                state=exec_state,
+                                canvas_observations=pending_obs,
+                                session_id=session_id,
+                                run_id=run_id,
+                                step_callback=_emit_step,
+                                reasoning_effort=effort,
+                                pre_approved_plan=pending_plan if isinstance(pending_plan, dict) else None,
+                            )
+                        bb.put(session_id, "project_lifecycle_state", next_state)
+                        return _finalize_architect_outcome(arch_res, "slm_code_interpreter", pending_inst)
+
+                if action == "refine_edit_plan":
+                    p_dir = str(proj_state.get("project_dir") or "")
+                    base_inst = str(proj_state.get("pending_edit_instruction") or orig_goal or "")
+                    refined_inst = (
+                        f"{base_inst}\nUser Refinement: {effective_user_input}".strip()
+                        if base_inst and effective_user_input.lower() not in base_inst.lower()
+                        else (effective_user_input or base_inst)
+                    )
+                    if p_dir and os.path.isdir(p_dir):
+                        with tracer.span(run_id, "architect:refine_edit_plan", "llm", parent_id=root_span_id):
+                            next_state, arch_res = architect.plan_iterative_modification(
+                                project_dir=p_dir,
+                                edit_instruction=refined_inst,
+                                state=proj_state,
+                                canvas_observations=proj_state.get("pending_edit_observations") or None,
+                                session_id=session_id,
+                                run_id=run_id,
+                                step_callback=_emit_step,
+                                reasoning_effort=effort,
+                            )
+                        bb.put(session_id, "project_lifecycle_state", next_state)
+                        return _finalize_architect_outcome(arch_res, "slm_task_planner", refined_inst)
+
                 if action == "modify_current_phase":
                     p_dir = str(proj_state.get("project_dir") or "")
                     if p_dir and os.path.isdir(p_dir):
@@ -2990,29 +3388,213 @@ class TurnStateMachine:
                         bb.put(session_id, "project_lifecycle_state", next_state)
                         return _finalize_architect_outcome(arch_res, "slm_code_interpreter", orig_goal)
 
-        # 2. Iterative modification on an already-built project on disk
-        if is_iterative_project_modification(q):
-            target_dir = ""
-            if isinstance(proj_state, dict) and proj_state.get("project_dir") and os.path.isdir(str(proj_state.get("project_dir"))):
-                target_dir = str(proj_state["project_dir"])
-            else:
-                found_dir, _, _ = LocalProjectBuilder(workspace_dir=self.config.workspace_dir)._find_latest_existing_project(perm_mgr)
-                target_dir = found_dir
-            if target_dir and os.path.isdir(target_dir):
+        # 2. Contextual Active-App Routing (Run/Launch/Verify, UI Self-Improve, Iterative SLM Refactor)
+        from ..governance.policy import get_default_external_projects_root, is_inside_slm_engine_folder
+
+        explicit_active_dir = ""
+        if active_project_dir:
+            norm_cand = perm_mgr.normalize_folder_path(str(active_project_dir))
+            if is_inside_slm_engine_folder(norm_cand):
+                migrated_cand = perm_mgr.resolve_project_dir(os.path.basename(os.path.normpath(norm_cand)), default_ws_dir=self.config.workspace_dir)
+                if migrated_cand and not is_inside_slm_engine_folder(migrated_cand) and os.path.isdir(migrated_cand):
+                    norm_cand = migrated_cand
+            if not is_inside_slm_engine_folder(norm_cand) and os.path.isdir(norm_cand):
+                explicit_active_dir = norm_cand
+        if (
+            not explicit_active_dir
+            and isinstance(proj_state, dict)
+            and proj_state.get("project_dir")
+            and not is_inside_slm_engine_folder(str(proj_state.get("project_dir")))
+            and os.path.isdir(str(proj_state.get("project_dir")))
+        ):
+            explicit_active_dir = str(proj_state["project_dir"])
+
+        resolve_query_txt = f"{q}\n{img_ocr}".strip() if img_ocr else q
+        fallback_latest, _, _ = LocalProjectBuilder(workspace_dir=self.config.workspace_dir)._find_latest_existing_project(perm_mgr)
+        target_dir, proj_ctx = resolve_active_project_for_query(
+            user_query=resolve_query_txt,
+            active_project_dir=explicit_active_dir or active_folder,
+            perm_mgr=perm_mgr,
+            proj_state=proj_state if isinstance(proj_state, dict) else None,
+            default_projects_root=get_default_external_projects_root(),
+            fallback_latest_dir="" if is_inside_slm_engine_folder(fallback_latest) else fallback_latest,
+        )
+        if is_app_img and (not target_dir or not os.path.isdir(target_dir)):
+            return None
+
+        app_intent = classify_active_app_query(
+            user_query=q,
+            project_dir=target_dir,
+            project_ctx=proj_ctx,
+            has_active_project=bool(target_dir and os.path.isdir(target_dir)),
+        )
+        if is_app_img and app_intent == "none" and target_dir and os.path.isdir(target_dir):
+            app_intent = "modify"
+
+        # Strictly Read-Only ASK Mode on an Active App: answer grounded in actual project files, NEVER write to disk!
+        if interaction_mode == "ask":
+            if app_intent in ("ask_app", "modify", "ui_improve") and target_dir and os.path.isdir(target_dir):
                 self.bus.emit(
                     EventType.ROUTE_DECIDED,
                     run_id,
                     session_id,
-                    primary_agent="slm_code_interpreter",
-                    agent="slm_code_interpreter",
+                    primary_agent="slm_task_planner",
+                    agent="slm_task_planner",
                     reasoning_effort=effort,
-                    message=f"Routed iterative modification to AgenticSoftwareArchitect ({target_dir})",
+                    message=f"ASK Mode (Read-Only): Inspecting active app '{proj_ctx.get('project_name') or os.path.basename(target_dir)}' without modifying files",
                 )
-                with tracer.span(run_id, "architect:iterative_edit", "tool", parent_id=root_span_id):
-                    next_state, arch_res = architect.apply_iterative_slm_modification(
+                with tracer.span(run_id, "architect:ask_active_app", "llm", parent_id=root_span_id):
+                    _, arch_res = architect.answer_about_active_app(
+                        project_dir=target_dir,
+                        user_query=q,
+                        state=proj_state if isinstance(proj_state, dict) else None,
+                        session_id=session_id,
+                        run_id=run_id,
+                        step_callback=_emit_step,
+                        reasoning_effort=effort,
+                    )
+                return _finalize_architect_outcome(arch_res, "slm_task_planner", q)
+            return None
+
+        if app_intent == "undo" and target_dir and os.path.isdir(target_dir):
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_cli_agent",
+                agent="slm_cli_agent",
+                reasoning_effort=effort,
+                message=f"Atomic ShadowVFS Rollback on active app ({target_dir})",
+            )
+            with tracer.span(run_id, "architect:undo_last_edit", "tool", parent_id=root_span_id):
+                next_state, arch_res = architect.undo_last_app_modification(
+                    project_dir=target_dir,
+                    state=proj_state if isinstance(proj_state, dict) else None,
+                    session_id=session_id,
+                    run_id=run_id,
+                    step_callback=_emit_step,
+                )
+            if next_state:
+                bb.put(session_id, "project_lifecycle_state", next_state)
+            return _finalize_architect_outcome(arch_res, "slm_cli_agent", q)
+
+        if app_intent == "ask_app" and target_dir and os.path.isdir(target_dir):
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_task_planner",
+                agent="slm_task_planner",
+                reasoning_effort=effort,
+                message=f"Read-Only Active Codebase Q&A on '{proj_ctx.get('project_name') or os.path.basename(target_dir)}'",
+            )
+            with tracer.span(run_id, "architect:ask_active_app", "llm", parent_id=root_span_id):
+                _, arch_res = architect.answer_about_active_app(
+                    project_dir=target_dir,
+                    user_query=q,
+                    state=proj_state if isinstance(proj_state, dict) else None,
+                    session_id=session_id,
+                    run_id=run_id,
+                    step_callback=_emit_step,
+                    reasoning_effort=effort,
+                )
+            return _finalize_architect_outcome(arch_res, "slm_task_planner", q)
+
+        if app_intent == "ui_improve" and target_dir and os.path.isdir(target_dir):
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_vision_parser",
+                agent="slm_vision_parser",
+                reasoning_effort=effort,
+                message=f"Routed UI self-improvement loop on Canvas to AgenticSoftwareArchitect ({target_dir})",
+            )
+            with tracer.span(run_id, "architect:ui_self_improve", "tool", parent_id=root_span_id):
+                next_state, arch_res = architect.improve_ui_until_good(
+                    project_dir=target_dir,
+                    instruction=q,
+                    state=proj_state if isinstance(proj_state, dict) else None,
+                    canvas_observations=img_obs or None,
+                    session_id=session_id,
+                    run_id=run_id,
+                    step_callback=_emit_step,
+                    reasoning_effort=effort,
+                )
+            if next_state:
+                bb.put(session_id, "project_lifecycle_state", next_state)
+            return _finalize_architect_outcome(arch_res, "slm_vision_parser", q)
+
+        if app_intent == "run_verify" and target_dir and os.path.isdir(target_dir):
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_cli_agent",
+                agent="slm_cli_agent",
+                reasoning_effort=effort,
+                message=f"Recognized active app workspace '{proj_ctx.get('project_name') or os.path.basename(target_dir)}' — running verification & opening Canvas",
+            )
+            with tracer.span(run_id, "architect:run_active_app", "tool", parent_id=root_span_id):
+                next_state, arch_res = architect.run_and_verify_active_app(
+                    project_dir=target_dir,
+                    user_query=q,
+                    state=proj_state if isinstance(proj_state, dict) else None,
+                    session_id=session_id,
+                    run_id=run_id,
+                    step_callback=_emit_step,
+                    reasoning_effort=effort,
+                )
+            if next_state:
+                bb.put(session_id, "project_lifecycle_state", next_state)
+            return _finalize_architect_outcome(arch_res, "slm_cli_agent", q)
+
+        if (
+            (not target_dir or not os.path.isdir(target_dir))
+            and re.search(
+                r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|just\s+)?(?:run|start|launch|boot|serve|restart|stop)\s+"
+                r"(?:the\s+|this\s+|my\s+|active\s+|live\s+)?(?:app|application|webapp|web\s+app|server|project)\b",
+                q,
+                re.IGNORECASE,
+            )
+        ):
+            from ..tools.agentic_architect import ArchitectTurnResult
+
+            no_app_res = ArchitectTurnResult(
+                markdown_response=(
+                    "## No Built App Workspace Found Yet\n\n"
+                    "No runnable app workspace exists yet in your active or granted project folders.\n\n"
+                    "- Select an existing app folder using **Project Folder** (bottom toolbar), or\n"
+                    "- Ask me to build an app (for example: `build a personal finance optimizer web app`), then click **▶ Run App** in Canvas or ask **`run the app`**."
+                ),
+                mode="active_app_missing",
+                model_id="qwen3-4b-gguf",
+                backend="gguf",
+                structured_output={
+                    "clarification_needed": False,
+                    "app_running": False,
+                    "open_canvas": True,
+                },
+            )
+            return _finalize_architect_outcome(no_app_res, "slm_cli_agent", q)
+
+        if app_intent == "modify" and target_dir and os.path.isdir(target_dir):
+            if interaction_mode == "plan":
+                self.bus.emit(
+                    EventType.ROUTE_DECIDED,
+                    run_id,
+                    session_id,
+                    primary_agent="slm_task_planner",
+                    agent="slm_task_planner",
+                    reasoning_effort=effort,
+                    message=f"PLAN Mode (Read-Only Gate): Drafting multi-file Change Plan for '{proj_ctx.get('project_name') or os.path.basename(target_dir)}'",
+                )
+                with tracer.span(run_id, "architect:plan_iterative_edit", "llm", parent_id=root_span_id):
+                    next_state, arch_res = architect.plan_iterative_modification(
                         project_dir=target_dir,
                         edit_instruction=q,
                         state=proj_state if isinstance(proj_state, dict) else None,
+                        canvas_observations=img_obs or None,
                         session_id=session_id,
                         run_id=run_id,
                         step_callback=_emit_step,
@@ -3020,10 +3602,58 @@ class TurnStateMachine:
                     )
                 if next_state:
                     bb.put(session_id, "project_lifecycle_state", next_state)
+                return _finalize_architect_outcome(arch_res, "slm_task_planner", q)
+
+            self.bus.emit(
+                EventType.ROUTE_DECIDED,
+                run_id,
+                session_id,
+                primary_agent="slm_code_interpreter",
+                agent="slm_code_interpreter",
+                reasoning_effort=effort,
+                message=f"Routed contextual app update to AgenticSoftwareArchitect ({target_dir})",
+            )
+            with tracer.span(run_id, "architect:iterative_edit", "tool", parent_id=root_span_id):
+                next_state, arch_res = architect.apply_iterative_slm_modification(
+                    project_dir=target_dir,
+                    edit_instruction=q,
+                    state=proj_state if isinstance(proj_state, dict) else None,
+                    canvas_observations=img_obs or None,
+                    session_id=session_id,
+                    run_id=run_id,
+                    step_callback=_emit_step,
+                    reasoning_effort=effort,
+                )
+            if next_state:
+                bb.put(session_id, "project_lifecycle_state", next_state)
+            return _finalize_architect_outcome(arch_res, "slm_code_interpreter", q)
+
+        # 3. Brand-new app / project / tool / website / system request (or explicit Plan Mode)
+        if is_app_or_project_request(q) or (interaction_mode == "plan" and len(q.split()) >= 3):
+            if auto_build and interaction_mode == "agent" and is_app_or_project_request(q):
+                self.bus.emit(
+                    EventType.ROUTE_DECIDED,
+                    run_id,
+                    session_id,
+                    primary_agent="slm_code_interpreter",
+                    agent="slm_code_interpreter",
+                    reasoning_effort=effort,
+                    message="Routed to AgenticSoftwareArchitect Seamless Agent Mode (Design -> Multi-Phase Code -> Verify -> Canvas)",
+                )
+                with tracer.span(run_id, "architect:seamless_auto_build", "tool", parent_id=root_span_id):
+                    new_state, arch_res = architect.build_app_seamlessly(
+                        user_query=q,
+                        active_folder=active_folder,
+                        explicit_agent_auto_build=True,
+                        step_callback=_emit_step,
+                        reasoning_effort=effort,
+                        interaction_mode=interaction_mode,
+                        session_id=session_id,
+                        run_id=run_id,
+                    )
+                bb.put(session_id, "project_lifecycle_state", new_state)
                 return _finalize_architect_outcome(arch_res, "slm_code_interpreter", q)
 
-        # 3. Brand-new app / project / tool / website / system request (or explicit Plan Mode) -> Stage 1: Think First & Gather Requirements
-        if is_app_or_project_request(q) or (interaction_mode == "plan" and len(q.split()) >= 3):
             self.bus.emit(
                 EventType.ROUTE_DECIDED,
                 run_id,

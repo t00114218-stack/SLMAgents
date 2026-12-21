@@ -169,7 +169,7 @@ DEFAULT_SEED_SKILLS: List[Dict[str, Any]] = [
         "instructions": (
             "# Zero-Template Co-Curated Application Architect & Phased Builder\n\n"
             "## Purpose\n"
-            "Delivers a first-principles software engineering workflow with strictly zero hardcoded templates.\n\n"
+            "Delivers a first-principles software engineering workflow with strictly zero hardcoded templates and strict external workspace isolation (all projects/builds are created outside the `SLMAgents` folder, defaulting to `~/Documents/SLMAgents_Projects` or any user-chosen external directory).\n\n"
             "## Mandatory 4-Stage Engineering Lifecycle\n"
             "1. **Think First & Gather Requirements (Stage 1)**: Analyze the domain from first principles, propose a phased roadmap, and ask targeted requirement questions.\n"
             "2. **Co-Curate Plan & Ask Explicit Development Permission (Stage 2)**: Incorporate user inputs into a curated multi-phase blueprint and explicitly request Development Permission before writing any files.\n"
@@ -1573,10 +1573,12 @@ class SpecialistSubagentRunner:
             temp_val = 0.0 if grammar is not None else (0.12 if attempt == 0 else 0.05)
 
             if attempt == 0 and bus is not None and run_id and json_schema is None and agent_name != "slm_json_cleaner":
-                from ..verifiers.stream_guard import StreamDegenerationGuard
+                from ..verifiers.stream_guard import StreamDegenerationGuard, recover_or_continue_generation
 
                 stream_guard = StreamDegenerationGuard()
                 pieces: List[str] = []
+                reasoning_pieces: List[str] = []
+                stream_finish_reason = "stop"
                 for ch in rt.stream(
                     role=active_role,
                     reasoning_effort=effort,
@@ -1596,6 +1598,15 @@ class SpecialistSubagentRunner:
                             total=ch.prefill_total,
                             model_id=ch.model_id,
                             backend=ch.backend,
+                        )
+                    elif ch.kind == "reasoning":
+                        reasoning_pieces.append(ch.text)
+                        bus.emit(
+                            EventType.REASONING_DELTA,
+                            run_id,
+                            session_id,
+                            text=ch.text,
+                            agent=agent_name,
                         )
                     elif ch.kind == "token":
                         if stream_guard.push(ch.text):
@@ -1618,9 +1629,33 @@ class SpecialistSubagentRunner:
                             ttft_ms=ch.ttft_ms,
                             tok_per_sec=ch.tok_per_sec,
                         )
+                    elif ch.kind == "done":
+                        stream_finish_reason = ch.finish_reason or stream_finish_reason
+
                 final_text = stream_guard.clean_text() if stream_guard.triggered else "".join(pieces)
+                final_text, _ = recover_or_continue_generation(
+                    runtime=rt,
+                    role=active_role,
+                    reasoning_effort=effort,
+                    messages=messages,
+                    text=final_text,
+                    reasoning_text="".join(reasoning_pieces),
+                    finish_reason=stream_finish_reason,
+                    degeneration_triggered=stream_guard.triggered,
+                    max_tokens=eff_max_tokens,
+                    temperature=temp_val,
+                    cancel_token=cancel_token,
+                    bus=bus,
+                    run_id=run_id,
+                    session_id=session_id,
+                    agent_label=agent_name,
+                    grammar=grammar,
+                    token_event_type=EventType.TOKEN_DELTA,
+                )
                 live_streamed = True
             else:
+                from ..verifiers.stream_guard import recover_or_continue_generation
+
                 gen = rt.generate(
                     role=active_role,
                     reasoning_effort=effort,
@@ -1631,7 +1666,20 @@ class SpecialistSubagentRunner:
                     grammar=grammar,
                     cancel_token=cancel_token,
                 )
-                final_text = gen.text
+                final_text, _ = recover_or_continue_generation(
+                    runtime=rt,
+                    role=active_role,
+                    reasoning_effort=effort,
+                    messages=messages,
+                    text=gen.text or "",
+                    reasoning_text=gen.reasoning or "",
+                    finish_reason=gen.finish_reason or "stop",
+                    degeneration_triggered=False,
+                    max_tokens=eff_max_tokens,
+                    temperature=temp_val,
+                    cancel_token=cancel_token,
+                    grammar=grammar,
+                )
                 live_streamed = False
 
             # Domain-specific deterministic verifiers

@@ -220,9 +220,9 @@ To maintain a **~3.0 GB RAM ceiling** when scaling to 50,000+ indexed documents:
 
 All code, evaluation datasets, and agent architectures referenced here are fully open-source:
 
-- **Benchmark Driver:** [`benchmark/run_rag_ablation.py`](file:///Users/revathysuryaprakash/Documents/SLMAgents/benchmark/run_rag_ablation.py)  
+- **Benchmark Driver:** [`benchmark/run_rag_ablation.py`](benchmark/run_rag_ablation.py)  
   *(Run `python3 benchmark/run_rag_ablation.py` to reproduce the exact statistical tables and category breakdowns).*
-- **120-Query Dataset:** [`benchmark/rag_eval_dataset.json`](file:///Users/revathysuryaprakash/Documents/SLMAgents/benchmark/rag_eval_dataset.json)
+- **120-Query Dataset:** [`benchmark/rag_eval_dataset.json`](benchmark/rag_eval_dataset.json)
 - **GitHub Repository:** [github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
 - **Live Interactive Demo:** [huggingface.co/spaces/spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents) *(Select "Case 3: Enterprise Document Intelligence" to watch live execution).*
 

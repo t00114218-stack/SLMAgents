@@ -189,7 +189,7 @@ _FENCE_RE = re.compile(r"```(?:json|javascript|python)?\s*(.*?)```", re.DOTALL |
 
 
 def strip_thinking_blocks(text: str) -> Tuple[str, str]:
-    """Separates `<think>...</think>` reasoning blocks from final user/tool content."""
+    """Separates `<think>...</think>` reasoning blocks from final user/tool content without dropping text on unmatched closing tags."""
     if not text:
         return "", ""
     thoughts: List[str] = []
@@ -206,6 +206,9 @@ def strip_thinking_blocks(text: str) -> Tuple[str, str]:
             if partial:
                 thoughts.append(partial)
             cleaned = _UNCLOSED_THINK_RE.sub("", cleaned)
+    if "</think>" in cleaned.lower():
+        # Strip stray unmatched `</think>` without deleting preceding content
+        cleaned = re.sub(r"</think>", "", cleaned, flags=re.IGNORECASE)
     return "\n\n".join(thoughts), cleaned.strip()
 
 

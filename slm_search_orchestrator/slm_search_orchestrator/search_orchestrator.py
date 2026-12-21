@@ -131,6 +131,10 @@ class SLMSearchOrchestrator:
 
     def generate_queries(self, user_query: str) -> list[str]:
         """Expands the user query into up to 3 distinct search terms."""
+        if not user_query or not str(user_query).strip():
+            return []
+        if self.model is None or self.tokenizer is None or og is None:
+            return [user_query.strip()]
         system_prompt = (
             "You are an expert search planner.\n"
             "Analyze the user query and generate exactly 3 optimized search string variations.\n"
@@ -150,6 +154,22 @@ class SLMSearchOrchestrator:
             f"Query: {user_query}<|im_end|>\n"
             "<|im_start|>assistant\n"
         )
+
+        if self.model is None or self.tokenizer is None or og is None:
+            snippets = [f"- **{c.get('title', 'Result')}**: {c.get('body', '')[:240]}" for c in sure_shot_chunks[:5]]
+            sources_list = [f"- [{c.get('title', 'Web Link')}]({c.get('href')})" for c in sure_shot_chunks[:5] if c.get("href")]
+            fallback_ans = "\n".join(snippets)
+            if sources_list:
+                fallback_ans += "\n\n### Verified Web Sources\n" + "\n".join(sources_list)
+            return {
+                "agent": "SLMSearchOrchestrator",
+                "status": "success",
+                "search_query": query,
+                "results_count": len(sure_shot_chunks),
+                "retrieved_chunks": sure_shot_chunks,
+                "sources": [c.get("href") for c in sure_shot_chunks if c.get("href")],
+                "answer": fallback_ans,
+            }
 
         input_tokens = self.tokenizer.encode(full_prompt)
         max_tokens = int(os.environ.get("SLM_SEARCH_ORCHESTRATOR_MAX_TOKENS", 3000))
@@ -186,12 +206,7 @@ class SLMSearchOrchestrator:
         import urllib.request, urllib.parse, json, base64, re
         api_results = []
 
-        # Clean & expand ambiguous search terms to prevent software download false-positives
-        search_query = query
-        q_lower = query.lower().strip()
-        if "movie" in q_lower or "film" in q_lower or "cinema" in q_lower:
-            search_query = "IMDb popular movie recommendations 2024 list"
-
+        search_query = query.strip()
         encoded_q = urllib.parse.quote(search_query)
 
         # 1. PRIORITY 1: Bing Live Web Search Scraper (Fast, Unblocked, High Accuracy)
@@ -389,6 +404,16 @@ class SLMSearchOrchestrator:
                     pass
 
         if not sure_shot_chunks:
+            if self.model is None or self.tokenizer is None or og is None:
+                return {
+                    "agent": "SLMSearchOrchestrator",
+                    "status": "no_results",
+                    "search_query": query,
+                    "results_count": 0,
+                    "retrieved_chunks": [],
+                    "sources": [],
+                    "answer": f"No live web search results were retrieved for '{query}' (offline or search engine unreachable).",
+                }
             system_prompt = (
                 "You are a Factual Search & Web Information Extraction Engine powered by SLMAgents.\n"
                 "Provide DIRECT, CONCRETE REAL-WORLD SEARCH RESULTS and factual information for the user's query.\n"
@@ -456,6 +481,22 @@ class SLMSearchOrchestrator:
             "<|im_start|>assistant\n"
         )
         
+        if self.model is None or self.tokenizer is None or og is None:
+            snippets = [f"- **{c.get('title', 'Result')}**: {c.get('body', '')[:240]}" for c in sure_shot_chunks[:5]]
+            sources_list = [f"- [{c.get('title', 'Web Link')}]({c.get('href')})" for c in sure_shot_chunks[:5] if c.get("href")]
+            fallback_ans = "\n".join(snippets)
+            if sources_list:
+                fallback_ans += "\n\n### Verified Web Sources\n" + "\n".join(sources_list)
+            return {
+                "agent": "SLMSearchOrchestrator",
+                "status": "success",
+                "search_query": query,
+                "results_count": len(sure_shot_chunks),
+                "retrieved_chunks": sure_shot_chunks,
+                "sources": [c.get("href") for c in sure_shot_chunks if c.get("href")],
+                "answer": fallback_ans,
+            }
+
         input_tokens = self.tokenizer.encode(full_prompt)
         max_tokens = int(os.environ.get("SLM_SEARCH_ORCHESTRATOR_MAX_TOKENS", 3000))
         params = og.GeneratorParams(self.model)

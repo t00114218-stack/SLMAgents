@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise RAG Studio — Diagnostics & Document Inspector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Top Bar -->
+    <header class="top-header">
+      <div class="header-brand">
+        <div class="logo-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SLMAgents <span>EnterpriseRAG Studio</span></h1>
+          <p class="subtitle">Failure Diagnostics, Document Inspector & Live Agentic Evaluator</p>
+        </div>
+      </div>
+
+      <div class="metrics-strip" id="metricsStrip">
+        <div class="metric-card">
+          <span class="m-label">Evaluated</span>
+          <span class="m-val" id="metricTotal">--</span>
+        </div>
+        <div class="metric-card success">
+          <span class="m-label">Passed (Corr)</span>
+          <span class="m-val" id="metricPassed">--</span>
+        </div>
+        <div class="metric-card danger">
+          <span class="m-label">Failed</span>
+          <span class="m-val" id="metricFailed">--</span>
+        </div>
+        <div class="metric-card accent">
+          <span class="m-label">Combined Score</span>
+          <span class="m-val" id="metricCombined">--%</span>
+        </div>
+        <div class="metric-card accent">
+          <span class="m-label">Fact Comp.</span>
+          <span class="m-val" id="metricComp">--%</span>
+        </div>
+        <div class="metric-card info">
+          <span class="m-label">Doc Recall</span>
+          <span class="m-val" id="metricRecall">--%</span>
+        </div>
+        <div class="metric-card warning">
+          <span class="m-label">Extra Docs</span>
+          <span class="m-val" id="metricExtra">--</span>
+        </div>
+        <button class="btn btn-primary" id="btnBatchRun" style="margin-left: 8px;">
+          <span class="btn-icon">⚡</span> Re-Run Failed
+        </button>
+      </div>
+    </header>
+
+    <!-- Workspace -->
+    <div class="workspace-grid">
+      <!-- Left Sidebar -->
+      <aside class="sidebar-panel">
+        <div class="sidebar-controls">
+          <div class="filter-tabs">
+            <button class="tab-btn" data-filter="failed" id="tabFailed">❌ Failed</button>
+            <button class="tab-btn" data-filter="passed" id="tabPassed">✅ Passed</button>
+            <button class="tab-btn" data-filter="long" id="tabLong">📏 Long</button>
+            <button class="tab-btn active" data-filter="all" id="tabAll">All</button>
+          </div>
+
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="searchInput" placeholder="Search QID, query, text...">
+          </div>
+
+          <div class="select-row">
+            <label for="datasetSelect">Dataset:</label>
+            <select id="datasetSelect" style="font-weight: 600; color: #6366f1;">
+              <option value="answers.jsonl" selected>500 Questions (answers.jsonl)</option>
+            </select>
+          </div>
+
+          <div class="select-row">
+            <label for="categorySelect">Category:</label>
+            <select id="categorySelect">
+              <option value="all">All Categories (500)</option>
+              <option value="basic">Basic QA (175)</option>
+              <option value="semantic">Semantic Precision (125)</option>
+              <option value="intra_document_reasoning">Intra-Document Reasoning (40)</option>
+              <option value="project_related">Project / Tracking (40)</option>
+              <option value="constrained">Constrained Rules (30)</option>
+              <option value="completeness">Multi-Doc Completeness (20)</option>
+              <option value="conflicting_info">Conflicting Info (20)</option>
+              <option value="miscellaneous">Miscellaneous (20)</option>
+              <option value="info_not_found">Info Not Found (20)</option>
+              <option value="high_level">High-Level Roadmap (10)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="question-list" id="questionList">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <span>Loading benchmark questions...</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Panel -->
+      <main class="main-inspector" id="mainInspector">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">👈</div>
+          <h2>Select a Question to Inspect</h2>
+          <p>Choose any failed or passed question from the sidebar to review considered documents, compare generated vs gold answers, and diagnose atomic fact gaps.</p>
+        </div>
+
+        <div class="detail-container" id="detailContainer" style="display: none;">
+          <!-- Header Banner -->
+          <div class="question-header-card">
+            <div class="card-meta">
+              <div class="meta-left">
+                <span class="badge qid-badge" id="detailQid">qst_0001</span>
+                <span class="badge cat-badge" id="detailCategory">basic</span>
+                <span class="badge status-badge" id="detailStatus">FAILED</span>
+              </div>
+              <div class="meta-right">
+                <div id="detailSources" style="display:inline-flex; gap:6px; margin-right:12px;"></div>
+                <button class="btn btn-primary" id="btnFixRun" style="font-size:0.8rem; padding:6px 14px;">
+                  <span class="btn-icon">⚡</span> Fix &amp; Re-Run Question
+                </button>
+              </div>
+            </div>
+            <h2 class="question-title" id="detailQuestion">Question Text</h2>
+
+            <div class="score-pills-row">
+              <div class="score-pill">
+                <span class="pill-label">Correctness:</span>
+                <span class="pill-val" id="scoreCorrectness">0.0</span>
+              </div>
+              <div class="score-pill">
+                <span class="pill-label">Completeness:</span>
+                <span class="pill-val" id="scoreCompleteness">0%</span>
+              </div>
+              <div class="score-pill">
+                <span class="pill-label">Gold Doc Recall:</span>
+                <span class="pill-val" id="scoreRecall">No</span>
+              </div>
+              <div class="score-pill">
+                <span class="pill-label">Invalid Extra Docs:</span>
+                <span class="pill-val" id="scoreExtraDocs">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Side-by-side answers -->
+          <div class="comparison-grid">
+            <div class="answer-card candidate-card">
+              <div class="card-header">
+                <div class="header-title">
+                  <span class="icon">🤖</span>
+                  <h3>Candidate Generated Answer</h3>
+                </div>
+                <span class="badge candidate-tag">SLM Output</span>
+              </div>
+              <div class="answer-body" id="detailCandidateAnswer"></div>
+            </div>
+
+            <div class="answer-card gold-card">
+              <div class="card-header">
+                <div class="header-title">
+                  <span class="icon">🎯</span>
+                  <h3>Gold Standard Answer</h3>
+                </div>
+                <span class="badge gold-tag">Ground Truth</span>
+              </div>
+              <div class="answer-body" id="detailGoldAnswer"></div>
+            </div>
+          </div>
+
+          <!-- Atomic Facts Breakdown -->
+          <div class="facts-section-card">
+            <div class="card-header">
+              <div class="header-title">
+                <span class="icon">🔍</span>
+                <h3>Atomic Fact Coverage & Gap Analysis</h3>
+              </div>
+              <span class="facts-count-badge" id="factsCountBadge">0 / 0 Facts</span>
+            </div>
+            <p class="section-desc">Atomic benchmark truth statements. Green = supported by SLM, Red = missed in response.</p>
+            <div class="facts-list" id="factsList"></div>
+          </div>
+
+          <!-- Documents Considered / Retrieved -->
+          <div class="docs-section-card">
+            <div class="card-header">
+              <div class="header-title">
+                <span class="icon">📚</span>
+                <h3>Documents Considered / Retrieved in RAG Context</h3>
+              </div>
+              <span class="docs-count-badge" id="docsCountBadge">0 Documents</span>
+            </div>
+            <p class="section-desc">Documents selected by Hybrid BM25 + BGE Cross-Encoder Reranker. Click any card to expand full text.</p>
+            <div class="docs-accordion" id="docsAccordion"></div>
+          </div>
+
+          <!-- Live Agentic Tester -->
+          <div class="playground-card">
+            <div class="card-header">
+              <div class="header-title">
+                <span class="icon">⚡</span>
+                <h3>Live Agentic RAG Tester</h3>
+              </div>
+              <button class="btn btn-primary" id="btnLiveTest">
+                <span class="btn-icon">▶</span> Run Live Agent Test
+              </button>
+            </div>
+            <p class="section-desc">Run on-demand test inference for this question on CPU and see the updated answer live.</p>
+            <div class="playground-body">
+              <div class="live-result-box" id="liveResultBox" style="display: none;">
+                <h4>Live Generation Output:</h4>
+                <div class="live-output-text" id="liveOutputText"></div>
+                <div class="live-scores" id="liveScores"></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>

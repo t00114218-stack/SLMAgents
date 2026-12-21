@@ -21,6 +21,18 @@ except ImportError:
 # Quantized-only HuggingFace model catalog (< 5.5 GB total for `balanced` CPU suite)
 AGENT_MODELS: List[Dict[str, Any]] = [
     {
+        "name": "HSPNet Sentence & Word-Offset Pointer 353MB INT8 ONNX (Generation-Free, Reranker-Free CPU RAG)",
+        "kind": "snapshot",
+        "repo": "slmagents/slm-hspnet-sentence-pointer-onnx",
+        "dir": "slm-hsp-nano-onnx",
+        "profiles": ["lite", "balanced", "power"],
+        "allow_patterns": [
+            "*.json",
+            "*.onnx",
+            "README.md",
+        ],
+    },
+    {
         "name": "Qwen3 8B Q4_K_M GGUF (Power Deep Reasoning & Coding Engine)",
         "kind": "gguf_file",
         "repo": "bartowski/Qwen_Qwen3-8B-GGUF",
@@ -61,14 +73,15 @@ AGENT_MODELS: List[Dict[str, Any]] = [
         ],
     },
     {
-        "name": "Qwen 2.5 Coder Text-to-SQL INT8 ONNX (Specialist SQL AST Engine)",
+        "name": "SLMAgents Text-to-SQL 1.5B INT4 ONNX (Specialist SQL AST Engine)",
         "kind": "snapshot",
-        "repo": "spcv/qwen2.5_coder_text2sql_onnx",
+        "repo": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
         "dir": "qwen2.5_coder_text2sql_onnx",
         "profiles": ["lite", "balanced", "power"],
         "allow_patterns": [
             "*.json",
-            "onnx/model_quantized.onnx*",
+            "*.jinja",
+            "model.onnx*",
         ],
     },
     {

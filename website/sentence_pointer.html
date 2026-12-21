@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLM Sentence Pointer (HSPNet) — Pure Sentence-Pointer Tester (&lt;1s for 500+ Sentences) | SLMAgents</title>
+  <link rel="stylesheet" href="style.css?v=64.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    .hsp-wrap { max-width: 1240px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+    .hsp-grid { display: grid; grid-template-columns: 1.02fr 1.18fr; gap: 1.75rem; align-items: start; margin-top: 1.25rem; }
+    @media (max-width: 960px) { .hsp-grid { grid-template-columns: 1fr; } }
+    .hsp-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+    .hsp-label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 0.73rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.4rem; }
+    .hsp-input, .hsp-textarea { width: 100%; box-sizing: border-box; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0.62rem 0.8rem; font-family: 'Inter', sans-serif; font-size: 0.87rem; color: #0f172a; outline: none; transition: border-color 0.15s; }
+    .hsp-input:focus, .hsp-textarea:focus { border-color: #2563eb; background: #ffffff; }
+    .hsp-mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.85rem; }
+    .preset-chip { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 999px; padding: 0.3rem 0.72rem; font-size: 0.76rem; font-weight: 600; color: #1e293b; cursor: pointer; transition: all 0.15s; }
+    .preset-chip:hover { background: #e0e7ff; border-color: #6366f1; color: #1e1b4b; }
+    .preset-chip.primary-chip { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .btn-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; }
+    .hsp-btn { background: #0f172a; color: #ffffff; border: none; border-radius: 9px; padding: 0.65rem 1.1rem; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: opacity 0.15s; }
+    .hsp-btn:hover { opacity: 0.92; }
+    .hsp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .hsp-btn-blue { background: #2563eb; width: 100%; justify-content: center; padding: 0.8rem 1.2rem; font-size: 0.93rem; margin-top: 0.9rem; }
+    .metrics-bar { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 1rem; }
+    .metric-pill { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.4rem 0.7rem; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: #334155; }
+    .metric-pill strong { color: #0f172a; }
+    .metric-fast { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .verdict-DIRECT, .verdict-YES { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+    .verdict-NO, .verdict-CONDITIONAL, .verdict-PARTIAL { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .verdict-UNANSWERABLE { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+    .answer-box { background: #f8fafc; border-left: 4px solid #2563eb; border-radius: 8px; padding: 1rem 1.1rem; font-size: 0.95rem; line-height: 1.65; color: #0f172a; white-space: pre-wrap; margin-bottom: 1.1rem; }
+    .sent-list { max-height: 440px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .sent-item { padding: 0.6rem 0.85rem; border-bottom: 1px solid #f1f5f9; font-size: 0.83rem; line-height: 1.5; color: #334155; display: flex; gap: 0.65rem; align-items: flex-start; }
+    .sent-item.picked { background: #ecfdf5; border-left: 4px solid #10b981; color: #064e3b; font-weight: 500; }
+    .sent-id-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.73rem; font-weight: 700; background: #e2e8f0; color: #334155; border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
+    .sent-item.picked .sent-id-tag { background: #10b981; color: #ffffff; }
+    .order-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 800; background: #065f46; color: #ffffff; border-radius: 5px; padding: 2px 7px; white-space: nowrap; }
+    .offset-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.71rem; font-weight: 700; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
+    .word-offset-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 800; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 5px; padding: 2px 7px; white-space: nowrap; }
+    .mode-switch { display: inline-flex; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 3px; gap: 3px; }
+    .mode-btn { border: none; background: transparent; color: #475569; font-size: 0.78rem; font-weight: 700; padding: 0.42rem 0.85rem; border-radius: 7px; cursor: pointer; transition: all 0.15s; }
+    .mode-btn.active { background: #2563eb; color: #ffffff; box-shadow: 0 1px 2px rgba(37,99,235,0.25); }
+    .trimmed-span { color: #94a3b8; text-decoration: line-through; font-weight: 400; }
+    .active-span { background: #bbf7d0; color: #064e3b; padding: 1px 3px; border-radius: 4px; font-weight: 600; }
+    .json-preview { background: #0f172a; color: #e2e8f0; border-radius: 9px; padding: 0.75rem 0.9rem; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; line-height: 1.5; overflow-x: auto; max-height: 260px; margin-top: 0.5rem; }
+    .status-note { font-size: 0.8rem; color: #475569; font-family: 'JetBrains Mono', monospace; }
+    .tab-bar { display: flex; gap: 0.45rem; margin-bottom: 0.75rem; }
+    .tab-btn { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 700; color: #334155; cursor: pointer; }
+    .tab-btn.active { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <header class="site-top-header web-only-nav">
+    <div class="container nav-container">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <a href="index.html" class="logo">
+          <div class="logo-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <span>SLMAgents</span>
+        </a>
+      </div>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="release_v2_1.html">v2.1 Release Note</a></li>
+          <li><a href="hspnet_paper.html">HSPNet Paper</a></li>
+          <li><a href="sentence_pointer.html" style="color: #2563eb; font-weight: 700;">Sentence Pointer (HSPNet)</a></li>
+          <li><a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" class="btn-github-nav">Hugging Face</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="hsp-wrap">
+    <div>
+      <div class="badge-pill">Pure Sentence Pointer Only (Zero Vector Search) · HSPNet INT8 ONNX (343 MB) · &lt;1s CPU on 500+ Sentences</div>
+      <h1 style="font-size: 1.95rem; color: #0f172a; font-weight: 800; margin: 0.5rem 0 0.4rem;">`SLMSentencePointer` (`HSPNet`) — Direct 500+ Sentence Tester</h1>
+      <p style="font-size: 0.95rem; color: #475569; margin: 0; max-width: 940px; line-height: 1.55;">
+        Tests <strong>only <code>SLMSentencePointer</code></strong> (zero vector search). Load <strong>500+ sentences</strong> directly from live <strong>HDFC Bank</strong> webpages or paste your own passages—<code>HSPNet</code> pinpoints exact <strong>character offsets (<code>start_offset → end_offset</code>)</strong> within each selected sentence and orders those portions into a <strong>readable, grammatically correct answer</strong> on CPU in <strong>&lt; 1 second</strong>.
+      </p>
+    </div>
+
+    <div class="hsp-grid">
+      <!-- LEFT COLUMN: 500+ SENTENCE SOURCE (LIVE URL OR RAW TEXT) + QUESTION -->
+      <div style="display: flex; flex-direction: column; gap: 1.15rem;">
+        <div class="hsp-card">
+          <span class="hsp-label">1. Candidate Sentences Source (Load 500+ Sentences Directly Into Pointer)</span>
+          <div class="tab-bar">
+            <button type="button" id="tab-url" class="tab-btn active" onclick="switchInputTab('url')">Load from Live HDFC Bank URL(s)</button>
+            <button type="button" id="tab-raw" class="tab-btn" onclick="switchInputTab('raw')">Paste Raw Passages / 500+ Sentences</button>
+          </div>
+
+          <div id="panel-url">
+            <div class="preset-row">
+              <button type="button" class="preset-chip primary-chip" onclick="loadPreset('pack620')">621 Sentences Pack (3 Unseen HDFC Pages)</button>
+              <button type="button" class="preset-chip primary-chip" onclick="loadPreset('pack558')">558 Sentences Pack (Home Loan + Locker)</button>
+              <button type="button" class="preset-chip" onclick="loadPreset('homeloan')">Home Loan (464 sents)</button>
+              <button type="button" class="preset-chip" onclick="loadPreset('forex')">Forex Cards (289 sents)</button>
+              <button type="button" class="preset-chip" onclick="loadPreset('goldloan')">Gold Loan (217 sents)</button>
+              <button type="button" class="preset-chip" onclick="loadPreset('fd')">Fixed Deposit (338 sents)</button>
+            </div>
+
+            <label class="hsp-label" for="urls-input">HDFC Bank Webpage URL(s) (One per line)</label>
+            <textarea id="urls-input" class="hsp-textarea hsp-mono" rows="3">https://www.hdfcbank.com/personal/pay/cards/forex-cards
+https://www.hdfcbank.com/personal/borrow/loan-against-assets/gold-loan
+https://www.hdfcbank.com/personal/save/safe-deposit-locker</textarea>
+
+            <div class="btn-row" style="justify-content: space-between;">
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: #334155; font-weight: 600; cursor: pointer;">
+                <input type="checkbox" id="debrand-toggle" checked>
+                Genericize / Remove Bank &amp; Product Names
+              </label>
+              <button type="button" id="crawl-btn" class="hsp-btn" onclick="crawlUrls()">Fetch &amp; Segment into Sentences</button>
+            </div>
+            <div id="crawl-status" class="status-note" style="margin-top: 0.6rem;">Ready — click "Fetch &amp; Segment into Sentences" to load 600+ live sentences.</div>
+          </div>
+
+          <div id="panel-raw" style="display: none;">
+            <label class="hsp-label" for="raw-chunks-input">Paste Raw Passages or Sentences (Passed Directly to SLMSentencePointer)</label>
+            <textarea id="raw-chunks-input" class="hsp-textarea" rows="6" placeholder="Paste any number of banking passages or 500+ sentences here..."></textarea>
+            <div class="btn-row" style="justify-content: flex-end;">
+              <button type="button" class="hsp-btn" onclick="loadRawText()">Segment Pasted Text</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hsp-card">
+          <span class="hsp-label">2. Mode, Question &amp; Optional System Prompt</span>
+
+          <div style="margin-bottom: 0.85rem;">
+            <span class="hsp-label">Answer Construction Mode</span>
+            <div class="mode-switch" role="group" aria-label="Pointer Output Mode">
+              <button type="button" id="mode-offset-btn" class="mode-btn active" onclick="setPointerMode('offset')">Offset Mode (Word Offsets → Form Sentences)</button>
+              <button type="button" id="mode-sentence-btn" class="mode-btn" onclick="setPointerMode('sentence')">Sentence Mode (Full Ordered Sentences)</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom: 0.8rem;">
+            <label class="hsp-label" for="sys-prompt-input">System Prompt / Instruction (Optional)</label>
+            <input id="sys-prompt-input" class="hsp-input" type="text" placeholder="e.g. Format as bullet points and include all exceptions. / Answer in one sentence.">
+          </div>
+
+          <div style="margin-bottom: 0.6rem;">
+            <label class="hsp-label" for="question-input">Question</label>
+            <textarea id="question-input" class="hsp-textarea" rows="2">How can I reload my Forex Card online and what protection does it offer against currency fluctuations?</textarea>
+          </div>
+
+          <div id="sample-questions" class="preset-row" style="margin-bottom: 0.25rem;"></div>
+
+          <button type="button" id="predict-btn" class="hsp-btn hsp-btn-blue" onclick="runPointerOnly()">
+            Run ONLY Sentence Pointer (&lt;1s Pure CPU, No Vector Search)
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: PURE POINTER LATENCY, ORDERED IDS & SENTENCE INSPECTOR -->
+      <div style="display: flex; flex-direction: column; gap: 1.15rem;">
+        <div class="hsp-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.55rem;">
+            <span class="hsp-label" style="margin: 0;">3. Pure Sentence Pointer Output (`POST /api/sentence-pointer/predict`)</span>
+            <div class="mode-switch">
+              <button type="button" id="mode-offset-btn-top" class="mode-btn active" onclick="setPointerMode('offset', true)">Offset Mode</button>
+              <button type="button" id="mode-sentence-btn-top" class="mode-btn" onclick="setPointerMode('sentence', true)">Sentence Mode</button>
+            </div>
+          </div>
+          <div id="metrics-bar" class="metrics-bar">
+            <span class="metric-pill">Status: <strong>Waiting for input</strong></span>
+          </div>
+
+          <span id="answer-mode-heading" class="hsp-label" style="margin-bottom: 0.35rem;">Formed Grammatical Answer (Built from Extracted Word Offsets)</span>
+          <div id="answer-output" class="answer-box">Load an HDFC Bank URL preset on the left and click "Run ONLY Sentence Pointer" to fetch all required sentence IDs, extract exact word offsets inside each sentence, and form clean grammatical sentences.</div>
+
+          <div id="picked-breakdown" style="display: none; margin-top: 0.75rem;">
+            <span id="breakdown-heading" class="hsp-label">Selected Sentence IDs &amp; Extracted Word Offsets (<code>words[word_start : word_end]</code>)</span>
+            <div id="picked-list" style="display: flex; flex-direction: column; gap: 0.55rem;"></div>
+            <details style="margin-top: 0.75rem;">
+              <summary class="hsp-mono" style="cursor: pointer; color: #2563eb; font-weight: 700; font-size: 0.76rem;">View Raw JSON (`answer_spans` offsets + `answer`)</summary>
+              <pre id="raw-json-output" class="json-preview"></pre>
+            </details>
+          </div>
+        </div>
+
+        <div class="hsp-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.6rem; flex-wrap: wrap;">
+            <span class="hsp-label" style="margin: 0;">4. All Candidate Sentences Passed to Pointer (<span id="sent-count-badge">0</span> total)</span>
+            <input id="sent-filter" class="hsp-input" style="max-width: 240px; padding: 0.35rem 0.65rem; font-size: 0.78rem;" type="text" placeholder="Filter sentences..." oninput="renderSentenceList()">
+          </div>
+          <div id="sentence-viewer" class="sent-list">
+            <div class="sent-item" style="color: #64748b;">Click "Fetch &amp; Segment into Sentences" on the left to load 500+ candidate sentences [S0..SK].</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSentences = [];
+    let lastPickedOrderMap = {};
+    let lastPickedSpanMap = {};
+    let activeInputTab = "url";
+    let pointerMode = "offset";
+    let hasRunOnce = false;
+
+    function setPointerMode(newMode, autoRerun) {
+      pointerMode = newMode === "sentence" ? "sentence" : "offset";
+      ["mode-offset-btn", "mode-offset-btn-top"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active", pointerMode === "offset");
+      });
+      ["mode-sentence-btn", "mode-sentence-btn-top"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active", pointerMode === "sentence");
+      });
+      document.getElementById("answer-mode-heading").textContent =
+        pointerMode === "offset"
+          ? "Formed Grammatical Answer (Built from Extracted Word Offsets)"
+          : "Ordered Full-Sentence Answer (Sentence Mode)";
+      document.getElementById("breakdown-heading").innerHTML =
+        pointerMode === "offset"
+          ? "Selected Sentence IDs &amp; Extracted Word Offsets (<code>words[word_start : word_end]</code>)"
+          : "Ordered Full Sentences (<code>mode = sentence</code>)";
+      if ((autoRerun || hasRunOnce) && currentSentences.length) {
+        runPointerOnly();
+      }
+    }
+
+    const PRESETS = {
+      pack620: {
+        urls: [
+          "https://www.hdfcbank.com/personal/pay/cards/forex-cards",
+          "https://www.hdfcbank.com/personal/borrow/loan-against-assets/gold-loan",
+          "https://www.hdfcbank.com/personal/save/safe-deposit-locker"
+        ],
+        questions: [
+          "How can I reload my Forex Card online and what protection does it offer against currency fluctuations?",
+          "Who is eligible to apply for a Gold Loan and what documents are required?",
+          "How is Safe Deposit Locker rent charged and can I add a nominee?",
+          "What is the brokerage fee for intraday equity futures trading?"
+        ]
+      },
+      pack558: {
+        urls: [
+          "https://www.hdfcbank.com/personal/borrow/popular-loans/home-loan",
+          "https://www.hdfcbank.com/personal/save/safe-deposit-locker"
+        ],
+        questions: [
+          "What documents are required to apply for a Home Loan?",
+          "How is Safe Deposit Locker rent collected and can I register a nominee?"
+        ]
+      },
+      homeloan: {
+        urls: ["https://www.hdfcbank.com/personal/borrow/popular-loans/home-loan"],
+        questions: [
+          "What documents are required to apply for a Home Loan?",
+          "Who can be a co-applicant for a Home Loan?"
+        ]
+      },
+      forex: {
+        urls: ["https://www.hdfcbank.com/personal/pay/cards/forex-cards"],
+        questions: [
+          "How do I reload my Forex Card online?",
+          "What should I do if my Forex Card is lost or stolen abroad?"
+        ]
+      },
+      goldloan: {
+        urls: ["https://www.hdfcbank.com/personal/borrow/loan-against-assets/gold-loan"],
+        questions: [
+          "Who is eligible for a Gold Loan and what is the age requirement?",
+          "How can I repay my Gold Loan?"
+        ]
+      },
+      fd: {
+        urls: ["https://www.hdfcbank.com/personal/save/deposits/fixed-deposit"],
+        questions: [
+          "When does TDS tax deduction apply on Fixed Deposit interest for residents and senior citizens?",
+          "When do higher tax deductions apply on Fixed Deposit interest?",
+          "Can I close or liquidate my Fixed Deposit prematurely before maturity?"
+        ]
+      }
+    };
+
+    function switchInputTab(tab) {
+      activeInputTab = tab;
+      document.getElementById("tab-url").classList.toggle("active", tab === "url");
+      document.getElementById("tab-raw").classList.toggle("active", tab === "raw");
+      document.getElementById("panel-url").style.display = tab === "url" ? "block" : "none";
+      document.getElementById("panel-raw").style.display = tab === "raw" ? "block" : "none";
+    }
+
+    function renderSampleQuestions(qList) {
+      const box = document.getElementById("sample-questions");
+      box.innerHTML = "";
+      (qList || []).forEach((q) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-chip";
+        btn.textContent = q.length > 56 ? q.slice(0, 54) + "…" : q;
+        btn.title = q;
+        btn.onclick = () => { document.getElementById("question-input").value = q; };
+        box.appendChild(btn);
+      });
+    }
+
+    function loadPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      switchInputTab("url");
+      document.getElementById("urls-input").value = p.urls.join("\n");
+      if (p.questions && p.questions.length) {
+        document.getElementById("question-input").value = p.questions[0];
+        renderSampleQuestions(p.questions);
+      }
+      crawlUrls();
+    }
+
+    function loadRawText() {
+      const raw = (document.getElementById("raw-chunks-input").value || "").trim();
+      if (!raw) return;
+      const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
+      currentSentences = lines.map((txt, idx) => ({ id: idx, text: txt, passage_idx: idx }));
+      lastPickedOrderMap = {};
+      lastPickedSpanMap = {};
+      document.getElementById("sent-count-badge").textContent = currentSentences.length;
+      renderSentenceList();
+    }
+
+    async function crawlUrls() {
+      const raw = document.getElementById("urls-input").value || "";
+      const urls = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
+      const debrand = document.getElementById("debrand-toggle").checked;
+      const statusEl = document.getElementById("crawl-status");
+      const btn = document.getElementById("crawl-btn");
+
+      if (!urls.length) return;
+      btn.disabled = true;
+      statusEl.textContent = `Fetching ${urls.length} URL(s) & segmenting into candidate sentences...`;
+      try {
+        const resp = await fetch("/api/sentence-pointer/crawl", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urls, debrand })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || "Crawl failed");
+
+        currentSentences = data.sentences || [];
+        lastPickedOrderMap = {};
+        lastPickedSpanMap = {};
+        document.getElementById("sent-count-badge").textContent = currentSentences.length;
+        statusEl.textContent = `Ready: ${currentSentences.length} sentences loaded directly into SLMSentencePointer (zero vector search).`;
+        renderSentenceList();
+      } catch (err) {
+        statusEl.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runPointerOnly() {
+      const question = (document.getElementById("question-input").value || "").trim();
+      const system_prompt = (document.getElementById("sys-prompt-input").value || "").trim();
+      const btn = document.getElementById("predict-btn");
+
+      if (activeInputTab === "raw" && !currentSentences.length) loadRawText();
+      if (!currentSentences.length) {
+        await crawlUrls();
+        if (!currentSentences.length) return;
+      }
+      if (!question) return;
+
+      btn.disabled = true;
+      btn.textContent = "Running Pure SLMSentencePointer on CPU...";
+      try {
+        const resp = await fetch("/api/sentence-pointer/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            question,
+            system_prompt: system_prompt || null,
+            mode: pointerMode,
+            sentences: currentSentences
+          })
+        });
+        const res = await resp.json();
+        if (!resp.ok) throw new Error(res.detail || "Inference failed");
+        hasRunOnce = true;
+
+        lastPickedOrderMap = {};
+        lastPickedSpanMap = {};
+        (res.sentence_ids || []).forEach((sid, idx) => { lastPickedOrderMap[sid] = idx + 1; });
+        const spans = res.answer_spans || res.selected_sentences || [];
+        spans.forEach((sp, idx) => {
+          const sid = sp.sentence_id !== undefined ? sp.sentence_id : sp.id;
+          lastPickedSpanMap[sid] = sp;
+          if (!lastPickedOrderMap[sid]) lastPickedOrderMap[sid] = sp.order || (idx + 1);
+        });
+
+        const isSubSec = (res.latency_ms || 0) < 1000;
+        const activeModeLabel = (res.mode || pointerMode) === "sentence" ? "SENTENCE" : "OFFSET";
+        document.getElementById("metrics-bar").innerHTML = `
+          <span class="metric-pill ${isSubSec ? 'metric-fast' : ''}">Pointer Latency: <strong>${res.latency_ms} ms</strong></span>
+          <span class="metric-pill">Mode: <strong>${activeModeLabel}</strong></span>
+          <span class="metric-pill verdict-${res.verdict}">Verdict: <strong>${res.verdict}</strong></span>
+          <span class="metric-pill">Selected IDs (${(res.sentence_ids || []).length}): <strong>[${(res.sentence_ids || []).join(", ")}]</strong></span>
+          <span class="metric-pill">Input Pool: <strong>${res.total_candidate_sentences} sentences</strong></span>
+          <span class="metric-pill">Confidence: <strong>${res.confidence}</strong></span>
+        `;
+
+        document.getElementById("answer-output").textContent =
+          res.answer || "(UNANSWERABLE — Model returned [] instead of hallucinating.)";
+
+        const bdWrap = document.getElementById("picked-breakdown");
+        const bdList = document.getElementById("picked-list");
+        bdList.innerHTML = "";
+        if (spans.length) {
+          bdWrap.style.display = "block";
+          spans.forEach((item, idx) => {
+            const sid = item.sentence_id !== undefined ? item.sentence_id : item.id;
+            const fullSent = String(item.full_sentence !== undefined ? item.full_sentence : (item.text || ""));
+            const st = Number.isInteger(item.start_offset) ? item.start_offset : 0;
+            const en = Number.isInteger(item.end_offset) ? item.end_offset : fullSent.length;
+            const pSt = item.passage_start_offset !== undefined ? item.passage_start_offset : st;
+            const pEn = item.passage_end_offset !== undefined ? item.passage_end_offset : en;
+            const wSt = item.word_start !== undefined ? item.word_start : 0;
+            const wEn = item.word_end !== undefined ? item.word_end : fullSent.trim().split(/\s+/).length;
+            const totW = item.total_words !== undefined ? item.total_words : fullSent.trim().split(/\s+/).length;
+            const extracted = item.extracted_span !== undefined ? item.extracted_span : fullSent.slice(st, en);
+            const hasTrimmed = st > 0 || en < fullSent.length;
+
+            const row = document.createElement("div");
+            row.className = "sent-item picked";
+            row.style.borderRadius = "8px";
+            row.style.flexDirection = "column";
+            row.style.gap = "0.38rem";
+            row.innerHTML = `
+              <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;">
+                <span class="order-tag">#${item.order || (idx + 1)}</span>
+                <span class="sent-id-tag">S${sid}</span>
+                <span class="word-offset-tag" title="Exact 0-indexed word slice over S${sid}.split(): words[${wSt}:${wEn}]">words [${wSt} → ${wEn}] (${wEn - wSt}/${totW} words)</span>
+                <span class="offset-tag" title="Exact character slice inside S${sid}: full_sentence[${st}:${en}]">char [${st} → ${en}]</span>
+                <span class="offset-tag" style="background: #f1f5f9; color: #334155; border-color: #cbd5e1;" title="Character offset inside source passage #${item.doc_index}">doc #${item.doc_index} [${pSt} → ${pEn}]</span>
+              </div>
+              <div style="font-size: 0.88rem; color: #064e3b; font-weight: 600;">${escapeHtml(extracted)}</div>
+              ${hasTrimmed ? `<div style="font-size: 0.76rem; color: #475569; background: rgba(255,255,255,0.65); padding: 0.3rem 0.5rem; border-radius: 6px;">Full S${sid} word slice: ${renderHighlightedSlice(fullSent, st, en)}</div>` : ""}
+            `;
+            bdList.appendChild(row);
+          });
+          document.getElementById("raw-json-output").textContent = JSON.stringify({
+            mode: res.mode || pointerMode,
+            verdict: res.verdict,
+            latency_ms: res.latency_ms,
+            sentence_ids: res.sentence_ids,
+            answer_spans: res.answer_spans,
+            answer: res.answer
+          }, null, 2);
+        } else {
+          bdWrap.style.display = "none";
+        }
+
+        renderSentenceList();
+      } catch (err) {
+        document.getElementById("answer-output").textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run ONLY Sentence Pointer (<1s Pure CPU, No Vector Search)";
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderHighlightedSlice(fullText, st, en) {
+      const txt = String(fullText || "");
+      const safeSt = Math.max(0, Math.min(st, txt.length));
+      const safeEn = Math.max(safeSt, Math.min(en, txt.length));
+      const pre = txt.slice(0, safeSt);
+      const mid = txt.slice(safeSt, safeEn);
+      const post = txt.slice(safeEn);
+      return (
+        (pre ? `<span class="trimmed-span">${escapeHtml(pre)}</span>` : "") +
+        `<span class="active-span">${escapeHtml(mid)}</span>` +
+        (post ? `<span class="trimmed-span">${escapeHtml(post)}</span>` : "")
+      );
+    }
+
+    function renderSentenceList() {
+      const viewer = document.getElementById("sentence-viewer");
+      const filter = (document.getElementById("sent-filter").value || "").trim().toLowerCase();
+      if (!currentSentences.length) return;
+
+      const filtered = currentSentences.filter(s => !filter || String(s.text).toLowerCase().includes(filter) || ("s" + s.id) === filter);
+      viewer.innerHTML = filtered.slice(0, 900).map((s) => {
+        const rank = lastPickedOrderMap[s.id];
+        const sp = lastPickedSpanMap[s.id];
+        const bodyHtml = sp
+          ? renderHighlightedSlice(s.text, sp.start_offset, sp.end_offset)
+          : escapeHtml(s.text);
+        return `
+          <div class="sent-item ${rank ? 'picked' : ''}">
+            <span class="sent-id-tag">S${s.id}</span>
+            ${rank ? `<span class="order-tag">#${rank}</span>` : ''}
+            ${sp && sp.word_end !== undefined ? `<span class="word-offset-tag">w[${sp.word_start}:${sp.word_end}]</span>` : ''}
+            <div>${bodyHtml}</div>
+          </div>
+        `;
+      }).join("") || `<div class="sent-item">No matching sentences.</div>`;
+    }
+
+    renderSampleQuestions(PRESETS.pack620.questions);
+  </script>
+</body>
+</html>

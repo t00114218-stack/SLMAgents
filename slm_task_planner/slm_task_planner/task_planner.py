@@ -223,8 +223,16 @@ class SLMTaskPlanner:
                     raw_plan = re.sub(r'<think>.*', '', raw_plan, flags=re.DOTALL).strip()
 
                 if raw_plan and len(raw_plan) >= 40:
+                    import re as _re
+                    extracted_tasks = []
+                    for idx, m in enumerate(_re.finditer(r"####\s*[^\n]*?Phase\s*\d+[:\s]*([^\n]+)", raw_plan), start=1):
+                        extracted_tasks.append({"step": idx, "task": m.group(1).strip(), "assigned_agent": "SLMCodeInterpreter"})
+                    if not extracted_tasks:
+                        extracted_tasks = [{"step": 1, "task": clean_goal, "assigned_agent": "SLMTaskPlanner"}]
                     return {
                         "goal": clean_goal,
+                        "tasks": extracted_tasks,
+                        "total_steps": len(extracted_tasks),
                         "plan_markdown": raw_plan,
                         "retrieved_context": mem_ctx,
                         "status": "success"

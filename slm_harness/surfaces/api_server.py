@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import html
 import json
 import os
 import re
@@ -26,11 +27,20 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import uuid
 from typing import Any, AsyncIterator, Dict, List, Optional, Sequence, Union
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from pydantic import BaseModel, Field
 
 from ..config import ApprovalPolicy, MODEL_CATALOG, get_config
@@ -61,6 +71,242 @@ from ..runtime.constrained import extract_and_repair_json
 from ..telemetry import get_trace_store, run_doctor
 
 _RUN_STATE_CACHE: Dict[str, Dict[str, Any]] = {}
+_SESSION_EXEC_LOCKS: Dict[str, threading.Lock] = {}
+_SESSION_EXEC_LOCKS_GUARD = threading.Lock()
+
+
+def _get_session_exec_lock(session_id: str) -> threading.Lock:
+    """Returns a per-session lock so concurrent turns in the same session execute sequentially without killing the first run."""
+    with _SESSION_EXEC_LOCKS_GUARD:
+        lock = _SESSION_EXEC_LOCKS.get(session_id)
+        if lock is None:
+            lock = threading.Lock()
+            _SESSION_EXEC_LOCKS[session_id] = lock
+        return lock
+
+
+_NO_CACHE_HEADERS: Dict[str, str] = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
+def _slugify_folder_name(folder_path: str) -> str:
+    """Derives a safe URL slug from an external workspace directory name."""
+    base = os.path.basename(os.path.normpath(folder_path or ""))
+    slug = re.sub(r"[^A-Za-z0-9_.\-]+", "_", base.lower()).strip("_")
+    return slug or "workspace"
+
+
+def _find_project_html_entry(proj_root: str) -> tuple[str, str]:
+    """Returns `(rel_path, abs_path)` for an HTML entry in `proj_root`, or `('', '')`."""
+    if not proj_root or not os.path.isdir(proj_root):
+        return "", ""
+    direct = os.path.abspath(os.path.join(proj_root, "index.html"))
+    if os.path.isfile(direct):
+        return "index.html", direct
+    for root, dirs, files in os.walk(proj_root):
+        dirs[:] = [d for d in sorted(dirs) if d not in {".git", ".venv", "__pycache__", "node_modules"}]
+        if "index.html" in files:
+            cand = os.path.abspath(os.path.join(root, "index.html"))
+            if cand.startswith(proj_root + os.sep) or cand == direct:
+                return os.path.relpath(cand, proj_root).replace(os.sep, "/"), cand
+    return "", ""
+
+
+def _collect_live_workspace_snapshot(proj_root: str) -> Dict[str, Any]:
+    """Inspects current files, spec metadata, HTML entry, and state signature inside a workspace."""
+    files_list: List[Dict[str, Any]] = []
+    max_mtime = 0.0
+    if proj_root and os.path.isdir(proj_root):
+        for root, dirs, filenames in os.walk(proj_root):
+            dirs[:] = [d for d in sorted(dirs) if d not in {".git", ".venv", "__pycache__", "node_modules"} and not d.startswith(".")]
+            for fn in sorted(filenames):
+                if fn.startswith("."):
+                    continue
+                full_p = os.path.join(root, fn)
+                rel_p = os.path.relpath(full_p, proj_root).replace(os.sep, "/")
+                try:
+                    st = os.stat(full_p)
+                    size_b = int(st.st_size)
+                    if st.st_mtime > max_mtime:
+                        max_mtime = float(st.st_mtime)
+                except OSError:
+                    size_b = 0
+                files_list.append({"rel_path": rel_p, "size_bytes": size_b})
+                if len(files_list) >= 120:
+                    break
+            if len(files_list) >= 120:
+                break
+
+    spec: Dict[str, Any] = {}
+    spec_path = os.path.join(proj_root, ".slm_project_spec.json")
+    if os.path.isfile(spec_path):
+        try:
+            with open(spec_path, encoding="utf-8") as sf:
+                loaded = json.load(sf)
+            if isinstance(loaded, dict):
+                spec = loaded
+            max_mtime = max(max_mtime, float(os.path.getmtime(spec_path)))
+        except Exception:
+            spec = {}
+
+    html_rel, _ = _find_project_html_entry(proj_root)
+    has_engine = os.path.isfile(os.path.join(proj_root, "engine.py"))
+    signature = f"{len(files_list)}:{max_mtime:.3f}:{bool(html_rel)}:{has_engine}"
+    return {
+        "files": files_list,
+        "spec": spec,
+        "has_engine": has_engine,
+        "html_rel": html_rel,
+        "signature": signature,
+    }
+
+
+def _render_live_workspace_fallback_html(
+    proj_root: str,
+    proj_slug: str,
+    proj_name: str,
+    snap: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Renders a live auto-refreshing workspace preview page when `index.html` is not yet built."""
+    data = snap if isinstance(snap, dict) else _collect_live_workspace_snapshot(proj_root)
+    spec = data.get("spec") if isinstance(data.get("spec"), dict) else {}
+    files_list = list(data.get("files") or [])
+    has_engine = bool(data.get("has_engine"))
+    sig = str(data.get("signature") or "0")
+
+    display_name = str(spec.get("project_name") or proj_name or proj_slug or "Workspace").strip()
+    description = str(spec.get("description") or "").strip()
+    phases = spec.get("plan_phases") if isinstance(spec.get("plan_phases"), list) else []
+    completed = int(spec.get("completed_phases") or 0)
+
+    status_badge = (
+        "Live Backend / Phase Build Active"
+        if files_list
+        else "Workspace Ready — Waiting for First Build"
+    )
+    file_rows_html = "".join(
+        f'<li><code>{html.escape(f["rel_path"])}</code><span>{int(f["size_bytes"]):,} B</span></li>'
+        for f in files_list[:40]
+    ) or '<li class="empty">No files written yet. Ask Agent mode to build or add <code>index.html</code>.</li>'
+
+    phase_badges_html = ""
+    if phases:
+        phase_items = []
+        for idx, ph in enumerate(phases[:8], start=1):
+            ph_title = str(ph.get("title") if isinstance(ph, dict) else ph)[:60]
+            done = idx <= completed
+            cls = "phase-done" if done else "phase-pending"
+            mark = "&#10003;" if done else f"{idx}"
+            phase_items.append(f'<span class="phase-pill {cls}">{mark} {html.escape(ph_title)}</span>')
+        phase_badges_html = f'<div class="phases">{"".join(phase_items)}</div>'
+
+    engine_console_html = ""
+    if has_engine:
+        engine_console_html = (
+            '<section class="card">'
+            '<h2>Interactive Engine Console</h2>'
+            '<p class="muted">Live test <code>POST /api/projects/' + html.escape(proj_slug) + '/action</code> while UI files are synthesized.</p>'
+            '<textarea id="eng-payload" rows="3">{"action": "get_state"}</textarea>'
+            '<div class="row"><button type="button" onclick="runEngineProbe()">Execute Action</button>'
+            '<span id="eng-status" class="muted"></span></div>'
+            '<pre id="eng-out">Ready.</pre>'
+            '</section>'
+        )
+
+    desc_html = f'<p class="desc">{html.escape(description)}</p>' if description else ""
+    cfg_json = json.dumps({"slug": proj_slug, "folder": proj_root, "sig": sig})
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{html.escape(display_name)} — Live Canvas Preview</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; background: #f8fafc; color: #0f172a; padding: 18px; line-height: 1.5; }}
+    .wrap {{ max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }}
+    .banner {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }}
+    .badge {{ display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #059669; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 3px 10px; border-radius: 999px; margin-bottom: 8px; }}
+    .dot {{ width: 7px; height: 7px; border-radius: 50%; background: #10b981; animation: pulse 1.6s infinite; }}
+    @keyframes pulse {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: 0.35; }} }}
+    h1 {{ margin: 0 0 4px; font-size: 1.15rem; font-weight: 700; }}
+    .path {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #64748b; word-break: break-all; }}
+    .desc {{ margin: 8px 0 0; font-size: 0.84rem; color: #334155; }}
+    .phases {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }}
+    .phase-pill {{ font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #475569; }}
+    .phase-done {{ background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }}
+    .card {{ background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px; }}
+    h2 {{ margin: 0 0 8px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; }}
+    .files {{ list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }}
+    .files li {{ display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-bottom: 1px solid #f1f5f9; font-size: 12px; }}
+    .files li:last-child {{ border-bottom: none; }}
+    .files li.empty {{ color: #64748b; justify-content: flex-start; gap: 6px; }}
+    .files span {{ font-size: 11px; color: #64748b; font-family: ui-monospace, monospace; }}
+    code {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; color: #0f172a; }}
+    .muted {{ font-size: 12px; color: #64748b; margin: 0 0 8px; }}
+    textarea {{ width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: 12px; margin-bottom: 8px; }}
+    .row {{ display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }}
+    button {{ background: #0f172a; color: #ffffff; border: none; border-radius: 7px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }}
+    pre {{ margin: 0; background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; font-size: 11.5px; overflow-x: auto; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="banner">
+      <div class="badge"><span class="dot"></span>{html.escape(status_badge)}</div>
+      <h1>{html.escape(display_name)}</h1>
+      <div class="path">{html.escape(proj_root)}</div>
+      {desc_html}
+      {phase_badges_html}
+    </section>
+    {engine_console_html}
+    <section class="card">
+      <h2>Workspace Files ({len(files_list)})</h2>
+      <ul class="files">{file_rows_html}</ul>
+    </section>
+  </div>
+  <script>
+    var _cfg = {cfg_json};
+    async function runEngineProbe() {{
+      var ta = document.getElementById('eng-payload');
+      var out = document.getElementById('eng-out');
+      var st = document.getElementById('eng-status');
+      try {{
+        var body = JSON.parse((ta && ta.value) || '{{}}');
+        if (st) st.textContent = 'Running...';
+        var res = await fetch('/api/projects/' + encodeURIComponent(_cfg.slug) + '/action', {{
+          method: 'POST',
+          headers: {{ 'Content-Type': 'application/json' }},
+          body: JSON.stringify(body)
+        }});
+        var data = await res.json();
+        if (out) out.textContent = JSON.stringify(data, null, 2);
+        if (st) st.textContent = res.ok ? '200 OK' : ('HTTP ' + res.status);
+      }} catch (err) {{
+        if (out) out.textContent = String(err);
+        if (st) st.textContent = 'Error';
+      }}
+    }}
+    setInterval(async function () {{
+      try {{
+        var url = '/api/projects/builder/live-preview-status?project_slug=' + encodeURIComponent(_cfg.slug) + '&folder_path=' + encodeURIComponent(_cfg.folder);
+        var res = await fetch(url, {{ cache: 'no-store' }});
+        if (!res.ok) return;
+        var d = await res.json();
+        if (d && d.has_html && d.html_url) {{
+          window.location.replace(d.html_url + '?_t=' + Date.now());
+        }} else if (d && d.signature && d.signature !== _cfg.sig) {{
+          window.location.reload();
+        }}
+      }} catch (e) {{}}
+    }}, 2500);
+  </script>
+</body>
+</html>"""
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +502,8 @@ def build_harness_chat_streaming_response(
     interaction_mode: str = "agent",
     clarification_choice: Optional[str] = None,
     client_surface: str = "desktop",
+    auto_build: bool = False,
+    active_project_dir: Optional[str] = None,
 ) -> StreamingResponse:
     """
     Runs `TurnStateMachine` on a MultiThreadExecutionScheduler worker lane and streams
@@ -273,15 +521,6 @@ def build_harness_chat_streaming_response(
     if eff_norm not in ("low", "medium", "high"):
         eff_norm = "medium"
 
-    # Automatically preempt any lingering in-flight run before starting a new turn so it releases the CPU lock immediately
-    try:
-        for old_rid in get_cancellation_registry().active_runs():
-            if old_rid != run_id:
-                get_cancellation_registry().cancel(old_rid, reason="Preempted by new user request")
-                get_approval_broker().resolve(old_rid, approved=False)
-                get_clarification_broker().resolve(old_rid, answer="")
-    except Exception:
-        pass
     if design_tone:
         get_blackboard().put(sid, "preferred_design_tone", design_tone.strip().lower())
 
@@ -299,12 +538,14 @@ def build_harness_chat_streaming_response(
     outcome_box: Dict[str, Any] = {}
     recorded_thoughts: List[str] = []
     recorded_tokens: List[str] = []
+    recorded_reasoning: List[str] = []
     _RUN_STATE_CACHE[run_id] = {
         "status": "running",
         "run_id": run_id,
         "session_id": sid,
         "started_at": time.time(),
         "thoughts": [],
+        "reasoning": "",
         "streamed_text": "",
         "payload": None,
     }
@@ -335,6 +576,10 @@ def build_harness_chat_streaming_response(
             msg_to_add = f"Tool result: {p.get('tool')} [{status_lbl}] ({p.get('duration_ms')}ms)"
         elif et == EventType.VERIFIER_PASSED:
             msg_to_add = f"Deterministic verifier passed ({p.get('agent', 'check')})"
+        elif et == EventType.REASONING_DELTA:
+            r_tok = str(p.get("text") or "")
+            if r_tok:
+                recorded_reasoning.append(r_tok)
         elif et == EventType.TOKEN_DELTA:
             tok = str(p.get("text") or "")
             if tok:
@@ -345,13 +590,85 @@ def build_harness_chat_streaming_response(
         state_entry = _RUN_STATE_CACHE.get(run_id)
         if state_entry and state_entry.get("status") == "running":
             state_entry["thoughts"] = list(recorded_thoughts)
+            if recorded_reasoning:
+                state_entry["reasoning"] = "".join(recorded_reasoning)
             if recorded_tokens:
                 state_entry["streamed_text"] = "".join(recorded_tokens)
 
     unsub_recorder = bus.subscribe(_record_run_event)
 
     def _worker() -> None:
+        cancels = get_cancellation_registry()
+        pre_ctok = cancels.create(run_id)
+        sess_lock = _get_session_exec_lock(sid)
+        acquired = False
         try:
+            if not sess_lock.acquire(blocking=False):
+                bus.emit(
+                    EventType.STEP_STARTED,
+                    run_id,
+                    sid,
+                    agent=pinned or "SLMOrchestrator",
+                    message="On hold — waiting cleanly for the active request in this session to finish first...",
+                )
+                while not acquired:
+                    if pre_ctok.is_cancelled:
+                        cancel_reason = pre_ctok.reason or "Cancelled while queued on hold"
+                        bus.emit(
+                            EventType.RUN_CANCELLED,
+                            run_id,
+                            sid,
+                            reason=cancel_reason,
+                            total_ms=0.0,
+                        )
+                        _RUN_STATE_CACHE[run_id] = {
+                            "status": "cancelled",
+                            "run_id": run_id,
+                            "session_id": sid,
+                            "thoughts": list(recorded_thoughts),
+                            "reasoning": "".join(recorded_reasoning),
+                            "streamed_text": "",
+                            "payload": {
+                                "type": "cancelled",
+                                "event_type": "run_cancelled",
+                                "reason": cancel_reason,
+                                "response": "*(Queued request cancelled before starting)*",
+                                "routed_agent": pinned or "SLMOrchestrator",
+                                "thoughts": list(recorded_thoughts),
+                                "session_id": sid,
+                                "req_id": run_id,
+                                "run_id": run_id,
+                            },
+                        }
+                        return
+                    acquired = sess_lock.acquire(timeout=0.12)
+            else:
+                acquired = True
+
+            if pre_ctok.is_cancelled:
+                cancel_reason = pre_ctok.reason or "Cancelled by user"
+                bus.emit(EventType.RUN_CANCELLED, run_id, sid, reason=cancel_reason, total_ms=0.0)
+                _RUN_STATE_CACHE[run_id] = {
+                    "status": "cancelled",
+                    "run_id": run_id,
+                    "session_id": sid,
+                    "thoughts": list(recorded_thoughts),
+                    "reasoning": "".join(recorded_reasoning),
+                    "streamed_text": "",
+                    "payload": {
+                        "type": "cancelled",
+                        "event_type": "run_cancelled",
+                        "reason": cancel_reason,
+                        "response": "*(Generation stopped by user)*",
+                        "routed_agent": pinned or "SLMOrchestrator",
+                        "thoughts": list(recorded_thoughts),
+                        "session_id": sid,
+                        "req_id": run_id,
+                        "run_id": run_id,
+                    },
+                }
+                return
+
             file_paths = materialize_web_attachments(sid, attachments)
             query = (message or "").strip()
             if not query and file_paths:
@@ -371,14 +688,21 @@ def build_harness_chat_streaming_response(
                 interaction_mode=(interaction_mode or "agent").strip().lower(),
                 clarification_choice=clarification_choice,
                 client_surface=(client_surface or "desktop").strip().lower(),
+                auto_build=bool(auto_build),
+                active_project_dir=active_project_dir,
             )
             outcome_box["outcome"] = outcome
             trace_rec = get_trace_store().get_trace(run_id)
             merged_thoughts = list(recorded_thoughts or _RUN_STATE_CACHE.get(run_id, {}).get("thoughts") or [])
+            merged_reasoning = "".join(recorded_reasoning)
+            final_response_text = str(getattr(outcome, "final_text", "") or "")
+            if not final_response_text.strip() and merged_reasoning.strip():
+                final_response_text = f"### Reasoning\n\n{merged_reasoning.strip()}"
             done_payload = {
                 "type": "cancelled" if getattr(outcome, "cancelled", False) else "done",
                 "event_type": "run_cancelled" if getattr(outcome, "cancelled", False) else "run_completed",
-                "response": str(getattr(outcome, "final_text", "") or ""),
+                "response": final_response_text,
+                "reasoning": merged_reasoning,
                 "routed_agent": str(getattr(outcome, "agent_used", "") or pinned or "SLMOrchestrator"),
                 "thoughts": merged_thoughts,
                 "citations": getattr(outcome, "citations", None) or [],
@@ -400,6 +724,7 @@ def build_harness_chat_streaming_response(
                 "run_id": run_id,
                 "session_id": sid,
                 "thoughts": done_payload["thoughts"],
+                "reasoning": merged_reasoning,
                 "streamed_text": done_payload["response"],
                 "payload": done_payload,
             }
@@ -420,6 +745,12 @@ def build_harness_chat_streaming_response(
                 },
             }
         finally:
+            if acquired:
+                try:
+                    sess_lock.release()
+                except Exception:
+                    pass
+            cancels.remove(run_id)
             try:
                 unsub_recorder()
             except Exception:
@@ -435,6 +766,7 @@ def build_harness_chat_streaming_response(
     async def _sse_gen() -> AsyncIterator[str]:
         all_thoughts: List[str] = []
         streamed_text_parts: List[str] = []
+        reasoning_parts: List[str] = []
         routed_agent = pinned or "SLMOrchestrator"
         cfg = get_config()
 
@@ -529,8 +861,9 @@ def build_harness_chat_streaming_response(
                         )
 
                     elif et == EventType.REASONING_DELTA:
-                        r_txt = str(p.get("text") or "").strip()
+                        r_txt = str(p.get("text") or "")
                         if r_txt:
+                            reasoning_parts.append(r_txt)
                             yield _sse(
                                 {
                                     "type": "reasoning",
@@ -727,12 +1060,16 @@ def build_harness_chat_streaming_response(
                     elif et == EventType.RUN_COMPLETED:
                         trace_rec = get_trace_store().get_trace(run_id)
                         final_txt = str(p.get("final_text") or "".join(streamed_text_parts))
+                        reasoning_txt = "".join(reasoning_parts).strip()
+                        if not final_txt.strip() and reasoning_txt:
+                            final_txt = f"### Reasoning\n\n{reasoning_txt}"
                         routed_agent = str(p.get("agent_used") or routed_agent)
                         yield _sse(
                             {
                                 "type": "done",
                                 "event_type": et.value,
                                 "response": final_txt,
+                                "reasoning": reasoning_txt,
                                 "routed_agent": routed_agent,
                                 "thoughts": all_thoughts,
                                 "citations": p.get("citations") or [],
@@ -755,6 +1092,8 @@ def build_harness_chat_streaming_response(
                 if run_id in _RUN_STATE_CACHE and _RUN_STATE_CACHE[run_id].get("status") == "running":
                     if len(all_thoughts) > len(_RUN_STATE_CACHE[run_id].get("thoughts") or []):
                         _RUN_STATE_CACHE[run_id]["thoughts"] = list(all_thoughts)
+                    if reasoning_parts:
+                        _RUN_STATE_CACHE[run_id]["reasoning"] = "".join(reasoning_parts)
                     if streamed_text_parts:
                         _RUN_STATE_CACHE[run_id]["streamed_text"] = "".join(streamed_text_parts)
                 now_mono = time.monotonic()
@@ -777,6 +1116,8 @@ def build_harness_chat_streaming_response(
                         "run_id": run_id,
                     }
                 )
+            elif run_id in _RUN_STATE_CACHE and _RUN_STATE_CACHE[run_id].get("payload"):
+                yield _sse(_RUN_STATE_CACHE[run_id]["payload"])
         finally:
             # Never cancel the background worker when the window/tab changes or SSE disconnects;
             # let the worker complete and save the turn so the UI can seamlessly resume/poll.
@@ -815,6 +1156,8 @@ class HarnessChatRequest(BaseModel):
     interaction_mode: str = "agent"
     clarification_choice: Optional[str] = None
     client_surface: str = "desktop"
+    auto_build: bool = False
+    active_project_dir: Optional[str] = None
 
 
 class CancelRunRequest(BaseModel):
@@ -936,6 +1279,8 @@ def mount_harness_routes(app: FastAPI) -> None:
             interaction_mode=req.interaction_mode,
             clarification_choice=req.clarification_choice,
             client_surface=req.client_surface,
+            auto_build=req.auto_build,
+            active_project_dir=req.active_project_dir,
         )
 
     @app.post("/api/harness/models/ensure")
@@ -1462,12 +1807,18 @@ def mount_harness_routes(app: FastAPI) -> None:
         texts = [req.input] if isinstance(req.input, str) else list(req.input)
         if req.model in ("mxbai-embed-large-onnx", "minilm-embed-onnx") and req.model in MODEL_CATALOG:
             spec = MODEL_CATALOG[req.model]
-            emb_engine = rt.arena.acquire(spec, rt._load_spec_instance)
-            vecs = emb_engine.embed_batch(texts)
-            used_model = spec.model_id
+            try:
+                emb_engine = rt.arena.acquire(spec, rt._load_spec_instance)
+                vecs = emb_engine.embed_batch(texts)
+                used_model = spec.model_id
+            except Exception:
+                emb_engine = rt.get_embedder()
+                vecs = emb_engine.embed_batch(texts)
+                used_model = emb_engine.spec.model_id
         else:
-            vecs = rt.embed_batch(texts)
-            used_model = get_config().resolve_model_spec("embeddings").model_id
+            emb_engine = rt.get_embedder()
+            vecs = emb_engine.embed_batch(texts)
+            used_model = emb_engine.spec.model_id
         prompt_toks = sum(max(1, len(t) // 4) for t in texts)
         return {
             "object": "list",
@@ -1680,26 +2031,61 @@ def mount_harness_routes(app: FastAPI) -> None:
 
     @app.get("/api/projects/builder/state")
     async def get_project_builder_state() -> Dict[str, Any]:
-        from ..governance.policy import get_folder_permission_manager
+        from ..governance.policy import (
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
         from ..tools.project_builder import LocalProjectBuilder
 
+        from ..tools.app_runner import get_app_runner
+
+        runner = get_app_runner()
         perm_mgr = get_folder_permission_manager()
         active_folder = perm_mgr.get_active_folder() or ""
         active_perm = perm_mgr.check_permission(active_folder, operation="all") if active_folder else {"permitted": False}
         builder = LocalProjectBuilder(workspace_dir=os.path.abspath(get_config().workspace_dir))
         proj_dir, proj_slug, proj_name = builder._find_latest_existing_project(perm_mgr)
         latest_project = None
-        if proj_dir and proj_slug:
+        if proj_dir and proj_slug and not is_inside_slm_engine_folder(proj_dir):
             perm_mgr.register_project_location(proj_slug, proj_dir, proj_name)
+            html_rel, _ = _find_project_html_entry(proj_dir)
             latest_project = {
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": proj_dir,
-                "live_url": f"/projects/{proj_slug}/index.html",
+                "live_url": f"/projects/{proj_slug}/{html_rel or 'index.html'}",
+                "has_html": bool(html_rel),
+                "runtime_status": runner.get_status(proj_dir),
             }
+        active_live_url = latest_project["live_url"] if latest_project else ""
+        active_runtime_status = latest_project.get("runtime_status") if latest_project else None
+        if active_folder and os.path.isdir(active_folder) and not is_inside_slm_engine_folder(active_folder):
+            act_slug = _slugify_folder_name(active_folder)
+            act_name = os.path.basename(os.path.normpath(active_folder)).replace("_", " ").title() or "Workspace"
+            perm_mgr.register_project_location(act_slug, active_folder, act_name)
+            act_html_rel, _ = _find_project_html_entry(active_folder)
+            act_url = f"/projects/{act_slug}/{act_html_rel or 'index.html'}"
+            act_rt = runner.get_status(active_folder)
+            if not active_live_url:
+                active_live_url = act_url
+            if not active_runtime_status:
+                active_runtime_status = act_rt
+            if latest_project is None:
+                latest_project = {
+                    "project_name": act_name,
+                    "project_slug": act_slug,
+                    "project_dir": active_folder,
+                    "live_url": act_url,
+                    "has_html": bool(act_html_rel),
+                    "runtime_status": act_rt,
+                }
         return {
             "status": "ok",
             "active_folder": active_folder,
+            "active_live_url": active_live_url,
+            "runtime_status": active_runtime_status,
+            "default_external_folder": get_default_external_projects_root(),
             "active_permission": active_perm,
             "granted_folders": perm_mgr.list_granted_folders(),
             "latest_project": latest_project,
@@ -1709,7 +2095,11 @@ def mount_harness_routes(app: FastAPI) -> None:
     async def pick_native_project_folder(request: Request) -> Dict[str, Any]:
         import subprocess
         import sys
-        from ..governance.policy import get_folder_permission_manager
+        from ..governance.policy import (
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
 
         perm_mgr = get_folder_permission_manager()
         chosen_path = ""
@@ -1722,7 +2112,7 @@ def mount_harness_routes(app: FastAPI) -> None:
                             "-e",
                             "activate",
                             "-e",
-                            'POSIX path of (choose folder with prompt "Select Workspace Folder Path:")',
+                            'POSIX path of (choose folder with prompt "Select External Workspace Folder Path (Outside SLMAgents):")',
                         ],
                         capture_output=True,
                         text=True,
@@ -1739,6 +2129,14 @@ def mount_harness_routes(app: FastAPI) -> None:
             return {"status": "cancelled", "message": "No folder selected."}
 
         norm_path = perm_mgr.normalize_folder_path(chosen_path)
+        if is_inside_slm_engine_folder(norm_path):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Projects and builds must be created outside the SLMAgents folder. "
+                    f"Please select an external folder (such as '{get_default_external_projects_root()}')."
+                ),
+            )
         perm_info = perm_mgr.check_permission(norm_path, operation="all")
         return {
             "status": "ok",
@@ -1748,7 +2146,11 @@ def mount_harness_routes(app: FastAPI) -> None:
 
     @app.post("/api/projects/builder/browse-dirs")
     async def browse_project_builder_dirs(request: Request) -> Dict[str, Any]:
-        from ..governance.policy import get_folder_permission_manager
+        from ..governance.policy import (
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
 
         try:
             body = await request.json()
@@ -1756,9 +2158,11 @@ def mount_harness_routes(app: FastAPI) -> None:
             body = {}
         raw_path = str(body.get("path") or "").strip()
         home_dir = os.path.expanduser("~")
-        if not raw_path:
+        ext_default = get_default_external_projects_root()
+        if not raw_path or is_inside_slm_engine_folder(raw_path):
+            ext_parent = os.path.dirname(ext_default)
             desktop = os.path.join(home_dir, "Desktop")
-            target_dir = desktop if os.path.isdir(desktop) else home_dir
+            target_dir = ext_parent if os.path.isdir(ext_parent) else (desktop if os.path.isdir(desktop) else home_dir)
         else:
             expanded = os.path.expanduser(raw_path)
             target_dir = os.path.abspath(expanded)
@@ -1768,6 +2172,8 @@ def mount_harness_routes(app: FastAPI) -> None:
                     target_dir = home_dir
                     break
                 target_dir = parent
+            if is_inside_slm_engine_folder(target_dir):
+                target_dir = os.path.dirname(ext_default) if os.path.isdir(os.path.dirname(ext_default)) else home_dir
 
         parent_dir = os.path.dirname(target_dir)
         subdirs: List[Dict[str, str]] = []
@@ -1776,17 +2182,19 @@ def mount_harness_routes(app: FastAPI) -> None:
                 if entry.name.startswith("."):
                     continue
                 try:
-                    if entry.is_dir(follow_symlinks=False):
+                    if entry.is_dir(follow_symlinks=False) and not is_inside_slm_engine_folder(entry.path):
                         subdirs.append({"name": entry.name, "path": entry.path})
                 except OSError:
                     continue
         except OSError:
             pass
 
-        quick_roots = []
+        quick_roots: List[Dict[str, str]] = []
+        if os.path.isdir(ext_default) or os.path.isdir(os.path.dirname(ext_default)):
+            quick_roots.append({"label": "SLMAgents_Projects", "path": ext_default})
         for label, rel in [("Desktop", "Desktop"), ("Documents", "Documents"), ("Downloads", "Downloads"), ("Home (~)", "")]:
             qp = os.path.join(home_dir, rel).rstrip("/") if rel else home_dir
-            if os.path.isdir(qp):
+            if os.path.isdir(qp) and not is_inside_slm_engine_folder(qp):
                 quick_roots.append({"label": label, "path": qp})
 
         perm_mgr = get_folder_permission_manager()
@@ -1802,6 +2210,8 @@ def mount_harness_routes(app: FastAPI) -> None:
 
     @app.post("/api/projects/builder/mkdir")
     async def create_project_builder_dir(request: Request) -> Dict[str, Any]:
+        from ..governance.policy import get_default_external_projects_root, is_inside_slm_engine_folder
+
         try:
             body = await request.json()
         except Exception:
@@ -1811,6 +2221,14 @@ def mount_harness_routes(app: FastAPI) -> None:
         if not folder_name:
             raise HTTPException(status_code=400, detail="folder_name is required")
         new_dir = os.path.abspath(os.path.join(parent_path, folder_name))
+        if is_inside_slm_engine_folder(parent_path) or is_inside_slm_engine_folder(new_dir):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Projects and builds must be created outside the SLMAgents folder. "
+                    f"Please create the folder under '{get_default_external_projects_root()}' or another external path."
+                ),
+            )
         os.makedirs(new_dir, exist_ok=True)
         return {"status": "ok", "folder_path": new_dir}
 
@@ -1830,7 +2248,12 @@ def mount_harness_routes(app: FastAPI) -> None:
 
     @app.post("/api/projects/builder/grant-permission")
     async def grant_project_folder_permission(request: Request) -> Dict[str, Any]:
-        from ..governance.policy import get_folder_permission_manager
+        from ..governance.policy import (
+            SecurityViolationError,
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
 
         try:
             body = await request.json()
@@ -1839,6 +2262,14 @@ def mount_harness_routes(app: FastAPI) -> None:
         folder_path = str(body.get("folder_path") or "").strip()
         if not folder_path:
             raise HTTPException(status_code=400, detail="folder_path is required")
+        if is_inside_slm_engine_folder(folder_path):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Projects and builds must be created outside the SLMAgents folder. "
+                    f"Please choose an external directory such as '{get_default_external_projects_root()}'."
+                ),
+            )
         permissions = body.get("permissions")
         if not isinstance(permissions, dict):
             permissions = {
@@ -1850,14 +2281,17 @@ def mount_harness_routes(app: FastAPI) -> None:
                 "full_access": True,
             }
         perm_mgr = get_folder_permission_manager()
-        granted = perm_mgr.grant_permission(
-            folder_path=folder_path,
-            permissions=permissions,
-            project_name=str(body.get("project_name") or ""),
-            project_slug=str(body.get("project_slug") or ""),
-            set_active=bool(body.get("set_active", True)),
-            create_if_missing=True,
-        )
+        try:
+            granted = perm_mgr.grant_permission(
+                folder_path=folder_path,
+                permissions=permissions,
+                project_name=str(body.get("project_name") or ""),
+                project_slug=str(body.get("project_slug") or ""),
+                set_active=bool(body.get("set_active", True)),
+                create_if_missing=True,
+            )
+        except SecurityViolationError as sec_err:
+            raise HTTPException(status_code=400, detail=str(sec_err)) from sec_err
         return {
             "status": "ok",
             "permission": granted,
@@ -1884,7 +2318,12 @@ def mount_harness_routes(app: FastAPI) -> None:
 
     @app.post("/api/projects/builder/create-project")
     async def create_project_in_chosen_folder(request: Request) -> Dict[str, Any]:
-        from ..governance.policy import get_folder_permission_manager
+        from ..governance.policy import (
+            SecurityViolationError,
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
         from ..tools.project_builder import LocalProjectBuilder
 
         try:
@@ -1902,8 +2341,16 @@ def mount_harness_routes(app: FastAPI) -> None:
         perm_mgr = get_folder_permission_manager()
         ws_dir = os.path.abspath(get_config().workspace_dir)
         target_root = perm_mgr.normalize_folder_path(folder_path) if folder_path else (
-            perm_mgr.get_active_folder() or os.path.join(ws_dir, "projects")
+            perm_mgr.get_active_folder() or get_default_external_projects_root()
         )
+        if is_inside_slm_engine_folder(target_root):
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Projects and builds must be created outside the SLMAgents folder. "
+                    f"Please select an external folder (such as '{get_default_external_projects_root()}')."
+                ),
+            )
 
         perm_check = perm_mgr.check_permission(target_root, operation="all")
         if not perm_check.get("permitted") and not grant_permission:
@@ -1918,24 +2365,27 @@ def mount_harness_routes(app: FastAPI) -> None:
                 ),
             }
 
-        if grant_permission:
-            perm_mgr.grant_permission(
-                folder_path=target_root,
-                permissions=permissions,
-                project_name=project_name,
-                set_active=True,
-                create_if_missing=True,
-            )
+        try:
+            if grant_permission:
+                perm_mgr.grant_permission(
+                    folder_path=target_root,
+                    permissions=permissions,
+                    project_name=project_name,
+                    set_active=True,
+                    create_if_missing=True,
+                )
 
-        builder = LocalProjectBuilder(workspace_dir=ws_dir)
-        outcome = builder.build_project(
-            user_query=project_goal or project_name or "custom project",
-            session_id=session_id,
-            target_folder=target_root,
-            custom_project_name=project_name,
-            grant_permission=True,
-            permissions=permissions,
-        )
+            builder = LocalProjectBuilder(workspace_dir=ws_dir)
+            outcome = builder.build_project(
+                user_query=project_goal or project_name or "custom project",
+                session_id=session_id,
+                target_folder=target_root,
+                custom_project_name=project_name,
+                grant_permission=True,
+                permissions=permissions,
+            )
+        except SecurityViolationError as sec_err:
+            raise HTTPException(status_code=400, detail=str(sec_err)) from sec_err
         return {
             "status": "ok",
             "project_name": outcome.project_name,
@@ -1972,93 +2422,433 @@ def mount_harness_routes(app: FastAPI) -> None:
             command=command,
         )
 
-    _built_engine_cache: Dict[str, tuple[float, Any]] = {}
+    def _resolve_ui_project_target(
+        folder_path: str = "",
+        project_slug: str = "",
+    ) -> tuple[str, str, str, Dict[str, Any]]:
+        from ..governance.policy import (
+            SecurityViolationError,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
+        from ..tools.agentic_architect import AgenticSoftwareArchitect
+        from ..tools.project_builder import LocalProjectBuilder
 
-    @app.post("/api/projects/{project_slug}/action")
-    async def execute_built_project_action(project_slug: str, request: Request) -> Dict[str, Any]:
-        import importlib.util
-        import inspect
-        import sys
-        from ..governance.policy import get_folder_permission_manager
+        perm_mgr = get_folder_permission_manager()
+        ws_dir = os.path.abspath(get_config().workspace_dir)
+        raw_folder = (folder_path or "").strip()
+        raw_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", (project_slug or "").strip())
+
+        if not raw_folder and raw_slug:
+            raw_folder = perm_mgr.resolve_project_dir(raw_slug, default_ws_dir=ws_dir)
+        if not raw_folder:
+            raw_folder, raw_slug_found, _ = LocalProjectBuilder(workspace_dir=ws_dir)._find_latest_existing_project(perm_mgr)
+            if not raw_slug and raw_slug_found:
+                raw_slug = raw_slug_found
+        if not raw_folder:
+            active_fallback = perm_mgr.get_active_folder() or ""
+            if active_fallback and os.path.isdir(active_fallback) and not is_inside_slm_engine_folder(active_fallback):
+                raw_folder = active_fallback
+                if not raw_slug:
+                    raw_slug = _slugify_folder_name(active_fallback)
+
+        if not raw_folder:
+            raise HTTPException(status_code=400, detail="folder_path or project_slug is required")
+        norm_dir = perm_mgr.normalize_folder_path(raw_folder)
+        if is_inside_slm_engine_folder(norm_dir):
+            raise HTTPException(
+                status_code=400,
+                detail="Projects and builds must reside outside the SLMAgents folder.",
+            )
+        if not os.path.isdir(norm_dir):
+            raise HTTPException(status_code=404, detail=f"Project folder not found: {norm_dir}")
+
+        architect = AgenticSoftwareArchitect(workspace_dir=ws_dir)
+        try:
+            _, saved_spec, curated_spec, resolved_slug, proj_name = architect._load_project_spec_context(norm_dir, None)
+        except SecurityViolationError as sec_err:
+            raise HTTPException(status_code=400, detail=str(sec_err)) from sec_err
+        final_slug = raw_slug or resolved_slug
+        perm_mgr.register_project_location(project_slug=final_slug, project_dir=norm_dir, project_name=proj_name)
+        return norm_dir, final_slug, proj_name, {
+            "saved_spec": saved_spec,
+            "curated_spec": curated_spec,
+            "architect": architect,
+        }
+
+    @app.get("/api/projects/builder/live-preview")
+    async def get_project_builder_live_preview(folder_path: str = "", project_slug: str = "") -> Response:
+        """Always serves a live HTML preview for the workspace (real index.html or live workspace console)."""
+        norm_dir, final_slug, proj_name, _ = _resolve_ui_project_target(folder_path=folder_path, project_slug=project_slug)
+        html_rel, _ = _find_project_html_entry(norm_dir)
+        if html_rel:
+            return RedirectResponse(
+                url=f"/projects/{final_slug}/{html_rel}",
+                status_code=307,
+                headers=_NO_CACHE_HEADERS,
+            )
+        snap = _collect_live_workspace_snapshot(norm_dir)
+        return HTMLResponse(
+            content=_render_live_workspace_fallback_html(norm_dir, final_slug, proj_name, snap=snap),
+            headers=_NO_CACHE_HEADERS,
+        )
+
+    @app.get("/api/projects/builder/live-preview-status")
+    async def get_project_builder_live_preview_status(folder_path: str = "", project_slug: str = "") -> Dict[str, Any]:
+        """Reports whether an HTML entry now exists and whether workspace files changed on disk."""
+        norm_dir, final_slug, _, _ = _resolve_ui_project_target(folder_path=folder_path, project_slug=project_slug)
+        snap = _collect_live_workspace_snapshot(norm_dir)
+        html_rel = str(snap.get("html_rel") or "")
+        return {
+            "status": "ok",
+            "project_slug": final_slug,
+            "has_html": bool(html_rel),
+            "html_url": f"/projects/{final_slug}/{html_rel}" if html_rel else "",
+            "signature": snap.get("signature", ""),
+            "files_count": len(snap.get("files") or []),
+        }
+
+    @app.post("/api/projects/builder/inspect-ui")
+    async def inspect_project_builder_ui(request: Request) -> Dict[str, Any]:
+        from ..tools.agentic_architect import find_html_entry_rel
+        from ..verifiers.ui_canvas_critic import inspect_built_app_ui
 
         try:
             body = await request.json()
         except Exception:
             body = {}
+        folder_path = str(body.get("folder_path") or "")
+        project_slug = str(body.get("project_slug") or "")
+        use_vlm = bool(body.get("use_vlm", False))
+        target_score = int(body.get("target_score") or 85)
+        raw_obs = body.get("canvas_observations")
+        canvas_obs = [str(x).strip() for x in raw_obs if str(x).strip()] if isinstance(raw_obs, list) else []
+
+        norm_dir, final_slug, proj_name, ctx = _resolve_ui_project_target(folder_path, project_slug)
+        architect = ctx["architect"]
+        all_files = architect._read_existing_project_files(norm_dir)
+        html_entry = find_html_entry_rel(all_files)
+        if not html_entry:
+            return {
+                "status": "ok",
+                "project_name": proj_name,
+                "project_slug": final_slug,
+                "project_dir": norm_dir,
+                "ui_report": None,
+                "message": "No HTML UI entrypoint found in project.",
+            }
+
+        rep = await asyncio.to_thread(
+            inspect_built_app_ui,
+            project_dir=norm_dir,
+            proj_slug=final_slug,
+            html_entry=html_entry,
+            target_score=target_score,
+            use_vlm=use_vlm,
+            canvas_observations=canvas_obs,
+        )
+        rep_dict = rep.to_dict()
+        screenshot_url = f"/api/projects/{final_slug}/ui-screenshot" if rep_dict.get("screenshot_path") else ""
+        return {
+            "status": "ok",
+            "project_name": proj_name,
+            "project_slug": final_slug,
+            "project_dir": norm_dir,
+            "ui_score": rep.score,
+            "ui_passed": rep.passed,
+            "ui_report": rep_dict,
+            "screenshot_url": screenshot_url,
+        }
+
+    @app.post("/api/projects/builder/improve-ui")
+    async def improve_project_builder_ui(request: Request) -> Dict[str, Any]:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        folder_path = str(body.get("folder_path") or "")
+        project_slug = str(body.get("project_slug") or "")
+        instruction = str(body.get("instruction") or "Check UI on Canvas and self-improve layout, contrast, responsiveness, and runtime behavior until good.")
+        session_id = str(body.get("session_id") or "default")
+        max_iterations = max(1, min(int(body.get("max_iterations") or 3), 5))
+        target_score = max(50, min(int(body.get("target_score") or 85), 98))
+        use_vlm = bool(body.get("use_vlm", False))
+        raw_obs = body.get("canvas_observations")
+        canvas_obs = [str(x).strip() for x in raw_obs if str(x).strip()] if isinstance(raw_obs, list) else []
+
+        norm_dir, final_slug, proj_name, ctx = _resolve_ui_project_target(folder_path, project_slug)
+        architect = ctx["architect"]
+        run_id = f"ui_improve_{uuid.uuid4().hex[:10]}"
+
+        _, arch_res = await asyncio.to_thread(
+            architect.improve_ui_until_good,
+            project_dir=norm_dir,
+            instruction=instruction,
+            canvas_observations=canvas_obs,
+            max_iterations=max_iterations,
+            target_score=target_score,
+            use_vlm=use_vlm,
+            session_id=session_id,
+            run_id=run_id,
+        )
+        so = dict(arch_res.structured_output or {})
+        return {
+            "status": "ok",
+            "project_name": proj_name,
+            "project_slug": final_slug,
+            "project_dir": norm_dir,
+            "markdown_response": arch_res.markdown_response,
+            "structured_output": so,
+            "ui_score": so.get("ui_score"),
+            "ui_passed": so.get("ui_passed"),
+            "ui_report": so.get("ui_report"),
+            "changed_files": so.get("changed_files") or [],
+            "screenshot_url": so.get("ui_screenshot_url") or "",
+        }
+
+    @app.post("/api/projects/builder/run")
+    async def run_project_builder_app(request: Request) -> Dict[str, Any]:
+        from ..governance.policy import get_folder_permission_manager
+        from ..tools.app_runner import get_app_runner
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        folder_path = str(body.get("folder_path") or "")
+        project_slug = str(body.get("project_slug") or "")
+        restart = bool(body.get("restart", True))
+
+        norm_dir, final_slug, proj_name, _ = _resolve_ui_project_target(folder_path, project_slug)
+        get_folder_permission_manager().register_project_location(final_slug, norm_dir, proj_name)
+        rt = await asyncio.to_thread(get_app_runner().start_app, norm_dir, final_slug, restart)
+        html_rel, _ = _find_project_html_entry(norm_dir)
+        return {
+            **rt,
+            "project_name": proj_name,
+            "live_url": f"/projects/{final_slug}/{html_rel or 'index.html'}",
+            "has_html": bool(html_rel),
+        }
+
+    @app.post("/api/projects/builder/stop")
+    async def stop_project_builder_app(request: Request) -> Dict[str, Any]:
+        from ..tools.app_runner import get_app_runner
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        folder_path = str(body.get("folder_path") or "")
+        project_slug = str(body.get("project_slug") or "")
+
+        norm_dir, _, proj_name, _ = _resolve_ui_project_target(folder_path, project_slug)
+        rt = await asyncio.to_thread(get_app_runner().stop_app, norm_dir)
+        return {**rt, "project_name": proj_name}
+
+    @app.post("/api/projects/builder/undo")
+    async def undo_project_builder_edit(request: Request) -> Dict[str, Any]:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        folder_path = str(body.get("folder_path") or "")
+        project_slug = str(body.get("project_slug") or "")
+        session_id = str(body.get("session_id") or "default")
+
+        norm_dir, final_slug, proj_name, ctx = _resolve_ui_project_target(folder_path, project_slug)
+        architect = ctx["architect"]
+        run_id = f"undo_{uuid.uuid4().hex[:10]}"
+
+        _, arch_res = await asyncio.to_thread(
+            architect.undo_last_app_modification,
+            project_dir=norm_dir,
+            session_id=session_id,
+            run_id=run_id,
+        )
+        so = dict(arch_res.structured_output or {})
+        return {
+            "status": "ok",
+            "mode": arch_res.mode,
+            "project_name": proj_name,
+            "project_slug": final_slug,
+            "project_dir": norm_dir,
+            "live_url": so.get("live_url") or "",
+            "restored_files": so.get("restored_files") or [],
+            "changed_files": so.get("changed_files") or [],
+            "files": so.get("files") or [],
+            "tests_run": so.get("tests_run") or 0,
+            "test_passed": bool(so.get("test_passed")),
+            "test_stdout": so.get("test_stdout") or "",
+            "diag_errors": so.get("diag_errors") or [],
+            "markdown_response": arch_res.markdown_response,
+            "structured_output": so,
+        }
+
+    @app.get("/api/projects/builder/run-status")
+    async def get_project_builder_run_status(folder_path: str = "", project_slug: str = "") -> Dict[str, Any]:
+        from ..governance.policy import get_folder_permission_manager, is_inside_slm_engine_folder
+        from ..tools.app_runner import get_app_runner
+        from ..tools.project_builder import LocalProjectBuilder
+
+        norm_dir = ""
+        final_slug = ""
+        proj_name = ""
+        try:
+            norm_dir, final_slug, proj_name, _ = _resolve_ui_project_target(folder_path, project_slug)
+        except HTTPException:
+            perm_mgr = get_folder_permission_manager()
+            builder = LocalProjectBuilder(workspace_dir=os.path.abspath(get_config().workspace_dir))
+            norm_dir, final_slug, proj_name = builder._find_latest_existing_project(perm_mgr)
+
+        if not norm_dir or is_inside_slm_engine_folder(norm_dir) or not os.path.isdir(norm_dir):
+            return {"status": "ok", "running": False, "project_dir": "", "project_slug": "", "logs": ""}
+
+        rt = get_app_runner().get_status(norm_dir)
+        return {"status": "ok", "project_name": proj_name or final_slug.replace("_", " ").title(), **rt}
+
+    def _extract_project_slug_from_request(request: Request) -> str:
+        from ..governance.policy import get_folder_permission_manager
+
+        hdr_slug = (request.headers.get("X-Project-Slug") or request.query_params.get("project_slug") or "").strip()
+        if hdr_slug:
+            return re.sub(r"[^A-Za-z0-9_.\-]", "", hdr_slug)
+        ref = request.headers.get("Referer") or request.headers.get("Origin") or ""
+        m_ref = re.search(r"/projects/([A-Za-z0-9_.\-]+)(?:/|$|\?)", ref)
+        if m_ref:
+            return re.sub(r"[^A-Za-z0-9_.\-]", "", m_ref.group(1))
+        perm_mgr = get_folder_permission_manager()
+        active_dir = perm_mgr.get_active_folder() or ""
+        if active_dir and any(
+            os.path.isfile(os.path.join(active_dir, fn)) for fn in ("engine.py", "server.py", "app.py", "main.py")
+        ):
+            spec_path = os.path.join(active_dir, ".slm_project_spec.json")
+            if os.path.isfile(spec_path):
+                try:
+                    import json as _json
+                    with open(spec_path, "r", encoding="utf-8") as sf:
+                        sd = _json.load(sf)
+                    if sd.get("project_slug"):
+                        return re.sub(r"[^A-Za-z0-9_.\-]", "", str(sd["project_slug"]))
+                except Exception:
+                    pass
+            return re.sub(r"[^A-Za-z0-9_.\-]", "", os.path.basename(active_dir))
+        return ""
+
+    async def _run_built_project_action(clean_slug: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        from ..governance.policy import get_folder_permission_manager, is_inside_slm_engine_folder
+        from ..tools.app_runner import get_app_runner
+
+        if not clean_slug:
+            raise HTTPException(status_code=404, detail="No target built project identified for action execution.")
+
+        ws_dir = os.path.abspath(get_config().workspace_dir)
+        proj_root = get_folder_permission_manager().resolve_project_dir(clean_slug, default_ws_dir=ws_dir)
+        if is_inside_slm_engine_folder(proj_root) or not os.path.isdir(proj_root):
+            raise HTTPException(status_code=404, detail=f"Project folder not found: {clean_slug}")
+
+        res = await asyncio.to_thread(get_app_runner().execute_action, proj_root, clean_slug, body or {})
+        if res is None:
+            raise HTTPException(status_code=404, detail=f"Project engine or server action handler not found: {clean_slug}")
+        return res
+
+    @app.post("/api/projects/{project_slug}/action")
+    async def execute_built_project_action(project_slug: str, request: Request) -> Dict[str, Any]:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
+        return await _run_built_project_action(clean_slug, body if isinstance(body, dict) else {})
+
+    @app.post("/api/action")
+    async def proxy_built_project_root_action(request: Request) -> Dict[str, Any]:
+        """Referer/active-project-aware fallback so built UI scripts calling `/api/action` work inside Canvas Preview."""
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        clean_slug = _extract_project_slug_from_request(request)
+        return await _run_built_project_action(clean_slug, body if isinstance(body, dict) else {})
+
+    async def _handle_project_file_parse_request(request: Request, clean_slug: str = "") -> Dict[str, Any]:
+        from ..tools.universal_file_ingestor import handle_builtin_file_parse_payload, parse_uploaded_file_bytes
+
+        ctype = (request.headers.get("content-type") or "").lower()
+        if "multipart/form-data" in ctype:
+            form = await request.form()
+            up_file = form.get("file") or next((v for v in form.values() if hasattr(v, "read")), None)
+            if up_file is None or not hasattr(up_file, "read"):
+                raise HTTPException(status_code=400, detail="No file part provided in multipart upload.")
+            raw_bytes = await up_file.read()
+            fname = getattr(up_file, "filename", "uploaded_file") or "uploaded_file"
+            f_mime = getattr(up_file, "content_type", "") or ""
+            return await asyncio.to_thread(parse_uploaded_file_bytes, fname, raw_bytes, f_mime)
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        payload.setdefault("action", "parse_file")
+        parsed = await asyncio.to_thread(handle_builtin_file_parse_payload, payload)
+        if parsed is None:
+            raise HTTPException(status_code=400, detail="Invalid file parse payload; include `filename` and `content_base64`.")
+        return parsed
+
+    @app.post("/api/projects/{project_slug}/parse_file")
+    @app.post("/api/projects/{project_slug}/upload")
+    async def parse_built_project_file(project_slug: str, request: Request) -> Dict[str, Any]:
+        clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
+        return await _handle_project_file_parse_request(request, clean_slug=clean_slug)
+
+    @app.post("/api/parse_file")
+    @app.post("/api/upload")
+    async def proxy_built_project_parse_file(request: Request) -> Dict[str, Any]:
+        clean_slug = _extract_project_slug_from_request(request)
+        return await _handle_project_file_parse_request(request, clean_slug=clean_slug)
+
+    @app.get("/api/health")
+    async def proxy_built_project_health(request: Request) -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "service": "slm_agents_project_proxy",
+            "project_slug": _extract_project_slug_from_request(request),
+        }
+
+    @app.get("/api/projects/{project_slug}/ui-screenshot")
+    async def get_built_project_ui_screenshot(project_slug: str) -> FileResponse:
+        from ..governance.policy import get_folder_permission_manager
+
         clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
         ws_dir = os.path.abspath(get_config().workspace_dir)
         proj_root = get_folder_permission_manager().resolve_project_dir(clean_slug, default_ws_dir=ws_dir)
-        engine_path = os.path.join(proj_root, "engine.py")
-        if not os.path.isfile(engine_path):
-            raise HTTPException(status_code=404, detail=f"Project engine not found: {clean_slug}")
-
-        mtime = os.path.getmtime(engine_path)
-        cached = _built_engine_cache.get(engine_path)
-        if cached and cached[0] == mtime:
-            handler_target = cached[1]
-            if callable(getattr(handler_target, "handle_action", None)):
-                return await asyncio.to_thread(handler_target.handle_action, body)
-            if callable(handler_target):
-                return await asyncio.to_thread(handler_target, body)
-
-        mod_name = f"built_proj_{clean_slug}_engine"
-        spec = importlib.util.spec_from_file_location(mod_name, engine_path)
-        if spec and spec.loader:
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules[mod_name] = mod
-            added_sys_path = False
-            if proj_root not in sys.path:
-                sys.path.insert(0, proj_root)
-                added_sys_path = True
-            try:
-                spec.loader.exec_module(mod)
-            finally:
-                if added_sys_path and proj_root in sys.path:
-                    try:
-                        sys.path.remove(proj_root)
-                    except ValueError:
-                        pass
-
-            # Dynamically discover any domain-named Engine/Service class synthesized by the SLM exposing `handle_action`
-            candidate_classes = []
-            for attr_name, attr_obj in inspect.getmembers(mod, inspect.isclass):
-                if getattr(attr_obj, "__module__", "") != mod_name:
-                    continue
-                if callable(getattr(attr_obj, "handle_action", None)):
-                    priority = 0 if attr_name.lower().endswith(("engine", "service", "controller", "app")) else 1
-                    candidate_classes.append((priority, attr_name, attr_obj))
-            candidate_classes.sort(key=lambda item: (item[0], item[1]))
-
-            for _, _, cls_obj in candidate_classes:
-                try:
-                    inst = cls_obj()
-                except TypeError:
-                    try:
-                        inst = cls_obj(proj_root)
-                    except Exception:
-                        continue
-                if callable(getattr(inst, "handle_action", None)):
-                    _built_engine_cache[engine_path] = (mtime, inst)
-                    return await asyncio.to_thread(inst.handle_action, body)
-
-            mod_fn = getattr(mod, "handle_action", None)
-            if callable(mod_fn):
-                _built_engine_cache[engine_path] = (mtime, mod_fn)
-                return await asyncio.to_thread(mod_fn, body)
-
-        raise HTTPException(status_code=500, detail=f"Unable to execute engine for {clean_slug}")
+        shot_path = os.path.abspath(os.path.join(proj_root, ".slm_ui_preview.png"))
+        if not os.path.isfile(shot_path):
+            raise HTTPException(status_code=404, detail=f"UI screenshot not found for project: {clean_slug}")
+        return FileResponse(shot_path, media_type="image/png", headers=_NO_CACHE_HEADERS)
 
     @app.get("/projects/{project_slug}")
     @app.get("/projects/{project_slug}/{file_path:path}")
-    async def serve_built_project_file(project_slug: str, file_path: str = "index.html") -> FileResponse:
-        from ..governance.policy import get_folder_permission_manager
+    async def serve_built_project_file(project_slug: str, file_path: str = "index.html") -> Response:
+        from ..governance.policy import get_folder_permission_manager, is_inside_slm_engine_folder
 
         clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
         rel = (file_path or "index.html").strip("/") or "index.html"
         ws_dir = os.path.abspath(get_config().workspace_dir)
         proj_root = get_folder_permission_manager().resolve_project_dir(clean_slug, default_ws_dir=ws_dir)
         target = os.path.abspath(os.path.join(proj_root, rel))
+        if (not target.startswith(proj_root) or not os.path.isfile(target)) and rel == "index.html" and os.path.isdir(proj_root):
+            _, nested_html = _find_project_html_entry(proj_root)
+            if nested_html:
+                target = nested_html
+        if (not target.startswith(proj_root) or not os.path.isfile(target)) and rel == "index.html":
+            if os.path.isdir(proj_root) and not is_inside_slm_engine_folder(proj_root):
+                proj_name = clean_slug.replace("_", " ").title() or "Workspace"
+                return HTMLResponse(
+                    content=_render_live_workspace_fallback_html(proj_root, clean_slug, proj_name),
+                    headers=_NO_CACHE_HEADERS,
+                )
         if not target.startswith(proj_root) or not os.path.isfile(target):
             raise HTTPException(status_code=404, detail=f"Project file not found: {clean_slug}/{rel}")
-        return FileResponse(target)
+        return FileResponse(target, headers=_NO_CACHE_HEADERS)
 

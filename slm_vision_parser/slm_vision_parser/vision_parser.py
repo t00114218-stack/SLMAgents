@@ -104,8 +104,9 @@ class SLMVisionParser:
         except Exception:
             pass
 
-        image = Image.open(image_path).convert("RGB")
-        return f"[Image Analysis ({os.path.basename(image_path)}, {image.size[0]}x{image.size[1]}) complete]"
+        with Image.open(image_path) as raw_img:
+            sz = raw_img.size
+        return f"[Image Analysis ({os.path.basename(image_path)}, {sz[0]}x{sz[1]}) complete]"
 
     def extract_text_ocr(self, image_path: str) -> str:
         return self.parse_image(image_path=image_path, task="<OCR>")

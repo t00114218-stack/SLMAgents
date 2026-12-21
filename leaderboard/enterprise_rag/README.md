@@ -152,6 +152,5 @@ leaderboard/enterprise_rag/
 ## 📬 Contact & Citation
 
 - **Maintainer:** SLMAgents Core Team
-- **Contact Email:** [suryaprakash.c.v@gmail.com](mailto:suryaprakash.c.v@gmail.com)
 - **Repository:** [https://github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
 - **Live Demo:** [https://huggingface.co/spaces/spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents)

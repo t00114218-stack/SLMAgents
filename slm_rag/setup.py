@@ -6,9 +6,9 @@ setup(
     description="A lightweight, CPU-optimized RAG library powered by a local Small Language Model (SLM)",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",
-    author="Suryaprakash CV",
-    author_email="suryaprakash.c.v@gmail.com",
-    url="https://github.com/SuryaprakashCV/SLM-RAG",
+    author="SLMAgents Core Team",
+    author_email="maintainers@slmagents.org",
+    url="https://github.com/t00114218-stack/SLMAgents",
     packages=["slm_rag"],
     include_package_data=True,
     install_requires=[

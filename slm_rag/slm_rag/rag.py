@@ -268,8 +268,8 @@ class SLMRag:
                 selected_chunks = [chunks[i] for i in sorted(expanded_indices)]
                 formatted_chunks = "\n\n".join([chunk.strip() for chunk in selected_chunks if chunk.strip()])
             
-        # Universal context-grounded reasoning prompt
-        system_prompt = (
+        # Universal context-grounded reasoning prompt (preserve caller override if given)
+        system_prompt = system_prompt or (
             "You are an expert AI assistant specialized in document and data analysis.\n"
             "Answer the user's question accurately, concisely, and completely based strictly on the provided context.\n"
             "Include specific figures, amounts, facts, dates, and direct conclusions without repetitive boilerplate."
@@ -295,6 +295,29 @@ class SLMRag:
             f"Question: {question}<|im_end|>\n"
         )
         
+        # Deterministic BM25 extractive fallback if no local LLM is initialized
+        if self.model is None or self.tokenizer is None:
+            q_words = [w.lower() for w in re.findall(r"\b\w+\b", question or "") if len(w) > 2]
+            sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", formatted_chunks) if s.strip()]
+            scored_sents = []
+            for idx, s in enumerate(sents):
+                sl = s.lower()
+                hits = sum(1 for w in q_words if w in sl)
+                scored_sents.append((hits, -idx, s))
+            scored_sents.sort(reverse=True)
+            best = [s for hits, _, s in scored_sents[:3] if hits > 0] or sents[:2]
+            extractive = " ".join(best).strip() or "Unable to find relevant information in the provided document."
+            if token_callback:
+                try:
+                    token_callback(extractive)
+                except Exception:
+                    pass
+            if stream:
+                def _fallback_stream():
+                    yield extractive
+                return _fallback_stream()
+            return extractive
+
         if stream:
             def generator_fn():
                 nonlocal prompt

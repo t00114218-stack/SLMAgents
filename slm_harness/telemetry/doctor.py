@@ -129,10 +129,12 @@ def run_doctor(config: Optional[HarnessConfig] = None) -> Dict[str, Any]:
 
     models_report: List[Dict[str, Any]] = []
     ready_count = 0
+    rt_probe = get_runtime()
     for mid, spec in MODEL_CATALOG.items():
         apath = spec.abs_path(cfg.models_dir)
         exists = os.path.exists(apath)
-        if exists:
+        is_ready = rt_probe._is_model_on_disk(spec)
+        if is_ready:
             ready_count += 1
         models_report.append(
             {
@@ -142,7 +144,7 @@ def run_doctor(config: Optional[HarnessConfig] = None) -> Dict[str, Any]:
                 "quantization": spec.quantization,
                 "est_ram_mb": spec.est_ram_mb,
                 "disk_mb": _dir_or_file_size_mb(apath) if exists else 0.0,
-                "ready": exists,
+                "ready": is_ready,
                 "path": apath,
             }
         )

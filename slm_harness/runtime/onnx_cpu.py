@@ -263,9 +263,22 @@ class IncrementalStreamSplitter:
         if len(self._buffer) <= holdback:
             return []
 
-        emit_part = self._buffer[:-holdback]
-        self._buffer = self._buffer[-holdback:]
-        events.extend(self._consume_tags(emit_part, flush=False))
+        cut = len(self._buffer) - holdback
+        # Never slice across `<think>` or `</think>` — advance `cut` past any complete tag crossing it
+        changed = True
+        while changed:
+            changed = False
+            for tag in ("<think>", "</think>"):
+                search_start = max(0, cut - len(tag) + 1)
+                idx = self._buffer.find(tag, search_start, min(len(self._buffer), cut + len(tag)))
+                if idx != -1 and idx < cut < idx + len(tag):
+                    cut = idx + len(tag)
+                    changed = True
+
+        emit_part = self._buffer[:cut]
+        self._buffer = self._buffer[cut:]
+        if emit_part:
+            events.extend(self._consume_tags(emit_part, flush=False))
         return events
 
     def flush(self) -> List[Tuple[str, str]]:
@@ -362,20 +375,38 @@ class ONNXCPUBackend:
         tok_path = os.path.join(self.model_dir, "tokenizer.json")
         self.tokenizer = Tokenizer.from_file(tok_path)
 
-        # Discover model-specific EOS IDs from config.json if present
+        # Discover model-specific EOS IDs and KV head dimensions from config.json / genai_config.json
         self.eos_token_ids: Set[int] = set(DEFAULT_EOS_IDS)
-        cfg_json_path = os.path.join(self.model_dir, "config.json")
-        if os.path.isfile(cfg_json_path):
-            try:
-                with open(cfg_json_path, "r", encoding="utf-8") as f:
-                    mcfg = json.load(f)
-                eos_val = mcfg.get("eos_token_id")
-                if isinstance(eos_val, int):
-                    self.eos_token_ids.add(eos_val)
-                elif isinstance(eos_val, list):
-                    self.eos_token_ids.update(int(x) for x in eos_val if isinstance(x, int))
-            except Exception:
-                pass
+        kv_head_dim: Optional[int] = None
+        kv_num_heads: Optional[int] = None
+        for cfg_name in ("genai_config.json", "config.json"):
+            cfg_json_path = os.path.join(self.model_dir, cfg_name)
+            if os.path.isfile(cfg_json_path):
+                try:
+                    with open(cfg_json_path, "r", encoding="utf-8") as f:
+                        mcfg = json.load(f)
+                    model_block = mcfg.get("model", mcfg) if isinstance(mcfg, dict) else {}
+                    dec_block = model_block.get("decoder", model_block) if isinstance(model_block, dict) else {}
+                    eos_val = model_block.get("eos_token_id", mcfg.get("eos_token_id"))
+                    if isinstance(eos_val, int):
+                        self.eos_token_ids.add(eos_val)
+                    elif isinstance(eos_val, list):
+                        self.eos_token_ids.update(int(x) for x in eos_val if isinstance(x, int))
+                    if kv_head_dim is None:
+                        hs = dec_block.get("head_size") or dec_block.get("head_dim")
+                        if isinstance(hs, int) and hs > 0:
+                            kv_head_dim = hs
+                        else:
+                            hid = dec_block.get("hidden_size")
+                            nheads = dec_block.get("num_attention_heads")
+                            if isinstance(hid, int) and isinstance(nheads, int) and nheads > 0:
+                                kv_head_dim = hid // nheads
+                    if kv_num_heads is None:
+                        nkv = dec_block.get("num_key_value_heads") or dec_block.get("num_attention_heads")
+                        if isinstance(nkv, int) and nkv > 0:
+                            kv_num_heads = nkv
+                except Exception:
+                    pass
 
         # Introspect exact ONNX tensor signatures
         self.inputs_meta = self.dec_sess.get_inputs()
@@ -395,10 +426,22 @@ class ONNXCPUBackend:
         for inp in self.inputs_meta:
             if inp.name in ("input_ids", "inputs_embeds", "attention_mask", "position_ids", "num_logits_to_keep"):
                 continue
-            shape = tuple(
-                int(d) if isinstance(d, int) else (0 if "sequence" in str(d).lower() or "past" in str(d).lower() else 1)
-                for d in inp.shape
-            )
+            dims: List[int] = []
+            rank = len(inp.shape)
+            for ax, d in enumerate(inp.shape):
+                if isinstance(d, int):
+                    dims.append(int(d))
+                else:
+                    dl = str(d).lower()
+                    if "sequence" in dl or "past" in dl:
+                        dims.append(0)
+                    elif ("kv_cache_dim" in dl or "head_size" in dl or "head_dim" in dl or (rank == 4 and ax == 3)) and kv_head_dim:
+                        dims.append(int(kv_head_dim))
+                    elif ("kv_head" in dl or "num_key_value" in dl) and kv_num_heads:
+                        dims.append(int(kv_num_heads))
+                    else:
+                        dims.append(1)
+            shape = tuple(dims)
             t_str = str(inp.type).lower()
             if "int64" in t_str:
                 dt = np.int64
@@ -426,9 +469,9 @@ class ONNXCPUBackend:
         def _has_weights(path: str) -> bool:
             if not os.path.isfile(path):
                 return False
-            ext_data = path + "_data"
-            if os.path.isfile(ext_data):
-                return os.path.getsize(ext_data) > 5 * 1024 * 1024
+            for ext_data in (path + "_data", path + ".data"):
+                if os.path.isfile(ext_data):
+                    return os.path.getsize(ext_data) > 5 * 1024 * 1024
             return os.path.getsize(path) > 5 * 1024 * 1024
 
         dec_candidates = [
@@ -538,11 +581,15 @@ class ONNXCPUBackend:
         )
 
         input_ids: List[int] = list(self.tokenizer.encode(prompt_str).ids)
-        max_ctx = max(512, self.config.context_window)
-        if len(input_ids) > max_ctx - 64:
-            # Middle-out emergency safety slice preserving system head + latest query tail
-            keep_head = min(384, len(input_ids) // 3)
-            keep_tail = (max_ctx - 64) - keep_head
+        spec_ctx = int(getattr(self.spec, "context_length", self.config.context_window) or self.config.context_window)
+        max_ctx = max(512, min(self.config.context_window, spec_ctx))
+        output_reserve = max(256, min(int(req.max_tokens) // 2, 768))
+        if max_ctx <= output_reserve + 128:
+            output_reserve = max(64, max_ctx // 4)
+        if len(input_ids) > max_ctx - output_reserve:
+            # Middle-out emergency safety slice preserving system head + latest query tail + output headroom
+            keep_head = min(384, (max_ctx - output_reserve) // 3)
+            keep_tail = (max_ctx - output_reserve) - keep_head
             input_ids = input_ids[:keep_head] + input_ids[-keep_tail:]
 
         prompt_len = len(input_ids)
@@ -550,7 +597,7 @@ class ONNXCPUBackend:
             input_ids = [151644]
             prompt_len = 1
 
-        max_new = max(1, min(req.max_tokens, max_ctx - prompt_len + 64))
+        max_new = max(1, min(req.max_tokens, max_ctx - prompt_len - 4))
         chunk_sz = max(512, int(self.config.prefill_chunk_size))
 
         enum_masker: Optional[ONNXPrefixEnumMasker] = None
@@ -610,14 +657,19 @@ class ONNXCPUBackend:
             prev_decoded = ""
             finish_reason = "length"
             t_decode_start = time.perf_counter()
-            hard_limit = max_new + 96
+            hard_limit = min(max_new + 128, max(max_new, max_ctx - prompt_len - 4))
             step_idx = 0
 
             while step_idx < hard_limit:
                 if step_idx >= max_new:
                     in_code = prev_decoded.count("```") % 2 == 1
-                    stripped_tail = prev_decoded.rstrip(" ")
-                    at_boundary = bool(stripped_tail) and stripped_tail[-1] in (".", "!", "?", "\n", "`", ")")
+                    stripped_tail = prev_decoded.rstrip()
+                    is_num_prefix = len(stripped_tail) >= 2 and stripped_tail[-1] == "." and stripped_tail[-2].isdigit()
+                    at_boundary = (
+                        bool(stripped_tail)
+                        and stripped_tail[-1] in (".", "!", "?")
+                        and not is_num_prefix
+                    )
                     if not in_code and at_boundary:
                         break
                 if req.cancel_token:
@@ -720,9 +772,13 @@ class ONNXCPUBackend:
             )
 
     def generate(self, req: GenerationRequest) -> GenerationResult:
+        from ..verifiers.stream_guard import StreamDegenerationGuard
+
         t0 = time.perf_counter()
         content_parts: List[str] = []
         reasoning_parts: List[str] = []
+        content_guard = StreamDegenerationGuard()
+        reason_guard = StreamDegenerationGuard()
         prompt_toks = 0
         comp_toks = 0
         ttft = 0.0
@@ -730,25 +786,44 @@ class ONNXCPUBackend:
         finish = "stop"
 
         for ch in self.stream(req):
+            if ch.prompt_tokens:
+                prompt_toks = ch.prompt_tokens
+            if ch.completion_tokens:
+                comp_toks = ch.completion_tokens
+            if ch.ttft_ms:
+                ttft = ch.ttft_ms
+            if ch.tok_per_sec:
+                tps = ch.tok_per_sec
             if ch.kind == "token":
                 content_parts.append(ch.text)
+                if req.grammar is None and content_guard.push(ch.text):
+                    finish = "degeneration_guard"
+                    break
             elif ch.kind == "reasoning":
                 reasoning_parts.append(ch.text)
+                if reason_guard.push(ch.text):
+                    finish = "degeneration_guard"
+                    break
             elif ch.kind == "done":
-                prompt_toks = ch.prompt_tokens
-                comp_toks = ch.completion_tokens
-                ttft = ch.ttft_ms
-                tps = ch.tok_per_sec
                 finish = ch.finish_reason
 
-        raw_text = "".join(content_parts).strip()
+        raw_text = (
+            content_guard.clean_text().strip()
+            if content_guard.triggered
+            else "".join(content_parts).strip()
+        )
         extra_thought, clean_text = strip_thinking_blocks(raw_text)
+        base_reasoning = (
+            reason_guard.clean_text().strip()
+            if reason_guard.triggered
+            else "".join(reasoning_parts).strip()
+        )
         if extra_thought:
-            reasoning_parts.append(extra_thought)
+            base_reasoning = (f"{base_reasoning}\n{extra_thought}").strip()
 
         return GenerationResult(
             text=clean_text,
-            reasoning="".join(reasoning_parts).strip(),
+            reasoning=base_reasoning,
             prompt_tokens=prompt_toks,
             completion_tokens=comp_toks,
             ttft_ms=ttft,

@@ -1,0 +1,525 @@
+\documentclass[11pt,a4paper]{article}
+
+% Toggle \anonymoustrue for double-blind conference submission; \anonymousfalse for arXiv / camera-ready.
+\newif\ifanonymous
+\anonymousfalse
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\emergencystretch=1.8em
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[hypertexnames=false]{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=blue!55!black,
+  urlcolor=blue!55!black
+}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\title{Hierarchical Sentence and Word-Offset Pointer Networks for\\Extractive Retrieval-Augmented Question Answering}
+
+\ifanonymous
+\author{
+  Anonymous Author(s)\\
+  \small Paper under double-blind review
+}
+\else
+\author{
+  Suryaprakash C V\\
+  Independent Researcher, Bengaluru, India\\
+  \small \texttt{suryaprakash.c.v@gmail.com} \quad ORCID: \href{https://orcid.org/0009-0004-3816-4286}{0009-0004-3816-4286}
+}
+\fi
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In enterprise and regulated question answering over policy manuals, tariff schedules, clinical protocols, and statutory disclosures, the retrieved passages constitute a closed evidentiary record in which every required threshold, condition, checklist item, and qualifying exception already appears verbatim. Standard post-retrieval pipelines nevertheless process this candidate text through two computationally expensive stages: a pairwise cross-encoder reranker that scores passages independently, repeating query encoding across candidates while severing list headers, anaphoric continuations, and contrastive exception clauses; and an open-vocabulary causal language model that projects hidden states over tens of thousands of tokens at each decoding step solely to reproduce text already present in the input buffer. We introduce the Hierarchical Sentence-Pointer Network (HSPNet), a four-level pointer-offset architecture decoupled from upstream retrieval that replaces both pairwise reranking and open-vocabulary generation. HSPNet packs the query and multiple candidate sentences into shared cross-attention windows with masked span-attention pooling and a focal recall gate (Level~1); models cross-document dependencies without chunk-order positional encodings via an intra-document cohesion graph and a six-class answerability head (Level~2); autoregressively decodes an ordered sequence of sentence indices under lower-bounded log-odds calibration and bidirectional discourse closure (Level~3); and predicts sub-sentence word-offset boundaries and inter-span discourse joiners for either verbatim sentence assembly or closed-lexicon grammatical realization (Level~4). We establish formal guarantees on closed-world literal grounding, document-permutation equivariance, and finite termination of discourse closure, and detail HSPNet's hard-negative sequence-corruption curriculum objective and four-graph dynamic-axis INT8 ONNX compilation for multi-core CPU execution.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Retrieval-Augmented Generation (RAG) was originally introduced for open-domain knowledge-intensive tasks in which a parametric sequence-to-sequence model blends retrieved text with internal world knowledge to compose free-form answers~\cite{lewis2020rag}. Production deployments in regulated sectors such as retail banking, insurance underwriting, taxation, healthcare administration, and statutory compliance operate under a stricter evidentiary constraint. In these settings, the retrieved document pool is the sole authoritative specification of domain rules. Substituting a rate from an adjacent account tier, fabricating a grace period when a queried product does not exist, or omitting a qualifying exception sentence is not a minor stylistic variation; it is a factual and regulatory error~\cite{ji2023hallucination}.
+
+When the ground-truth answer is wholly determined by spans already present in a retrieved candidate sentence pool $\mathcal{S} = \{s_0, s_1, \dots, s_{K-1}\}$, the standard two-stage post-retrieval stack (a pairwise cross-encoder reranker~\cite{nogueira2019passage} followed by an autoregressive causal language model) introduces three structural mismatches between task structure and model parameterization.
+
+First, open-vocabulary autoregressive decoding parameterizes output generation over an unconstrained token vocabulary $\mathcal{V}$ ($|\mathcal{V}| \approx 3.2\times 10^4$ to $1.3\times 10^5$):
+\begin{equation}
+\label{eq:open_vocab}
+P_{\text{gen}}(w_1, \dots, w_{T_{\text{out}}} \mid q, \mathcal{S}) = \prod_{t=1}^{T_{\text{out}}} \mathrm{Softmax}_{\mathcal{V}}\!\left(W_{\text{vocab}}\, h_t^{\text{dec}}\right)_{w_t}.
+\end{equation}
+At every step $t$, non-zero probability mass is assigned across the entire vocabulary rather than restricted to tokens attested in $\mathcal{S}$. Whenever pretraining priors conflict with an unusual institutional threshold, a newly amended effective date, or a query referencing a non-existent product tier, the decoder can emit unattested numerals or interpolate values across neighboring rows. At the same time, generating $T_{\text{out}}$ tokens sequentially requires $T_{\text{out}}$ memory-bandwidth-bound matrix-vector sweeps through billions of weights simply to transcribe and connect phrases already resident in the input context, while paraphrasing destroys exact character-offset provenance back to the governing clause.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Illustrative excerpt from a fixed-deposit policy schedule demonstrating local discourse dependencies across five consecutive sentences. Independent pairwise scoring assigns high relevance to $s_{14}$ and $s_{29}$ while under-ranking zero-overlap child clauses ($s_{15}, s_{16}$) and low-overlap legal exceptions ($s_{30}$).}
+\label{tab:discourse_example}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clp{8.8cm}l@{}}
+\toprule
+\textbf{ID} & \textbf{Role $r_i$} & \textbf{Candidate Sentence Text in Retrieved Passage} & \textbf{Discourse Edge} \\
+\midrule
+$s_{14}$ & \textsc{Header} & Higher tax deduction at a penal rate of 20\% applies in the following scenarios for interest paid or credited: & $\varnothing$ \\
+$s_{15}$ & \textsc{Bullet} & (a) Absence of a valid Permanent Account Number (PAN) on the customer profile. & $\text{hdr}(s_{15}) = 14$ \\
+$s_{16}$ & \textsc{Bullet} & (b) An inoperative PAN that has not been linked with Aadhaar within the statutory deadline. & $\text{hdr}(s_{16}) = 14$ \\
+\addlinespace[3pt]
+$s_{29}$ & \textsc{Normal} & Premature liquidation of a domestic term deposit attracts a penal interest reduction of 1.00\% below the contracted card rate. & $\varnothing$ \\
+$s_{30}$ & \textsc{Exception} & However, senior citizen deposits closed prematurely for documented medical emergencies carry nil premature withdrawal penalty. & $\text{mod}(s_{30}) = 29$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Second, pairwise cross-encoder rerankers score each candidate $s_i \in \mathcal{S}$ via an isolated forward pass over $\texttt{[CLS]}\; q\; \texttt{[SEP]}\; s_i\; \texttt{[SEP]}$. Computationally, this re-encodes the query tokens $K$ separate times across $K$ unshared invocations, creating substantial latency on CPUs when $K$ spans several hundred sentences across retrieved chunks. Structurally, scoring sentences in isolation severs local discourse relations that carry legal meaning. As illustrated in Table~\ref{tab:discourse_example}, regulatory prose frequently expresses rules across coupled sentence groups: a colon-terminated list header ($s_{14}$) introduces child items ($s_{15}, s_{16}$) that share almost no lexical tokens with a query about \emph{``when 20\% penal tax deduction applies''}; and a base penalty clause ($s_{29}$) is immediately qualified by a contrastive exception ($s_{30}$). Pairwise scoring retains $s_{14}$ while dropping $s_{15}$ and $s_{16}$, or retains $s_{29}$ while truncating $s_{30}$, inverting the true policy answer.
+
+Third, classical single-span extractive reading comprehension~\cite{rajpurkar2018squad2} and unordered top-$k$ sentence extraction are inadequate replacements. Real enterprise questions routinely require multi-sentence composition across distinct sections and tables, coherent procedural or logical ordering (general rule $\to$ enumerated conditions $\to$ exception), explicit abstention when a queried statutory form or product tier is absent, and sub-sentence cleanup of linearized table wrappers, echoed FAQ prompts, and administrative boilerplate.
+
+In this paper, we formulate post-retrieval grounded answering as hierarchical pointer-offset prediction rather than open-vocabulary token generation. To address these structural limitations, we propose the \textbf{Hierarchical Sentence-Pointer Network (HSPNet)}, a four-level architecture decoupled from upstream indexing that maps a query and $K$ candidate sentences directly to an answerability verdict, an ordered sequence of sentence identifiers, and exact sub-sentence word-offset spans. Specifically, this work makes four technical contributions:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Multi-Sentence Window Packing and Discourse-Enriched Span Pooling:} We replace $\mathcal{O}(K)$ isolated cross-encoder invocations with packed query-conditioned windows (\S\ref{sec:level1}) combined with schema-preserving table linearization, unit-typed numeric interval features, and a five-role local discourse dependency graph (\S\ref{sec:stage0}).
+  \item \textbf{Order-Invariant Cross-Document Graph and Discourse-Closed Pointer Decoding:} We eliminate cross-chunk positional embeddings in a global sentence graph biased only by learned intra-document cohesion (\S\ref{sec:level2}), preventing middle-context positional degradation~\cite{liu2024lost}, and pair a causal sentence-ID pointer decoder with lower-bounded log-odds sub-query calibration and a deterministic fixed-point discourse closure operator (\S\ref{sec:level3}).
+  \item \textbf{Sub-Sentence Word-Offset Extraction and Closed-Lexicon Realization:} We introduce a multiplicative query-conditioned token-boundary and joiner pointer (\S\ref{sec:level4}) that enables switchable \emph{Sentence Mode} (ordered verbatim sentences) and \emph{Offset Mode} (concise grammatical prose assembled strictly from source substrings and a finite function-word lexicon), establishing formal guarantees on zero extrinsic literal introduction and document-permutation equivariance (\S\ref{sec:theory}).
+  \item \textbf{Sequence-Corruption Curriculum and Four-Graph Dynamic INT8 Compilation:} We formulate a three-stage training curriculum incorporating a listwise sequence-corruption margin objective (\S\ref{sec:training}) alongside a dynamic-shape four-graph per-channel INT8 ONNX compilation strategy tailored for commodity multi-core CPUs without GPU accelerators (\S\ref{sec:deployment}).
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Pointer Networks and Copy Mechanisms}
+Pointer Networks~\cite{vinyals2015pointer} introduced content-based attention mechanisms as variable-size output dictionaries whose support scales with the input sequence length, enabling combinatorial sequence prediction over input elements. In text summarization and reading comprehension, Pointer-Generator Networks~\cite{see2017get} interpolated between copying input words via attention and generating from a fixed vocabulary. HSPNet differs fundamentally from hybrid copy-generate decoders: rather than mixing open-vocabulary token probabilities with token-level copy gates at every output word, HSPNet disables open-vocabulary token generation altogether, operating hierarchically at the sentence-index level (Level~3) and sub-sentence token-boundary level (Level~4).
+
+\subsection{Extractive Question Answering and Sentence Selection}
+Span-extractive reading comprehension benchmarks such as SQuAD~2.0~\cite{rajpurkar2018squad2} established joint prediction of contiguous $[u^*, v^*]$ token boundaries alongside explicit abstention on unanswerable questions, while HotpotQA~\cite{yang2018hotpotqa} highlighted multi-hop supporting-sentence selection across multiple documents. Classical multi-hop extractors typically predict binary supporting-fact masks paired with a single short entity span, whereas transformer-based extractive summarizers such as BertSum~\cite{liu2019bertsum} score sentence salience without enforcing fine-grained statutory exception completeness or sub-sentence span trimming. HSPNet generalizes extractive answering to ordered, variable-length multi-sentence trajectories across scattered tables and sections and stitches extracted sub-sentence spans into cohesive prose.
+
+\subsection{Passage Reranking and Long-Context Positional Bias in RAG}
+Modern retrieval pipelines combine lexical scoring such as BM25~\cite{robertson2009bm25} with dense bi-encoders~\cite{karpukhin2020dpr}, followed by BERT-family pairwise cross-encoder rerankers~\cite{nogueira2019passage} and generative readers such as RAG~\cite{lewis2020rag} or Fusion-in-Decoder (FiD)~\cite{izacard2021fid}. While FiD encodes passages independently in an encoder before cross-attending in a generative decoder, it still relies on autoregressive vocabulary decoding and loses exact character-offset provenance. Moreover, concatenating many retrieved chunks into long-context decoders induces strong non-uniform positional sensitivity, degrading utilization of evidence placed in the middle of the context window~\cite{liu2024lost}. HSPNet avoids both $\mathcal{O}(K)$ isolated query re-encoding and chunk-order positional decay by combining packed local windows with a permutation-equivariant cross-document graph.
+
+\section{Problem Formulation and Dual-Mode Output Contract}
+\label{sec:formulation}
+
+HSPNet operates strictly downstream of candidate retrieval. An external search layer (such as a dense vector index, a sparse lexical index, or a structured document store) supplies an ordered or unordered pool of $K$ candidate sentences $\mathcal{S} = \{s_0, s_1, \dots, s_{K-1}\}$ across $P$ retrieved passages ($1 \le P \le K$). Each sentence $s_i \in \mathcal{S}$ carries its character string, its parent passage identifier $p_i \in \{0, \dots, P-1\}$, its zero-based intra-passage sentence offset $d_i \in \mathbb{N}_0$, and an optional section heading $b_i$.
+
+Given a current user query $q$, an optional bounded conversation history $\mathcal{C} = \{(u_1, a_1),\allowbreak \dots,\allowbreak (u_H, a_H)\}$, an optional operational directive string $\psi$ (specifying output mode, conciseness budget, list formatting, or strict compliance coupling), and the candidate pool $\mathcal{S}$, the model predicts a four-tuple $\mathcal{O} = (v, \pi, \Omega, A)$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Answerability Verdict:} $v \in \mathcal{V}_{\text{verd}}$, where $\mathcal{V}_{\text{verd}} = \{\textsc{Direct},\allowbreak \textsc{Yes},\allowbreak \textsc{No},\allowbreak \textsc{Conditional},\allowbreak \textsc{Partial},\allowbreak \textsc{Unanswerable}\}$, distinguishing direct factual answers, polar confirmations or negations, conditionally qualified answers, partially covered multi-part queries, and queries unsupported by $\mathcal{S}$.
+  \item \textbf{Ordered Sentence-Index Sequence:} $\pi = (y_1, y_2, \dots, y_m)$ over $y_t \in \{0, \dots, K-1\}$, subject to non-repetition ($y_a \neq y_b$ for $a \neq b$), bounded length $0 \le m \le T_{\max}$, and abstention consistency ($m = 0 \iff v = \textsc{Unanswerable}$).
+  \item \textbf{Sub-Sentence Offset and Joiner Sequence:} $\Omega = \{(c_t^{\text{start}}, c_t^{\text{end}}, w_t^{\text{start}}, w_t^{\text{end}}, j_t)\}_{t=1}^{m}$, where $0 \le c_t^{\text{start}} < c_t^{\text{end}} \le |s_{y_t}|$ specifies a contiguous character interval inside $s_{y_t}$, $[w_t^{\text{start}}, w_t^{\text{end}})$ specifies the corresponding whitespace-delimited word interval over $\mathrm{words}(s_{y_t})$, and $j_t \in \mathcal{J} = \{\text{``\texttt{. }''}, \text{``\texttt{: }''}, \text{``\texttt{, }''}, \text{``\texttt{; }''}, \text{``\texttt{, and }''}\}$ specifies the inter-span punctuation/conjunction joiner.
+  \item \textbf{Realized Grounded Answer} $A$, deterministic under two caller-selectable modes:
+  \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+    \item \emph{Sentence Mode} ($\texttt{mode} = \texttt{"sentence"}$): maps $\pi$ directly to the ordered full sentences $(s_{y_1}, \dots, s_{y_m})$ after stripping synthetic internal section brackets, preserving verbatim regulatory wording.
+    \item \emph{Offset Mode} ($\texttt{mode} = \texttt{"offset"}$): extracts the sub-sentence character slices $s_{y_t}[c_t^{\text{start}} : c_t^{\text{end}})$, removes cross-chunk redundant clauses, and realizes grammatical prose using predicted joiners $j_t$ and a finite closed grammatical connector lexicon $\mathcal{L}_{\text{gram}}$.
+  \end{itemize}
+\end{enumerate}
+
+\section{Pre-Neural Discourse Graph and Candidate Pre-Selection}
+\label{sec:stage0}
+
+Enterprise documents interleave prose paragraphs, nested bullet hierarchies, Q\&A entries, and multi-column tabular schedules. Naive newline or period splitting fractures statutory citations and destroys tabular row-column bindings before neural encoding begins. HSPNet applies a deterministic pre-neural layer to construct a structured candidate graph.
+
+\subsection{Schema-Preserving Table Linearization and Abbreviation-Safe Splitting}
+Prior to sentence segmentation, structured multi-column tables are linearized row-by-row so that each row becomes a self-contained, pointer-addressable statement without losing column headers. Given a table with section caption $C$, column headers $(H_0, H_1, \dots, H_{J-1})$, and data row $(v_0, v_1, \dots, v_{J-1})$, the segmenter binds the primary row identifier $v_0$ to each non-empty attribute cell:
+\begin{equation}
+\label{eq:table_lin}
+\mathrm{LinRow}(C, H, v) = \text{``Under } C\text{, for } H_0 \text{ `} v_0 \text{', the } H_1 \text{ is } v_1\text{; \dots; the } H_{J-1} \text{ is } v_{J-1}\text{.''}
+\end{equation}
+Single-column checklists are linearized analogously as \emph{``Under $C$, $H_0$: $v_0$.''} Subsequent sentence boundary detection protects domain abbreviations (\texttt{Rs.}, \texttt{Dr.}, \texttt{Sr.No.}, \texttt{w.e.f.}, \texttt{p.a.}, \texttt{u/s.}, \texttt{Sec.}, \texttt{viz.}, \texttt{i.e.}, \texttt{e.g.}), decimal numerals, and single-letter initials before splitting on sentence-terminal punctuation and structural list boundaries. Short sub-labels inside worked numerical illustrations (such as \texttt{Delay:} or \texttt{Impact:}) are retained inline with their parent example rather than misclassified as standalone list headers.
+
+\subsection{Five-Role Local Discourse Dependency Graph}
+Every candidate sentence $s_i \in \mathcal{S}$, whether produced by the built-in segmenter or supplied pre-segmented by an external caller, is assigned a discrete structural role
+\begin{equation}
+r_i \in \{\textsc{Normal}=0,\; \textsc{Header}=1,\; \textsc{Bullet}=2,\; \textsc{Exception}=3,\; \textsc{Pronoun}=4\}
+\end{equation}
+and connected within its source passage $p_i$ via two directed edge sets forming $G_{\text{disc}} = (\mathcal{S}, E_{\text{hdr}}, E_{\text{mod}})$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Header--Child Edges ($E_{\text{hdr}}$):} Sentences ending in a colon or matching list-introducing cues (\emph{``in the following scenarios''}, \emph{``documents required''}, \emph{``as follows''}) receive role $r_i = \textsc{Header}$. Subsequent bulleted, numbered, or short noun-phrase items ($\ge 2$ words, up to a bounded local horizon within the same passage before the next terminal prose paragraph) receive $r_j = \textsc{Bullet}$ and a directed parent pointer $\mathrm{hdr}(s_j) = i$.
+  \item \textbf{Rule--Qualifier Edges ($E_{\text{mod}}$):} Sentences opening with contrastive or conditional legal markers (\emph{However, Provided that, Subject to, Except, Unless, Notwithstanding}) receive $r_j = \textsc{Exception}$ and a modifier pointer $\mathrm{mod}(s_j) = j - 1$ when $p_{j-1} = p_j$. Sentences opening with unresolved third-person demonstratives or anaphors (\emph{It, They, These, This, Such, As mentioned above}) receive $r_j = \textsc{Pronoun}$.
+\end{enumerate}
+
+\subsection{Unit-Typed Numeric Interval Alignment}
+Dense embeddings frequently map adjacent numerical fee or eligibility tiers to nearly identical vectors (for example, conflating loans \emph{``up to 2 lakhs''} with \emph{``above 2 lakhs and up to 10 lakhs''}). HSPNet parses localized South Asian and international numeric expressions (\texttt{2,00,000}, \texttt{lakh/lac} $= 10^5$, \texttt{crore/cr} $= 10^7$, percentages, day/month/year tenures, and age thresholds) into unit-typed scalar quantities for both $(q, \psi)$ and each sentence $s_i$. Evaluating extracted query quantities against interval predicates (\emph{between $a$ and $b$}, \emph{up to / maximum $b$}, \emph{above / exceeding / minimum $a$}) in $s_i$ yields a four-state alignment feature:
+\begin{equation}
+n_i \in \{\textsc{None}=0,\; \textsc{InRange}=1,\; \textsc{BelowMin}=2,\; \textsc{AboveMax}=3\}.
+\end{equation}
+
+\subsection{Entity/Statutory Precondition Guard and Decomposed Sub-Query Pre-Selection}
+When $K$ exceeds the single-pass neural candidate budget $K_{\text{neural}}$ (for instance, $K \in [500, 2{,}000]$ sentences pooled from dozens of retrieved documents), HSPNet executes a fast lexical-structural pre-selector (Stage~0) prior to Level~1:
+
+\paragraph{Explicit Identifier Precondition Guard.}
+If $q$ explicitly conditions on a whitespace-bounded quoted product/fee identifier (excluding contractions and possessives) or a numbered statutory form or section (\texttt{Form <ID>}, \texttt{Section <ID>}, supporting slash-grouped citations such as \texttt{Form 131 / 168}), Stage~0 checks whether the normalized identifier occurs anywhere in $\mathcal{S}$. When an explicitly queried identifier is completely absent from $\mathcal{S}$, no subset of $\mathcal{S}$ can truthfully answer the query without cross-entity substitution; HSPNet immediately terminates with $v = \textsc{Unanswerable}$ and $\pi = \emptyset$.
+
+\paragraph{Compound Sub-Query BM25F Interleaving.}
+Enterprise queries frequently combine two or more distinct sub-questions connected by interrogative clauses (e.g., \emph{``What are the quarterly interest payout dates, and what minimum balance applies across account tiers?''}). Under single-query lexical pre-selection, whichever sub-question exhibits higher term frequency dominates the top-$K_{\text{neural}}$ cut. Stage~0 splits compound queries at interrogative conjunction boundaries into sub-queries $\{q^{(1)}, \dots, q^{(S)}\}$, unwraps synthetic table prefixes from $s_i$ so repeated table captions do not inflate term saturation, expands domain abbreviations and synonyms (\texttt{min/minimum}, \texttt{max/maximum}, \texttt{premature/foreclosure}, \texttt{senior/elderly}), and scores $\mathcal{S}$ via BM25F~\cite{robertson2009bm25} augmented by numeric-interval bonuses ($\textsc{InRange}$) and Q\&A heading-to-answer adjacency transfer. Top candidates from each sub-query $q^{(s)}$ are round-robin interleaved with the global ranking while deduplicating identical unwrapped table rows and pulling in coupled discourse neighbors via $E_{\text{hdr}}$ and $E_{\text{mod}}$. Each surviving active sentence $s_{i_k}$ ($k \in \{0, \dots, K'-1\}$, $K' \le K_{\text{neural}}$) retains its normalized Stage-0 lexical score $\tilde{b}_k \in [0, 1]$ and sub-query top-hit flag $\tau_k \in \{0, 1\}$.
+
+\section{Four-Level Pointer-Offset Architecture}
+\label{sec:architecture}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  node distance=0.42cm and 0.4cm,
+  stage/.style={draw=black!75, rounded corners=3pt, thick, fill=gray!6, align=center, minimum width=14.6cm, inner sep=5pt},
+  modebox/.style={draw=black!75, rounded corners=3pt, semithick, fill=white, align=center, minimum width=7.0cm, inner sep=5pt},
+  arr/.style={-{Stealth[length=2.3mm,width=1.7mm]}, thick, draw=black!80}
+]
+  \node[stage, fill=white] (in) {\textbf{Inputs:} Query $q$, History $\mathcal{C}$, Directives $\psi$, Retrieved Candidate Pool $\mathcal{S} = \{s_0, \dots, s_{K-1}\}$ (Decoupled Upstream Search)};
+  \node[stage, below=of in] (s0) {\textbf{Pre-Neural Stage 0 (\S\ref{sec:stage0}):} Schema-Preserving Table Linearization $\cdot$ 5-Role Discourse Graph $G_{\text{disc}}=(\mathcal{S}, E_{\text{hdr}}, E_{\text{mod}})$\\Unit-Typed Numeric Interval State $n_i$ $\cdot$ Entity/Statutory Precondition Guard $\cdot$ Decomposed Sub-Query BM25F ($K' \le K_{\text{neural}}$)};
+  \node[stage, below=of s0] (l1) {\textbf{Level 1: Query-Conditioned Multi-Sentence Window Encoder (\S\ref{sec:level1})}\\Packed Windows $[W \times L_{\max}]$ $\to$ Bidirectional Transformer $\to$ Masked Span Pooling + $(E_{\text{role}}, E_{\text{pos}}, E_{\text{num}})$ $\to$ Focal Recall Gate $g_k$};
+  \node[stage, below=of l1] (l2) {\textbf{Level 2: Permutation-Equivariant Cross-Document Sentence Graph (\S\ref{sec:level2})}\\Nodes $[q_{\text{glob}}, e_{\texttt{STOP}}, h_{k_1}^{(1)}, \dots, h_{k_M}^{(1)}]$ $\to$ $L_g$-Layer Graph Transformer with Intra-Doc Bias $\beta_h S$ $\to$ Memory $\mathcal{M}$ \& 6-Class Verdict $z^{\text{verd}}$};
+  \node[stage, below=of l2] (l3) {\textbf{Level 3: Causal Pointer-Set Decoder \& Discourse Closure (\S\ref{sec:level3})}\\$L_d$-Layer Pointer Decoder over $\mathcal{M}$ + Lower-Bounded Log-Odds Sub-Query Calibration + Fixed-Point Closure $\mathrm{Close}_{G_{\text{disc}}}(\pi)$};
+  \node[stage, below=of l3] (l4) {\textbf{Level 4: Sub-Sentence Word-Offset \& Joiner Pointer (\S\ref{sec:level4})}\\Multiplicative Query--Token Fusion $[U_t ; \mathbf{1}q_{\text{glob}}^{\top} ; U_t \odot \mathbf{1}q_{\text{glob}}^{\top}]$ $\to$ Joint Upper-Triangular Span $(u_t^*, v_t^*)$ \& 5-Class Joiner $j_t$};
+
+  \node[modebox, below=0.48cm of l4, xshift=-3.8cm] (msent) {\textbf{Sentence Mode ($\texttt{mode="sentence"}$)}\\Ordered Verbatim Sentences $(s_{y_1}, \dots, s_{y_m})$\\{\scriptsize (Skips Level-4 ONNX Graph Execution)}};
+  \node[modebox, below=0.48cm of l4, xshift=3.8cm] (moff) {\textbf{Offset Mode ($\texttt{mode="offset"}$)}\\Exact Slices $s_{y_t}[c_t^{\text{start}}:c_t^{\text{end}})$ + Closed Lexicon $\mathcal{L}_{\text{gram}}$\\{\scriptsize (Word Offsets $[w_t^{\text{start}}, w_t^{\text{end}})$ \& Char Provenance)}};
+
+  \draw[arr] (in) -- (s0);
+  \draw[arr] (s0) -- (l1);
+  \draw[arr] (l1) -- (l2);
+  \draw[arr] (l2) -- (l3);
+  \draw[arr] (l3) -- (l4);
+  \draw[arr] ([xshift=-3.8cm]l4.south) -- (msent.north);
+  \draw[arr] ([xshift=3.8cm]l4.south) -- (moff.north);
+\end{tikzpicture}%
+}
+\caption{Overview of the four-level HSPNet architecture. Upstream candidate retrieval is decoupled from the pointer hierarchy. In \emph{Sentence Mode}, inference terminates directly after Level~3 discourse closure without invoking the Level-4 ONNX graph.}
+\label{fig:architecture}
+\end{figure}
+
+Figure~\ref{fig:architecture} depicts the four neural levels operating over the active candidate set $\mathcal{S}_{\text{act}} = \{s_{i_0}, \dots, s_{i_{K'-1}}\}$, with shared model hidden dimension $D$.
+
+\subsection{Level 1: Packed Multi-Sentence Window Encoding and Span Pooling}
+\label{sec:level1}
+
+Instead of encoding $(q, s_{i_k})$ in $K'$ separate passes, Level~1 amortizes query encoding across packed multi-sentence windows. We format the query prefix
+\begin{equation}
+P(q, \mathcal{C}, \psi) = \texttt{[CLS]} \; [\text{Directives: } \psi] \;\Vert\; [\text{History: } \mathcal{C}] \;\Vert\; \text{Question: } q \; \texttt{[SEP]},
+\end{equation}
+allocating up to $\lfloor L_{\max}/3 \rfloor$ tokens to the prefix ($L_{\max} = 512$), and pack consecutive tokenized sentences from $\mathcal{S}_{\text{act}}$ into the remaining window capacity until full, opening a new prefixed window only on overflow. Across typical CPU workloads ($K' \in [16, 32]$), this packs all active candidates into $W \in \{1, 2, 3\}$ windows rather than $K'$ separate sequences, while allowing adjacent intra-passage sentences to attend to one another's tokens directly.
+
+For each active sentence $k \in \{0, \dots, K'-1\}$, let $w(k) \in \{0, \dots, W-1\}$ denote its host window index and let $M_{k,\ell} \in \{0, 1\}$ ($\ell \in \{0, \dots, L-1\}$) denote its binary token-span indicator inside window $w(k)$. A bidirectional Transformer encoder maps the batch of $W$ windows to contextual token representations $H \in \mathbb{R}^{W \times L \times D}$ (linearly projected to $D$ when initialized from a wider pretrained encoder backbone). Writing $T_k = H_{w(k)} \in \mathbb{R}^{L \times D}$ and $c_k = H_{w(k),0} \in \mathbb{R}^{D}$ for the host window's token states and $\texttt{[CLS]}$ vector, Level~1 computes masked span-attention weights and pooled sentence vectors:
+\begin{equation}
+\label{eq:span_pool}
+\alpha_{k,\ell} = \frac{M_{k,\ell}\exp(w_s^{\top} T_{k,\ell})}{\sum_{\ell'=0}^{L-1} M_{k,\ell'}\exp(w_s^{\top} T_{k,\ell'}) + \epsilon}, \qquad p_k = \sum_{\ell=0}^{L-1} \alpha_{k,\ell}\, T_{k,\ell} \in \mathbb{R}^{D}.
+\end{equation}
+Each pooled representation is enriched with learned lookup embeddings for its five-class discourse role $r_k$, clipped intra-passage position $\min(d_k, 63)$, and four-state numeric alignment $n_k$:
+\begin{equation}
+h_k^{(1)} = \mathrm{LayerNorm}\!\left(p_k + E_{\text{role}}(r_k) + E_{\text{pos}}(\min(d_k, 63)) + E_{\text{num}}(n_k)\right) \in \mathbb{R}^{D}.
+\end{equation}
+A two-layer GELU recall gate scores $[h_k^{(1)} \,;\, c_k] \in \mathbb{R}^{2D}$ to produce gate log-odds $z_k^{\text{gate}} \in \mathbb{R}$ and recall probability $g_k = \sigma(z_k^{\text{gate}})$, yielding a gate-weighted global query summary:
+\begin{equation}
+z_k^{\text{gate}} = W_2\,\mathrm{GELU}\!\left(W_1\,[h_k^{(1)} \,;\, c_k] + b_1\right) + b_2, \qquad q_{\text{glob}} = \frac{\sum_{k=0}^{K'-1} g_k\, c_k}{\sum_{k=0}^{K'-1} g_k + \epsilon} \in \mathbb{R}^{D}.
+\end{equation}
+
+\subsection{Level 2: Permutation-Equivariant Cross-Document Graph and Verdict Head}
+\label{sec:level2}
+
+Candidates exceeding a calibrated gate floor, together with their direct discourse neighbors in $G_{\text{disc}}$ and Stage-0 sub-query top hits, are retained up to $M \le M_{\max}$ slots, indexed by $\mathcal{I} = (k_1, \dots, k_M)$. (If $\max_k g_k$ and content-word coverage both fall below minimum grounding thresholds, inference abstains early with $v = \textsc{Unanswerable}$.) Level~2 prepends a query node and a dedicated learned $\texttt{[STOP]}$ node to form the initial graph matrix:
+\begin{equation}
+X^{(0)} = \left[\, q_{\text{glob}} + b_q \;;\; e_{\texttt{STOP}} \;;\; h_{k_1}^{(1)} \;;\; \dots \;;\; h_{k_M}^{(1)} \,\right] \in \mathbb{R}^{(2+M) \times D}.
+\end{equation}
+
+To prevent document-order bias across retrieved chunks, Level~2 adds \emph{no cross-chunk positional embeddings} to $X^{(0)}$. Instead, structural locality is injected solely through a symmetric binary intra-document adjacency matrix $S \in \{0, 1\}^{(2+M) \times (2+M)}$, defined by $S_{2+a,\, 2+b} = \mathbb{I}[p_{k_a} = p_{k_b}]$ for candidate pairs $a, b \in \{1, \dots, M\}$ and $0$ on all rows and columns involving the query or $\texttt{[STOP]}$ nodes. Across $L_g = 4$ Pre-LN bidirectional multi-head self-attention layers ($H = 8$ heads, head width $d_h = D/H$), head $h$ computes:
+\begin{equation}
+\label{eq:level2_attn}
+\mathrm{Attn}_h(Q_h, K_h, V_h) = \mathrm{Softmax}\!\left(\frac{Q_h K_h^{\top}}{\sqrt{d_h}} + \beta_h\, S\right) V_h,
+\end{equation}
+where $\beta \in \mathbb{R}^{H}$ is a learned per-head scalar cohesion bias allowing specific heads to specialize in intra-passage context aggregation while other heads compare competing passages globally. Letting $X^{(L_g)} = [q_{\text{out}} \,;\, m_{\texttt{STOP}} \,;\, m_1 \,;\, \dots \,;\, m_M]$ denote the final LayerNorm-stabilized node states, Level~2 outputs the pointer memory bank $\mathcal{M} = [m_{\texttt{STOP}}, m_1, \dots, m_M] \in \mathbb{R}^{(M+1) \times D}$ (with slot $0$ reserved for termination), initial decoder state $u_0 = q_{\text{out}}$, and six-class verdict logits:
+\begin{equation}
+z^{\text{verd}} = W_{v,2}\,\mathrm{GELU}\!\left(W_{v,1}\,[q_{\text{out}} \,;\, \max_{j=1..M} m_j] + b_{v,1}\right) + b_{v,2} \in \mathbb{R}^{6}.
+\end{equation}
+
+\subsection{Level 3: Causal Pointer-Set Decoding and Fixed-Point Discourse Closure}
+\label{sec:level3}
+
+When $\arg\max_c z_c^{\text{verd}} \neq \textsc{Unanswerable}$, Level~3 decodes an ordered non-repeating trajectory over $\mathcal{M}$ using an $L_d = 2$ layer Pre-LN causal Transformer decoder. At step $t \in \{0, \dots, T_{\max}-1\}$, the decoder attends causally over step inputs $(u_0, \dots, u_t)$, where $u_t = \mathcal{M}_{\hat{y}_t} + E_{\text{step}}(t)$ for $t \ge 1$, cross-attends to $\mathcal{M}$, and emits bilinear pointer logits from decoder output $d_t \in \mathbb{R}^{D}$:
+\begin{equation}
+z_{t,j}^{\text{ptr}} = \frac{(W_{\text{ptr},q}\, d_t)^{\top} (W_{\text{ptr},k}\, \mathcal{M}_j)}{\sqrt{D}}, \qquad j \in \{0, 1, \dots, M\}.
+\end{equation}
+
+\paragraph{Lower-Bounded Log-Odds Sub-Query Calibration.}
+Within a shared Level-1 cross-attention window, a high-salience sentence answering primary sub-query $q^{(1)}$ often depresses the gate score $g_{k_j}$ of a valid sentence answering secondary sub-query $q^{(2)}$ into the lower tail ($g_{k_j} < 0.05$), where raw log-odds $z_{k_j}^{\text{gate}} = \log(g_{k_j}/(1-g_{k_j}))$ become strongly negative and overwhelm Level-3 transition scores. We therefore clamp gate log-odds from below at $\tau_{\min} = -2.2$, setting $\tilde{z}_j^{\text{gate}} = \max(z_{k_j}^{\text{gate}}, \tau_{\min})$, and combine log-odds scores in two phases. At lead step $t = 0$, scoring relies strictly on neural pointer and clamped gate evidence:
+\begin{equation}
+s_{0,j} = \lambda_{\text{ptr}}\, z_{0,j}^{\text{ptr}} + \lambda_{\text{gate}}\, \tilde{z}_j^{\text{gate}}, \qquad j \in \{1, \dots, M\}.
+\end{equation}
+At continuation steps $t \ge 1$, let $\mathcal{Q}(x)$ denote the set of suffix-normalized content-word unigrams and adjacent content-word bigrams in text $x$ (including bigrams ensures multi-word domain compounds remain distinguishable even when individual constituent words appear separately in earlier picks). Writing $\mathcal{C}_t = \bigcup_{\tau=1}^{t} \mathcal{Q}(s_{k_{\hat{y}_\tau}})$ for query features already covered prior to step $t$, the uncovered query-feature overlap of candidate $j$ is $\Delta_{t,j} = |(\mathcal{Q}(q) \cap \mathcal{Q}(s_{k_j})) \setminus \mathcal{C}_t|$. Candidates covering novel query features receive bounded Stage-0 lexical and coverage support:
+\begin{equation}
+\label{eq:poe_step}
+s_{t,j} = \lambda_{\text{ptr}}\, z_{t,j}^{\text{ptr}} + \lambda_{\text{gate}}\, \tilde{z}_j^{\text{gate}} + \mathbb{I}[\Delta_{t,j} > 0]\left(\lambda_{\text{bm25}}\, \tilde{b}_{k_j} + \omega_{t,j}\min(8, \Delta_{t,j})\right),
+\end{equation}
+where $\omega_{t,j}$ upweights Stage-0 sub-query top hits ($\tau_{k_j} = 1$). Termination ($j = 0$) is temporarily masked at step $t \ge 1$ whenever an unblocked candidate satisfies $\Delta_{t,j} > 0$, clears the minimum gate floor, and introduces at least $30\%$ novel content stems relative to already selected sentences.
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.96\textwidth}{\small
+\textbf{Algorithm 1:} HSPNet Post-Retrieval Pointer-Offset Inference\\[3pt]
+\textbf{Input:} Query $q$, history $\mathcal{C}$, directives $\psi$, candidate pool $\mathcal{S} = \{s_0, \dots, s_{K-1}\}$, $\texttt{mode} \in \{\texttt{"sentence"}, \texttt{"offset"}\}$.\\
+\textbf{Output:} Verdict $v$, ordered indices $\pi$, span metadata $\Omega$, grounded answer $A$.
+\begin{enumerate}[leftmargin=1.8em,itemsep=1.5pt,topsep=3pt]
+  \item Annotate $\mathcal{S}$ with 5-role discourse graph $G_{\text{disc}} = (\mathcal{S}, E_{\text{hdr}}, E_{\text{mod}})$ and unit-typed interval states $\{n_i\}_{i=0}^{K-1}$.
+  \item \textbf{if} ExplicitIdentifierGuard$(q, \mathcal{S}) = \textsc{Missing}$ \textbf{then return} $(\textsc{Unanswerable}, \emptyset, \emptyset, \varnothing)$.
+  \item Select active subset $\mathcal{S}_{\text{act}}$ ($K' \le K_{\text{neural}}$) with scores $\{\tilde{b}_k, \tau_k\}$ via decomposed sub-query BM25F (\S\ref{sec:stage0}).
+  \item Pack $(q, \mathcal{C}, \psi, \mathcal{S}_{\text{act}})$ into $W$ windows; run \textbf{Level-1 ONNX} to obtain $\{h_k^{(1)}, z_k^{\text{gate}}, g_k, U_k\}$ and $q_{\text{glob}}$.
+  \item Filter top-$M$ gated and discourse-coupled candidates $\mathcal{I} = (k_1, \dots, k_M)$; construct intra-doc matrix $S$.
+  \item Run \textbf{Level-2 ONNX} on $(X^{(0)}, S)$ to obtain memory $\mathcal{M} = [m_{\texttt{STOP}}, m_1, \dots, m_M]$, $u_0$, and verdict $v = \arg\max z^{\text{verd}}$.
+  \item \textbf{if} $v = \textsc{Unanswerable}$ \textbf{or} GroundingFloorCheck$(\{g_k\}, q, \mathcal{S}_{\text{act}}) = \textsc{Fail}$ \textbf{then return} $(\textsc{Unanswerable}, \emptyset, \emptyset, \varnothing)$.
+  \item Initialize $\pi \leftarrow [\,]$, blocked mask $B \leftarrow \{0\}$ (masking $\texttt{[STOP]}$ at $t=0$).
+  \item \textbf{for} $t = 0, \dots, T_{\max}-1$ \textbf{do}
+  \item \hspace{1.2em} Run \textbf{Level-3 ONNX} step $t$ to compute $z_{t,0..M}^{\text{ptr}}$; compute calibrated scores $s_{t,j}$ via Eq.~\eqref{eq:poe_step} for $j \notin B$.
+  \item \hspace{1.2em} Choose $\hat{y}_{t+1} = \arg\max_{j} s_{t,j}$; \textbf{if} $\hat{y}_{t+1} = 0$ ($\texttt{[STOP]}$) \textbf{then break}.
+  \item \hspace{1.2em} Append global sentence ID $y_{t+1} = i_{k_{\hat{y}_{t+1}}}$ to $\pi$; add $\hat{y}_{t+1}$ and lexically/numerically subsumed slots to $B$.
+  \item \textbf{end for}
+  \item Apply two-pass fixed-point discourse closure $\pi \leftarrow \mathrm{Close}_{G_{\text{disc}}}(\pi)$ (\S\ref{sec:level3}).
+  \item \textbf{if} $\texttt{mode} = \texttt{"sentence"}$ \textbf{then} set $\Omega$ to full sentence bounds and assemble $A$ verbatim from $\pi$.
+  \item \textbf{else} run \textbf{Level-4 ONNX} on $\{U_{y_t}\}_{y_t \in \pi}$ to decode spans $(u_t^*, v_t^*)$ and joiners $j_t$, map to $(\Omega, A)$ via $\mathcal{L}_{\text{gram}}$.
+  \item \textbf{return} $(v, \pi, \Omega, A)$.
+\end{enumerate}
+}}
+\end{figure}
+
+\paragraph{Lexical--Numeric Subsumption Masking and Discourse Closure.}
+Because Level-1 embeddings are conditioned on $q$, two sentences conveying distinct facts for the same query share a strong query-subspace component; masking unpicked candidates by vector cosine similarity would erroneously suppress valid multi-hop evidence. Instead, picking candidate $j$ masks an unpicked slot $c$ if and only if at least $78\%$ of $s_{k_c}$'s unwrapped content stems appear in $s_{k_j}$ \emph{and} every numeric literal in $s_{k_c}$ is contained in $s_{k_j}$ ($\mathrm{Nums}(s_{k_c}) \subseteq \mathrm{Nums}(s_{k_j})$). Once $\texttt{[STOP]}$ is selected, a deterministic two-pass fixed-point closure operator $\mathrm{Close}_{G_{\text{disc}}}(\pi)$ completes any severed local discourse structures in passage order: (i) upward child-to-header insertion ($(s_b \in \pi \land \mathrm{hdr}(s_b) = h) \Rightarrow s_h \in \pi$ immediately before its first selected child); (ii) downward header-to-children completion for standalone colon-terminated headers ($\le 8$ child items); (iii) backward 1--2 sentence antecedent insertion for unresolved $\textsc{Pronoun}$ sentences; and (iv) forward insertion of mandatory $\textsc{Exception}$ clauses ($(s_a \in \pi \land \mathrm{mod}(s_e) = a) \Rightarrow s_e \in \pi$ immediately after $s_a$). Algorithm~1 summarizes the complete inference loop.
+
+\subsection{Level 4: Sub-Sentence Boundary Prediction and Closed-Lexicon Realization}
+\label{sec:level4}
+
+In \emph{Offset Mode}, each selected sentence $s_{y_t}$ ($t = 1, \dots, m$) has sentence-local Level-1 token states $U_t \in \mathbb{R}^{L_t \times D}$ extracted via its span mask $M_{y_t}$. Level~4 fuses $U_t$ multiplicatively with $q_{\text{glob}}$:
+\begin{equation}
+Z_t^{(0)} = \mathrm{LayerNorm}\!\left(\mathrm{GELU}\!\left(W_f\,\left[U_t \;;\; \mathbf{1}q_{\text{glob}}^{\top} \;;\; U_t \odot (\mathbf{1}q_{\text{glob}}^{\top})\right] + b_f\right)\right) + E_{\text{tok}}(0{:}L_t),
+\end{equation}
+passes $Z_t^{(0)}$ through two bidirectional Pre-LN Transformer layers, and projects to start and end token logits $(z_t^{\text{start}}, z_t^{\text{end}}) \in \mathbb{R}^{L_t \times 2}$. The optimal valid token span maximizes joint upper-triangular probability:
+\begin{equation}
+\label{eq:span_argmax}
+(u_t^*, v_t^*) = \arg\max_{0 \le u \le v < L_t} \mathrm{Softmax}(z_t^{\text{start}})_u \cdot \mathrm{Softmax}(z_t^{\text{end}})_v,
+\end{equation}
+accepted whenever joint confidence exceeds threshold $\gamma_{\text{span}}$ and structural validity guards hold: parentheses remain balanced, no numeric literal attested in the query-relevant clause is truncated, finite verbs are preserved when present, and exception clauses (\emph{however, except, unless, nil, waived, zero penalty}) are never clipped mid-sentence (reverting safely to full-clause bounds whenever a guard fails).
+
+To coordinate punctuation and conjunctions across the $m$ extracted spans, soft-pooled boundary and mean summaries $v_t^{\text{span}} = W_{\text{sp}}[v_t^{\text{st}} ; v_t^{\text{mean}} ; v_t^{\text{en}}] \in \mathbb{R}^{D}$ are combined with both forward order embeddings $E_{\text{fwd}}(t)$ and reverse distance-to-end embeddings $E_{\text{rev}}(m - t)$ (so the penultimate span explicitly anticipates final-clause coordination), passed through a cross-span self-attention block, and projected to five-class joiner logits over $\mathcal{J}$. Subword character offsets map $(u_t^*, v_t^*)$ to exact character offsets $[c_t^{\text{start}}, c_t^{\text{end}})$, simultaneously trimming leading bracketed section tags, \texttt{Q:/Ans:} prefixes, echoed Q\&A prompts, synthetic table-linearization wrappers (Eq.~\ref{eq:table_lin}), and trailing administrative disclaimers, while deterministic whitespace indexing maps $[c_t^{\text{start}}, c_t^{\text{end}})$ to word offsets $[w_t^{\text{start}}, w_t^{\text{end}})$. Cross-chunk overlapping fragments ($\ge 84\%$ stem overlap with no distinct digits) are pruned, and the surviving ordered slices are linked using $j_t$ and a small, fixed function-word lexicon $\mathcal{L}_{\text{gram}}$ consisting solely of grammatical articles, prepositions, auxiliaries, and discourse connectives.
+
+\section{Formal Properties and Asymptotic Complexity}
+\label{sec:theory}
+
+We formalize three structural invariants of HSPNet and compare its asymptotic computational complexity against standard post-retrieval paradigms.
+
+\begin{proposition}[Closed-World Literal Grounding]
+\label{prop:grounding}
+Let $\mathcal{F}(x)$ denote the set of all numerical literals, monetary amounts, percentage rates, calendar dates, statutory identifiers, and proper named entities occurring in string $x$. Suppose the fixed grammatical connector lexicon $\mathcal{L}_{\text{gram}}$ is constructed solely from closed-class English function words and punctuation such that $\mathcal{F}(\mathcal{L}_{\text{gram}}) = \emptyset$. Then for every input $(q, \mathcal{C}, \psi, \mathcal{S})$ and HSPNet output $(v, \pi, \Omega, A)$ in either \emph{Sentence Mode} or \emph{Offset Mode},
+\begin{equation}
+\mathcal{F}(A) \;\subseteq\; \bigcup_{t=1}^{m} \mathcal{F}(s_{y_t}) \;\subseteq\; \bigcup_{s \in \mathcal{S}} \mathcal{F}(s),
+\end{equation}
+with $\mathcal{F}(A) = \emptyset$ whenever $v = \textsc{Unanswerable}$.
+\end{proposition}
+\begin{proof}
+When $v = \textsc{Unanswerable}$, Algorithm~1 terminates with $\pi = \emptyset$ and $A = \varnothing$, so $\mathcal{F}(A) = \emptyset$. When $m \ge 1$ in \emph{Sentence Mode}, $A$ is formed by joining $\{s_{y_t}\}_{t=1}^{m}$ ($y_t \in \{0, \dots, K-1\}$) after removing bracketed section headers; every token in $A$ is a verbatim token of $s_{y_t} \in \mathcal{S}$. In \emph{Offset Mode}, $A$ is formed by alternating exact contiguous substrings $s_{y_t}[c_t^{\text{start}} : c_t^{\text{end}})$ ($0 \le c_t^{\text{start}} < c_t^{\text{end}} \le |s_{y_t}|$) with joiner tokens from $\mathcal{J} \cup \mathcal{L}_{\text{gram}}$ (at whitespace boundaries, so adjacent tokens cannot concatenate into novel numerals or identifiers). Since $\mathcal{F}(\mathcal{J} \cup \mathcal{L}_{\text{gram}}) = \emptyset$ and $\mathcal{F}(s_{y_t}[c_t^{\text{start}} : c_t^{\text{end}})) \subseteq \mathcal{F}(s_{y_t})$, it follows deterministically that $\mathcal{F}(A) \subseteq \bigcup_{t=1}^{m} \mathcal{F}(s_{y_t}) \subseteq \bigcup_{s \in \mathcal{S}} \mathcal{F}(s)$.
+\end{proof}
+
+\begin{proposition}[Document-Permutation Equivariance of Level 2]
+\label{prop:equivariance}
+Let $\sigma$ be any permutation of retrieved passage identifiers $\{0, \dots, P-1\}$, inducing a permutation matrix $\Pi_\sigma \in \{0, 1\}^{M \times M}$ on the candidate vectors $C = [h_{k_1}^{(1)} ; \dots ; h_{k_M}^{(1)}] \in \mathbb{R}^{M \times D}$ entering Level~2. Then the Level-2 candidate outputs $C_{\text{out}} = [m_1 ; \dots ; m_M]$ are strictly equivariant, $C_{\text{out}}(\Pi_\sigma C) = \Pi_\sigma C_{\text{out}}(C)$, and the query summary $q_{\text{out}}$, the termination state $m_{\texttt{STOP}}$, and the six-class verdict logits $z^{\text{verd}}$ are strictly invariant to $\sigma$.
+\end{proposition}
+\begin{proof}
+Define the augmented node permutation $\tilde{\Pi}_\sigma = \mathrm{diag}(I_2, \Pi_\sigma) \in \{0, 1\}^{(2+M) \times (2+M)}$, which fixes the query and $\texttt{[STOP]}$ slots and permutes candidate slots by $\Pi_\sigma$. Because Level~2 adds no positional encodings across the $M$ candidate rows, $X^{(0)}(\Pi_\sigma C) = \tilde{\Pi}_\sigma X^{(0)}(C)$. Moreover, for all $a, b \in \{1, \dots, M\}$, $(\sigma(p_{k_a}) = \sigma(p_{k_b})) \iff (p_{k_a} = p_{k_b})$ because $\sigma$ is a bijection, implying $S(\Pi_\sigma C) = \tilde{\Pi}_\sigma S(C) \tilde{\Pi}_\sigma^{\top}$. In Eq.~\eqref{eq:level2_attn}, multiplying $X$ on the left by orthogonal permutation $\tilde{\Pi}_\sigma$ transforms $(Q_h K_h^{\top}/\sqrt{d_h} + \beta_h S)$ by conjugation $\tilde{\Pi}_\sigma (\cdot) \tilde{\Pi}_\sigma^{\top}$; row-wise $\mathrm{Softmax}$ commutes with row/column permutation conjugation, and multiplying by $\tilde{\Pi}_\sigma V_h$ yields $\tilde{\Pi}_\sigma \mathrm{Attn}_h(Q_h, K_h, V_h)$. Because Pre-LN LayerNorm and position-wise feed-forward networks act row-independently, induction over all $L_g$ layers yields $X^{(L_g)}(\Pi_\sigma C) = \tilde{\Pi}_\sigma X^{(L_g)}(C)$. Extracting the first two rows establishes invariance of $q_{\text{out}}$ and $m_{\texttt{STOP}}$, extracting rows $3..(2+M)$ establishes $C_{\text{out}}(\Pi_\sigma C) = \Pi_\sigma C_{\text{out}}(C)$, and elementwise max-pooling $\max_{j=1..M} m_j$ is symmetric under row permutation $\Pi_\sigma$, rendering $z^{\text{verd}}$ strictly invariant.
+\end{proof}
+
+\begin{proposition}[Finite Termination and Idempotence of Discourse Closure]
+\label{prop:closure}
+Because every edge in $E_{\text{hdr}}$ and $E_{\text{mod}}$ connects distinct intra-passage sentences strictly backward in document index ($\mathrm{hdr}(s_j) < j$ and $\mathrm{mod}(s_e) = e - 1 < e$) with bounded fan-out, $G_{\text{disc}}$ is a collection of passage-disjoint directed acyclic graphs of depth at most $2$, and the two-pass closure operator $\mathrm{Close}_{G_{\text{disc}}}$ terminates in $\mathcal{O}(|\pi| + |\mathrm{Close}_{G_{\text{disc}}}(\pi)|)$ operations and is idempotent: $\mathrm{Close}_{G_{\text{disc}}}(\mathrm{Close}_{G_{\text{disc}}}(\pi)) = \mathrm{Close}_{G_{\text{disc}}}(\pi)$ modulo any explicit caller cap $T_{\max}$.
+\end{proposition}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Theoretical and structural comparison of post-retrieval answering architectures over $K$ candidate sentences of mean length $\bar{\ell}$ tokens, query length $\ell_q$, window length $L_{\max}$, active candidates $M \ll K$, selected sentences $m$, and generated token count $T_{\text{out}} \gg m$.}
+\label{tab:complexity}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Property} & \textbf{Cross-Encoder + LLM} & \textbf{Long-Context LLM} & \textbf{HSPNet} \\
+\midrule
+Separate Reranker Pass & Yes ($K$ isolated passes) & No & No \\
+Open-Vocabulary Decoding & Yes ($T_{\text{out}}$ steps over $|\mathcal{V}|$) & Yes ($T_{\text{out}}$ steps over $|\mathcal{V}|$) & No ($m$ steps over $M{+}1$) \\
+Encoder Attention Scaling & $\mathcal{O}\!\left(K(\ell_q + \bar{\ell})^2\right)$ & $\mathcal{O}\!\left((\ell_q + K\bar{\ell})^2\right)$ & $\mathcal{O}\!\left(W L_{\max}^2 + M^2\right)$ \\
+Decoder Step Space & $|\mathcal{V}| \sim 10^5$ tokens & $|\mathcal{V}| \sim 10^5$ tokens & $M + 1 \le 97$ slots \\
+Cross-Sentence Discourse & Severed during rerank & Implicit attention only & Explicit $G_{\text{disc}}$ + Level-2 $S$ \\
+Document-Order Invariance & Rerank: Yes / Reader: No & No (positional decay) & Exact (Proposition~\ref{prop:equivariance}) \\
+Extrinsic Literal Emission & Possible ($|\mathcal{V}|$ unconstrained) & Possible ($|\mathcal{V}|$ unconstrained) & Zero (Proposition~\ref{prop:grounding}) \\
+Character/Word Provenance & Lost under paraphrasing & Lost under paraphrasing & Exact $[c^{\text{start}}, c^{\text{end}})$, $[w^{\text{start}}, w^{\text{end}})$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:complexity} summarizes asymptotic scaling. A pairwise cross-encoder executes $K$ unshared sequences of length $\ell_q + \bar{\ell}$, incurring $\mathcal{O}(K \ell_q^2)$ redundant query self-attention before invoking $T_{\text{out}}$ causal LLM decoding steps over billions of parameters. Full-context LLM ingestion avoids the reranker at the cost of quadratic $\mathcal{O}((K\bar{\ell})^2)$ prefill attention and chunk-order positional sensitivity. By filtering $K \to K'$ via linear-time sub-query BM25F, packing $K'$ sentences into $W \ll K'$ windows of fixed size $L_{\max}$, reasoning over $M \le 96$ sentence vectors in $\mathcal{O}(M^2 D)$, and decoding $m \le 16$ pointer steps over $M+1$ memory slots, HSPNet bounds both attention FLOPs and memory-bandwidth traffic within commodity CPU caches.
+
+\section{Hard-Negative Packing and Three-Stage Curriculum Training}
+\label{sec:training}
+
+\subsection{Multi-Passage Hard-Negative Packing and Sequence Corruptions}
+Supervised training instances combine multi-hop and extractive reading comprehension examples~\cite{rajpurkar2018squad2,yang2018hotpotqa} (projected onto ordered sentence pointers, six-class verdicts, and sub-sentence word-offset targets) with structured regulatory and tabular schedules. For each query, an Okapi BM25~\cite{robertson2009bm25} packer surrounds gold source passages with $3$ to $80$ high-lexical-overlap distractor passages, including adjacent product schedules sharing identical column headers and repeated boilerplate clauses. On every training epoch, passage order within each multi-document pool is randomly permuted while remapping sentence indices and intra-passage discourse edges accordingly, reinforcing Level-2 order invariance.
+
+Standard step-wise cross-entropy treats pointer errors symmetrically at a given step and does not penalize structurally dangerous near-misses more heavily than benign variations. For each gold trajectory $\pi^* = (y_1^*, \dots, y_m^*)$, we synthesize a set $\mathcal{N}(\pi^*)$ of up to four targeted sequence corruptions: (i) \emph{procedural order inversion} (swapping adjacent steps $(y_1^*, y_2^*) \to (y_2^*, y_1^*)$ or reversing $\pi^*$); (ii) \emph{exception omission} (deleting any $y_t^* \in \pi^*$ with $r_{y_t^*} = \textsc{Exception}$); (iii) \emph{header orphaning} (deleting any $y_t^* \in \pi^*$ with $r_{y_t^*} = \textsc{Header}$); and (iv) \emph{twin-tier contamination} (inserting a top-BM25 distractor sentence from an adjacent schedule passage, or a non-empty distractor sequence when $\pi^* = \emptyset$).
+
+\subsection{Three-Stage Curriculum and Composite Objective}
+Training proceeds across three stages of increasing structural complexity:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Stage 1 (Domain and Discourse Pre-Adaptation):} Jointly optimizes subword Masked Language Modeling ($\mathcal{L}_{\text{MLM}}$) and intra-passage Sentence-Order Prediction~\cite{lan2020albert} ($\mathcal{L}_{\text{SOP}}$, classifying true vs.\ swapped adjacent sentence pairs via $[h_a^{(1)} ; h_b^{(1)} ; h_a^{(1)} - h_b^{(1)}]$) under $\mathcal{L}_{\text{stage1}} = \mathcal{L}_{\text{MLM}} + 0.5\,\mathcal{L}_{\text{SOP}}$.
+  \item \textbf{Stage 2 (Conversational Coreference and Verdict Alignment):} Activates all four levels over multi-turn dialogue queries, polar/conditional questions, and unanswerable examples so the recall gate, verdict head, and $\texttt{[STOP]}$ pointer calibrate abstention boundaries.
+  \item \textbf{Stage 3 (Long-Context Multi-Passage and Sequence-Margin Curriculum):} Trains over full multi-document BM25 hard-negative pools under a five-term composite loss:
+  \begin{equation}
+  \label{eq:total_loss}
+  \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{ptr}} + \eta_1 \mathcal{L}_{\text{gate}} + \eta_2 \mathcal{L}_{\text{verd}} + \eta_3 \mathcal{L}_{\text{margin}} + \eta_4 \mathcal{L}_{\text{span}},
+  \end{equation}
+  with default balancing coefficients $(\eta_1, \eta_2, \eta_3, \eta_4) = (0.40, 0.30, 0.25, 0.35)$.
+\end{enumerate}
+Each term in Eq.~\eqref{eq:total_loss} addresses a distinct statistical requirement: $\mathcal{L}_{\text{ptr}}$ is teacher-forced causal pointer cross-entropy over $(y_1^*, \dots, y_m^*, \texttt{[STOP]})$ with already-picked slots masked; $\mathcal{L}_{\text{gate}} = \frac{1}{K'}\sum_{k=0}^{K'-1} \alpha_k (1 - p_{t,k})^{\gamma} \mathrm{BCE}(z_k^{\text{gate}}, y_k^{\text{gold}})$ ($\alpha_+ = 0.80, \alpha_- = 0.20, \gamma = 2.0$) is a class-balanced focal binary cross-entropy term that prevents the large majority of negative background sentences ($m \ll K'$) from collapsing recall gate probabilities toward zero; $\mathcal{L}_{\text{verd}}$ is six-class verdict cross-entropy; $\mathcal{L}_{\text{margin}}$ is a listwise hinge loss over mean length-normalized trajectory log-likelihood $\bar{\ell}(\pi)$,
+\begin{equation}
+\mathcal{L}_{\text{margin}} = \frac{1}{|\mathcal{N}(\pi^*)|} \sum_{\tilde{\pi} \in \mathcal{N}(\pi^*)} \max\!\left(0,\; \delta - \big(\bar{\ell}(\pi^*) - \bar{\ell}(\tilde{\pi})\big)\right), \qquad \delta = 0.35,
+\end{equation}
+explicitly separating exception-complete, properly ordered trajectories from their corrupted counterparts; and $\mathcal{L}_{\text{span}} = 0.5\,\mathrm{CE}_{\text{start}} + 0.5\,\mathrm{CE}_{\text{end}} + 0.3\,\mathrm{CE}_{\text{joiner}}$ supervises Level-4 token boundaries and inter-span joiners.
+
+\section{Dynamic-Shape Four-Graph INT8 Compilation for CPU Execution}
+\label{sec:deployment}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Reference architectural configuration ($D = 512$, window capacity $L_{\max} = 512$, maximum graph slots $M_{\max} = 96$, maximum pointer steps $T_{\max} = 16$) and decoupled per-channel INT8 ONNX graph footprint.}
+\label{tab:onnx_specs}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllc@{}}
+\toprule
+\textbf{ONNX Graph Artifact} & \textbf{Internal Modules} & \textbf{Dynamic Runtime Axes} & \textbf{INT8 Size} \\
+\midrule
+\texttt{level1\_window\_encoder\_int8.onnx} & 24-L Backbone + Span Pool + Gate & Windows $W$, Seq $L$, Active $K'$ & 321.0 MB \\
+\texttt{level2\_global\_graph\_int8.onnx} & 4-L Cohesion Graph ($H{=}8$) + Verdict & Candidate Count $M$ & 13.0 MB \\
+\texttt{level3\_pointer\_decoder\_int8.onnx} & 2-L Causal Pointer Decoder ($H{=}8$) & Step $t$, Memory Size $M{+}1$ & 8.7 MB \\
+\texttt{level4\_word\_offset\_span\_int8.onnx} & 2-L Fusion Span + Joiner Transformer & Selected Count $m$, Sent Len $L_t$ & 11.0 MB \\
+\midrule
+\textbf{Total Compiled Bundle} & \textbf{4 Decoupled INT8 Sessions + Tokenizer} & \textbf{Lazy Level-4 Skip in Sentence Mode} & \textbf{353.7 MB} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Deploying a hierarchical pointer network with variable window counts $W$, variable active candidate counts $K'$, variable graph sizes $M$, and variable autoregressive steps $t$ on CPUs exposes a tracing limitation in standard deep learning frameworks: stock PyTorch \texttt{nn.MultiheadAttention} modules frequently inline integer tensor dimensions as constants during TorchScript/ONNX graph tracing, causing runtime shape mismatches whenever $W$, $M$, or $t$ varies across queries.
+
+To ensure full shape polymorphism without padding every query to worst-case static dimensions ($M_{\max} = 96, T_{\max} = 16$), Levels~2, 3, and~4 replace stock attention layers with explicit dynamic-shape projection blocks that derive batch and sequence extents strictly from live tensor shape operators during tracing. Rather than exporting a monolithic cyclic computation graph, we partition the trained network into four decoupled ONNX graphs quantized via per-channel symmetric INT8 weight quantization, summarized in Table~\ref{tab:onnx_specs}.
+
+This four-graph partitioning yields three practical systems benefits on multi-core CPUs:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Early Abstention Short-Circuiting:} When Stage~0 detects a missing quoted entity/statutory form, or when Level~2 predicts $v = \textsc{Unanswerable}$, execution halts immediately without invoking Levels~3 or~4.
+  \item \textbf{Zero-Overhead Mode Switching:} Callers requesting \emph{Sentence Mode} ($\texttt{mode="sentence"}$) execute only Levels~1--3 and discourse closure, skipping the Level-4 ONNX session entirely.
+  \item \textbf{Directive-Driven Runtime Control without Retraining:} A lightweight NumPy + \texttt{onnxruntime} driver interprets optional system directives $\psi$ at inference time (toggling between \texttt{offset} and \texttt{sentence} modes, tightening maximum step budgets $T_{\max}$ for executive summaries, formatting multi-item selections as bulleted or numbered lists, and enforcing strict exception coupling) within a total disk and memory footprint of roughly 354~MB on standard multi-core x86-64 and ARM64 CPUs.
+\end{enumerate}
+
+\section{Scope, Limitations, and Applicability Boundaries}
+\label{sec:limitations}
+
+Because HSPNet deliberately foregoes open-vocabulary token generation in exchange for deterministic literal grounding and CPU efficiency, its applicability boundaries should be stated explicitly:
+
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+  \item \textbf{Non-Extractive Computation and Generative Synthesis:} HSPNet is designed for closed-corpus factual and procedural question answering where the target predicates exist in $\mathcal{S}$. Tasks requiring arithmetic aggregation across rows (for example, summing fifty transaction amounts or computing year-over-year percentage growth not stated in text), counterfactual reasoning, code generation, or free-form abstractive rewriting cannot be satisfied by substring selection and closed-lexicon stitching alone; in multi-agent systems, such queries should be routed to a symbolic calculator/SQL tool or a generative language model.
+  \item \textbf{Dependence on Upstream Retrieval Recall:} Because HSPNet is decoupled from upstream indexing, its recall ceiling is bounded by $\mathcal{S}$. If an upstream vector or lexical retriever fails to retrieve the document containing a required clause, HSPNet can abstain ($v = \textsc{Unanswerable}$) or indicate incomplete multi-part coverage ($v = \textsc{Partial}$), but cannot hallucinate or recover unretrieved facts.
+  \item \textbf{Locale Assumptions in Deterministic Pre-Processors:} While the four neural transformer levels are language-agnostic given an appropriate subword tokenizer and encoder backbone, the deterministic Stage-0 modules (specifically the English legal exception cue patterns, unit-typed currency/interval parsers such as \texttt{lakh}, \texttt{crore}, and English range prepositions, and the closed grammatical connector lexicon $\mathcal{L}_{\text{gram}}$) encode lexical conventions of English regulatory prose. Extending Offset Mode and deterministic discourse closure to morphologically rich, agglutinative, or head-final languages requires localizing those rule tables or replacing $\mathrm{Close}_{G_{\text{disc}}}$ with a learned neural dependency parser.
+\end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Standard post-retrieval RAG pipelines apply pairwise cross-encoder reranking and open-vocabulary causal token generation even in regulated domains where the retrieved text already contains every authoritative word and numeral needed to answer the user's question. We have shown that this mismatch can be resolved architecturally by reformulating grounded post-retrieval answering as four-level hierarchical pointer-offset prediction. By combining schema-preserving table linearization and five-role local discourse graphs with packed multi-sentence cross-attention windows, a document-order-invariant sentence graph, bounded log-odds causal pointer decoding with fixed-point discourse closure, and sub-sentence word-offset boundary extraction under a closed function-word lexicon, HSPNet provides provable closed-world literal grounding, exact character- and word-offset provenance, and compact four-graph INT8 CPU execution without a separate reranker or generative language model.
+
+\ifanonymous
+\else
+\section*{Reproducibility and Open-Source Artifacts}
+The PyTorch training pipeline, dynamic-shape ONNX exporter, pure-CPU inference engine (\texttt{slm\_sentence\_pointer}), and four-graph INT8 ONNX model artifacts are released under the MIT License as part of the open-source \texttt{SLMAgents} project:\par\smallskip
+\noindent\url{https://github.com/t00114218-stack/SLMAgents}\\
+\url{https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx}
+\fi
+
+\begin{thebibliography}{99}
+
+\bibitem{izacard2021fid}
+Gautier Izacard and Edouard Grave.
+\newblock Leveraging passage retrieval with generative models for open domain question answering.
+\newblock In \emph{Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics (EACL)}, pages 874--880, 2021.
+
+\bibitem{ji2023hallucination}
+Ziwei Ji, Nayeon Lee, Rita Frieske, Tiezheng Yu, Dan Su, Yan Xu, Etsuko Ishii, Ye~Jin Bang, Andrea Madotto, and Pascale Fung.
+\newblock Survey of hallucination in natural language generation.
+\newblock \emph{ACM Computing Surveys}, 55(12):1--38, 2023.
+
+\bibitem{karpukhin2020dpr}
+Vladimir Karpukhin, Barlas O\u{g}uz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and Wen-tau Yih.
+\newblock Dense passage retrieval for open-domain question answering.
+\newblock In \emph{Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 6769--6781, 2020.
+
+\bibitem{lan2020albert}
+Zhenzhong Lan, Mingda Chen, Sebastian Goodman, Kevin Gimpel, Piyush Sharma, and Radu Soricut.
+\newblock ALBERT: A lite BERT for self-supervised learning of language representations.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2020.
+
+\bibitem{lewis2020rag}
+Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Heinrich K\"{u}ttler, Mike Lewis, Wen-tau Yih, Tim Rockt\"{a}schel, Sebastian Riedel, and Douwe Kiela.
+\newblock Retrieval-augmented generation for knowledge-intensive NLP tasks.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~33, pages 9459--9474, 2020.
+
+\bibitem{liu2024lost}
+Nelson~F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni, and Percy Liang.
+\newblock Lost in the middle: How language models use long contexts.
+\newblock \emph{Transactions of the Association for Computational Linguistics (TACL)}, 12:157--173, 2024.
+
+\bibitem{liu2019bertsum}
+Yang Liu and Mirella Lapata.
+\newblock Text summarization with pretrained encoders.
+\newblock In \emph{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 3730--3740, 2019.
+
+\bibitem{nogueira2019passage}
+Rodrigo Nogueira and Kyunghyun Cho.
+\newblock Passage re-ranking with BERT.
+\newblock \emph{arXiv preprint arXiv:1901.04085}, 2019.
+
+\bibitem{rajpurkar2018squad2}
+Pranav Rajpurkar, Robin Jia, and Percy Liang.
+\newblock Know what you don't know: Unanswerable questions for SQuAD.
+\newblock In \emph{Proceedings of the 56th Annual Meeting of the Association for Computational Linguistics (ACL)}, pages 784--789, 2018.
+
+\bibitem{robertson2009bm25}
+Stephen Robertson and Hugo Zaragoza.
+\newblock The probabilistic relevance framework: BM25 and beyond.
+\newblock \emph{Foundations and Trends in Information Retrieval}, 3(4):333--389, 2009.
+
+\bibitem{see2017get}
+Abigail See, Peter~J. Liu, and Christopher~D. Manning.
+\newblock Get to the point: Summarization with pointer-generator networks.
+\newblock In \emph{Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (ACL)}, pages 1073--1083, 2017.
+
+\bibitem{vinyals2015pointer}
+Oriol Vinyals, Meire Fortunato, and Navdeep Jaitly.
+\newblock Pointer networks.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~28, pages 2692--2700, 2015.
+
+\bibitem{yang2018hotpotqa}
+Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William~W. Cohen, Ruslan Salakhutdinov, and Christopher~D. Manning.
+\newblock HotpotQA: A dataset for diverse, explainable multi-hop question answering.
+\newblock In \emph{Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing (EMNLP)}, pages 2369--2380, 2018.
+
+\end{thebibliography}
+
+\end{document}

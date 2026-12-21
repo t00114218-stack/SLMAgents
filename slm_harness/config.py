@@ -337,33 +337,54 @@ class HarnessConfig:
 
         if role == "coding":
             if effort == "low":
-                return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx"]
+                return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
             if effort == "high":
                 if available_ram_mb >= 5400:
-                    return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx"]
-                return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx"]
+                    return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen2.5-text2sql-onnx"]
+                return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen2.5-text2sql-onnx"]
             # medium
-            return ["qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx"]
+            return ["qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
 
         # primary / general
         if effort == "low":
-            return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx"]
+            return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
         if effort == "high":
             if available_ram_mb >= 5400:
-                return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx"]
-            return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx"]
+                return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-text2sql-onnx"]
+            return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
         # medium
-        return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx"]
+        return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
 
     @staticmethod
     def _has_weights_at(spec: ModelSpec, base_dir: str) -> bool:
         target = spec.abs_path(base_dir)
         if spec.backend == "gguf":
             return os.path.isfile(target) and os.path.getsize(target) > 5 * 1024 * 1024
+
+        def _onnx_ok(p: str) -> bool:
+            if not os.path.isfile(p):
+                return False
+            for ext in (p + "_data", p + ".data"):
+                if os.path.isfile(ext) and os.path.getsize(ext) > 1024 * 1024:
+                    return True
+            return os.path.getsize(p) > 5 * 1024 * 1024
+
         onnx_sub = os.path.join(target, "onnx")
-        if os.path.isdir(onnx_sub) and any(f.endswith(".onnx") for f in os.listdir(onnx_sub)):
-            return True
-        return os.path.isdir(target) and any(f.endswith(".onnx") for f in os.listdir(target))
+        if spec.backend == "onnx_whisper":
+            if not os.path.isdir(onnx_sub):
+                return False
+            files = os.listdir(onnx_sub)
+            return (
+                any(f.startswith("encoder_model") and f.endswith(".onnx") for f in files)
+                and any(f.startswith("decoder_model") and f.endswith(".onnx") for f in files)
+                and any(f.startswith("decoder_with_past_model") and f.endswith(".onnx") for f in files)
+            )
+        for search_dir in (onnx_sub, target):
+            if os.path.isdir(search_dir):
+                for fname in os.listdir(search_dir):
+                    if fname.endswith(".onnx") and _onnx_ok(os.path.join(search_dir, fname)):
+                        return True
+        return False
 
     def resolve_model_for_reasoning(
         self,
@@ -479,7 +500,10 @@ def build_config(
         or "auto"
     ).lower()
     cfg.pure_cpu = os.environ.get("SLM_PURE_CPU", str(merged.get("pure_cpu", "1"))).lower() not in ("0", "false", "no")
-    cfg.offline_only = os.environ.get("SLM_OFFLINE", str(merged.get("offline_only", "0"))).lower() in ("1", "true", "yes")
+    cfg.offline_only = (
+        os.environ.get("SLM_OFFLINE", os.environ.get("SLM_OFFLINE_ONLY", str(merged.get("offline_only", "0")))).lower()
+        in ("1", "true", "yes")
+    )
 
     raw_policy = (os.environ.get("SLM_APPROVAL_POLICY") or merged.get("approval_policy") or "auto-safe").lower()
     try:
@@ -519,7 +543,17 @@ def build_config(
         if isinstance(servers, dict):
             cfg.mcp_servers.update(servers)
 
-    os.makedirs(cfg.data_dir, exist_ok=True)
+    try:
+        os.makedirs(cfg.data_dir, exist_ok=True)
+        probe_file = os.path.join(cfg.data_dir, ".slm_write_probe")
+        with open(probe_file, "w", encoding="utf-8") as pf:
+            pf.write("ok")
+        os.remove(probe_file)
+    except OSError:
+        import tempfile as _tempfile
+
+        cfg.data_dir = os.path.join(_tempfile.gettempdir(), ".slm_harness")
+        os.makedirs(cfg.data_dir, exist_ok=True)
     cfg.load_workspace_rules()
     return cfg
 

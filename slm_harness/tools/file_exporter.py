@@ -228,7 +228,7 @@ class DesignReviewReport:
         return steps
 
 
-# Matches ANY hallucinated LLM download link e.g. [Download PDF](https://designstudio.slma.ground.com/suryaprakash-cv-v9-docx)
+# Matches ANY hallucinated LLM download link e.g. [Download PDF](https://designstudio.slma.ground.com/candidate-profile-v9-docx)
 _FAKE_DOWNLOAD_LINK_RE = re.compile(
     r"\[([^\]]+)\]\(\s*((?!mailto:|/api/harness/download/|https?://(?:www\.)?(?:linkedin\.com|github\.com))\S+?)\s*\)",
     re.IGNORECASE,
@@ -280,7 +280,7 @@ def _extract_fake_url_stem_and_fmt(label: str, url: str) -> Tuple[str, str]:
     stem, ext = os.path.splitext(bname)
     if ext:
         return _sanitize_stem(stem), _normalize_format(ext, bname)
-    # Check hyphenated suffix like `suryaprakash-cv-v9-docx` or `resume-v2-pdf`
+    # Check hyphenated suffix like `candidate-profile-v9-docx` or `resume-v2-pdf`
     m_hyph = re.match(r"^(.+?)[_\-](pdf|docx|doc|pptx|ppt|xlsx|xls|csv|html|md|json|txt)$", bname, re.IGNORECASE)
     if m_hyph:
         return _sanitize_stem(m_hyph.group(1)), _normalize_format(m_hyph.group(2), "")
@@ -473,9 +473,17 @@ def clean_export_content(raw_text: str) -> str:
     if not raw_text:
         return ""
     text = raw_text.strip()
-    if "</think>" in text:
-        text = text.split("</think>")[-1].strip()
-    text = re.sub(r"<think>[\s\S]*?</think>", "", text).strip()
+    text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE).strip()
+    # If an unclosed `<think>` appears after real text, strip only the trailing unclosed `<think>...` block;
+    # strip stray unmatched `</think>` tags without discarding valid preceding content.
+    if "<think>" in text.lower():
+        before_unclosed = re.split(r"<think>", text, maxsplit=1, flags=re.IGNORECASE)[0].strip()
+        if before_unclosed:
+            text = before_unclosed
+        else:
+            text = re.sub(r"</?think>", "", text, flags=re.IGNORECASE).strip()
+    elif "</think>" in text.lower():
+        text = re.sub(r"</think>", "", text, flags=re.IGNORECASE).strip()
 
     # Strip leading or repeated Studio banners (`> **Design Studio Compiled...**`, `> **Updated & Applied Skill...**`)
     text = re.sub(
@@ -555,20 +563,14 @@ def clean_export_content(raw_text: str) -> str:
                 continue
         cleaned_lines.append(line)
 
-    # Remove any dangling mid-sentence truncated last line (e.g. "• Generate a" or "🔗 [")
+    # Remove only trailing empty lines or genuinely broken markdown download-link stubs
     while cleaned_lines:
         last_l = cleaned_lines[-1].strip()
         if not last_l:
             cleaned_lines.pop()
             continue
-        if (
-            last_l.endswith("[")
-            or last_l.endswith("(")
-            or re.match(
-                r"^(?:[-*•🔹→]\s+)?(?:[A-Za-z]+\s+){0,5}\b(?:a|an|the|to|for|with|and|or|in|of|by|into|from|as)$",
-                last_l,
-                re.IGNORECASE,
-            )
+        if re.search(r"\]\(/api/harness/download/[^\)]*$", last_l) or (
+            ("Download" in last_l or "🔗" in last_l) and (last_l.endswith("[") or last_l.endswith("("))
         ):
             cleaned_lines.pop()
             continue

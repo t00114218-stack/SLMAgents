@@ -29,5 +29,5 @@ dependencies = [
 ]
 
 [[project.authors]]
-name = "Suryaprakash CV"
-email = "suryaprakash.c.v@gmail.com"
+name = "SLMAgents Core Team"
+email = "maintainers@slmagents.org"

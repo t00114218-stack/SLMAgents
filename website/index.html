@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SLMAgents 2.0: 10-Plane Pure-CPU Local AI Agent Harness &amp; 26 Specialized Agents</title>
-  <meta name="description" content="Open-source 10-Plane Pure-CPU Local AI Agent Harness (slm_harness) and 26 specialized SLM agents. Run GGUF (llama.cpp) and quantized INT4/INT8 models 100% offline on macOS, Windows, and Linux with <35ms Cascade Routing, GBNF grammar decoding, and deterministic verifiers.">
+  <meta name="description" content="Open-source 10-Plane Pure-CPU Local AI Agent Harness (slm_harness) and 27 specialized SLM agents. Run GGUF (llama.cpp) and quantized INT4/INT8 models 100% offline on macOS, Windows, and Linux with <35ms Cascade Routing, GBNF grammar decoding, and self-healing verifiers.">
   <meta name="keywords" content="SLMAgents, slm_harness, 10-Plane Agent Harness, Pure CPU AI Agents, Small Language Models, llama.cpp GGUF, Quantized INT4 INT8 CPU, Local RAG, Text-to-SQL, Offline AI Studio, macOS Windows Linux AI Installer">
   <meta name="author" content="Suryaprakash C V, SLMAgents Community">
   <meta name="robots" content="index, follow">
@@ -66,8 +66,7 @@
       <nav>
         <ul class="nav-links">
           <li><a href="index.html" id="topnav-home">Home</a></li>
-          <li><a href="chat.html" id="topnav-chat">Chat Studio</a></li>
-          <li><a href="playground.html" id="topnav-playground">Playground</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
           <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
           <li>
             <button type="button" onclick="openDownloadModal()" class="btn-nav-download">
@@ -110,9 +109,9 @@
               <span class="eng-eyebrow-dot"></span>
               <span>SLMAgents 2.0.0 · 10-Plane Pure-CPU Agent Harness · MIT Open Source</span>
             </div>
-            <h1>Deterministic Local AI Agents on Standard CPUs</h1>
+            <h1>Autonomous Local AI Agents on Standard CPUs</h1>
             <p class="eng-hero-lead">
-              Small models fail when wrapped in prompt-heavy loops built for 200B cloud APIs. <strong>SLMAgents 2.0</strong> moves reliability into the systems layer via <code>slm_harness</code>—orchestrating <strong>26 specialized agents</strong> across hybrid <code>llama.cpp</code> GGUF (<code>Q4_K_M</code>) and quantized INT4/INT8 CPU runtimes with <code>&lt;35ms</code> Cascade Routing, GBNF JSON-Schema grammar decoding, a Watermark LRU <code>MemoryArena</code>, and self-healing verifiers at <strong>$0 API cost</strong>.
+              Small models fail when wrapped in prompt-heavy loops built for 200B cloud APIs. <strong>SLMAgents 2.0</strong> moves reliability into the systems layer via <code>slm_harness</code>—orchestrating <strong>27 specialized agents</strong> across hybrid <code>llama.cpp</code> GGUF (<code>Q4_K_M</code>) and quantized INT4/INT8 CPU runtimes with <code>&lt;35ms</code> Cascade Routing, GBNF JSON-Schema grammar decoding, a Watermark LRU <code>MemoryArena</code>, and self-healing verifiers at <strong>$0 API cost</strong>.
             </p>
 
             <div class="eng-cta-toolbar">
@@ -122,10 +121,7 @@
                   OS Installers (macOS / Win / Linux)
                 </a>
                 <a href="chat.html" class="btn btn-secondary">
-                  Launch Web Studio
-                </a>
-                <a href="playground.html" class="btn btn-secondary">
-                  API Sandbox
+                  Try Chat
                 </a>
                 <a href="harness_blog.html" class="btn btn-secondary">
                   2.0 Architecture Paper
@@ -234,35 +230,48 @@
                 <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
               </div>
             </div>
-            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Releases &amp; Research Papers</h2>
             <p class="eng-section-desc">
-              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest releases and CPU systems papers.
+              Real-time adoption across <strong>PyPI</strong> and <strong>Hugging Face Hub</strong>. This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
             </p>
           </div>
 
-          <!-- Top 4 Live KPI Cards -->
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
-            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
-              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
-              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
-              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+          <!-- Unified Total Downloads + Download Locally CTA + Latest Release Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
+            <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
+                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">9,438</div>
+              </div>
+              <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+202 last 30d &middot; +85 last 7d</div>
+                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">7 PyPI packages &middot; 5 HF models (With Mirrors)</div>
+              </div>
             </div>
-            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
-              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
-              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
-              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+
+            <div style="padding: 1.2rem 1.35rem; border: 1px solid #bfdbfe; border-radius: 10px; background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
+              <div>
+                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">Download &amp; Try Locally</div>
+                <div style="font-size: 1.02rem; font-weight: 800; color: var(--text-primary); margin: 0.25rem 0 0.35rem; line-height: 1.25;">Experience Full CPU Speed on Your Own Machine</div>
+                <div style="font-size: 0.79rem; color: var(--text-secondary); line-height: 1.45;">
+                  Hugging Face Spaces has limited CPU &amp; memory. Install locally for private, unrestricted performance across macOS, Windows, and Linux.
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <button type="button" onclick="openDownloadModal()" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.78rem;">Download App</button>
+                <a href="#os-installers" style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">OS Installers &darr;</a>
+              </div>
             </div>
-            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
-              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
-              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
-              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
-            </div>
-            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
-              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">Latest Release &amp; Papers</div>
-              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">v2.1.0</div>
-              <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; gap: 0.65rem; flex-wrap: wrap;">
-                <a href="release_v2_1.html" style="color: #047857; font-weight: 600; text-decoration: none;">Release Notes &rarr;</a>
-                <a href="hspnet_paper.html" style="color: var(--accent-blue); font-weight: 600; text-decoration: none;">Papers &rarr;</a>
+
+            <div style="padding: 1.2rem 1.35rem; border: 1px solid var(--border); border-radius: 10px; background: #fff; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">Latest Release &amp; Papers</div>
+                <div style="font-family: var(--font-mono); font-size: 2rem; font-weight: 800; color: var(--text-primary); line-height: 1.15; margin: 0.25rem 0 0.35rem;">v2.1.0</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);">HSPNet Pointer-Offset RAG &amp; 10-Plane CPU Harness</div>
+              </div>
+              <div style="border-top: 1px solid var(--border-subtle); padding-top: 0.55rem; font-size: 0.78rem; display: flex; gap: 0.8rem; flex-wrap: wrap;">
+                <a href="release_v2_1.html" style="color: #047857; font-weight: 700; text-decoration: none;">Release Notes &rarr;</a>
+                <a href="hspnet_paper.html" style="color: var(--accent-blue); font-weight: 700; text-decoration: none;">Papers &rarr;</a>
               </div>
             </div>
           </div>
@@ -491,7 +500,7 @@
             <div class="eng-section-index">02 / SYSTEMS ARCHITECTURE</div>
             <h2 class="eng-section-title">The 10-Plane Pure-CPU Agent Harness (<code>slm_harness</code>)</h2>
             <p class="eng-section-desc">
-              Instead of relying on fragile prompt engineering, <code>slm_harness</code> decomposes local agent execution into 10 deterministic systems planes—bounding RAM usage, enforcing valid tool schemas at the token sampler level, and verifying outputs before they reach the user.
+              Instead of relying on fragile prompt engineering, <code>slm_harness</code> decomposes local agent execution into 10 engineered systems planes—bounding RAM usage, enforcing valid tool schemas at the token sampler level, and verifying outputs before they reach the user.
             </p>
           </div>
 
@@ -510,7 +519,7 @@
               <div>
                 <div class="arch-stage-num">02 · DISPATCH &amp; DAG</div>
                 <div class="arch-stage-name">Plane 6 · Cascade Router</div>
-                <div class="arch-stage-detail">4-stage deterministic-first router: MIME/Regex → FTS5 BM25 → 1024-d Embedding Margin → 0.8B Token-Trie.</div>
+                <div class="arch-stage-detail">4-stage hybrid cascade router: MIME/Regex → FTS5 BM25 → 1024-d Embedding Margin → 0.8B Token-Trie.</div>
               </div>
               <div class="arch-stage-metric">&lt;35 ms p95 Route Latency</div>
             </div>
@@ -1556,8 +1565,7 @@ print(answer)</code></pre>
             <div class="footer-links">
               <a href="index.html">Home</a>
               <a href="#os-installers">OS Installers</a>
-              <a href="chat.html">Chat Studio</a>
-              <a href="playground.html">Playground</a>
+              <a href="chat.html">Chat</a>
               <a href="blogs.html">Blogs</a>
               <a href="harness_blog.html">2.0 Paper</a>
               <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank">GitHub</a>
@@ -1670,18 +1678,14 @@ print(answer)</code></pre>
       var hfTotal = ECO_STATE.hf.reduce(function(acc, m) { return acc + (m.downloads || 0); }, 0);
 
       var kpiTotal = document.getElementById('eco-kpi-total');
+      var kpiStats = document.getElementById('eco-kpi-stats');
       var kpiTotalSub = document.getElementById('eco-kpi-total-sub');
-      var kpiPypi = document.getElementById('eco-kpi-pypi');
-      var kpiPypiSub = document.getElementById('eco-kpi-pypi-sub');
-      var kpiHf = document.getElementById('eco-kpi-hf');
       var modeLabel = document.getElementById('eco-pypi-mode-label');
       var badge = document.getElementById('eco-live-badge');
 
       if (kpiTotal) kpiTotal.textContent = fmtNum(pypiTotal + hfTotal);
-      if (kpiTotalSub) kpiTotalSub.textContent = 'PyPI + Hugging Face (' + (useWith ? 'With Mirrors' : 'Direct / No Mirrors') + ')';
-      if (kpiPypi) kpiPypi.textContent = fmtNum(pypiTotal);
-      if (kpiPypiSub) kpiPypiSub.textContent = '+' + fmtNum(pypiMonth) + ' last 30d · +' + fmtNum(pypiWeek) + ' last 7d';
-      if (kpiHf) kpiHf.textContent = fmtNum(hfTotal);
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth) + ' last 30d · +' + fmtNum(pypiWeek) + ' last 7d';
+      if (kpiTotalSub) kpiTotalSub.textContent = pypiSorted.length + ' PyPI packages · ' + ECO_STATE.hf.length + ' HF models (' + (useWith ? 'With Mirrors' : 'Direct / No Mirrors') + ')';
       if (modeLabel) modeLabel.textContent = useWith ? 'With Mirrors' : 'Direct (No Mirrors)';
 
       if (badge) {

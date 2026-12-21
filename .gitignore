@@ -39,14 +39,26 @@ leaderboard/**/data/hf_raw/
 leaderboard/**/data/documents/
 leaderboard/**/data/bird_train_*.jsonl
 leaderboard/**/data/*verification*.jsonl
+leaderboard/**/data/dense_index/
+leaderboard/**/scratch/
 leaderboard/**/output/
-test_*.py
+/test_*.py
+
+# User-built projects & ad-hoc scratch files must NEVER live inside SLMAgents
+/projects/
+/scratch/
 
 # Local Personalization, Credential Vault & Scheduled Jobs (Never Commit)
 .slm/personal_profile.json
 .slm/vault/
 .slm/concierge/
 .slm/scheduled_jobs.json
+
+# Android IDE & Gradle Build Caches
+android_app/.gradle/
+android_app/.idea/
+android_app/app/.cxx/
+android_app/local.properties
 
 
 

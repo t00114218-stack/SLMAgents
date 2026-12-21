@@ -54,11 +54,62 @@ class SLMMathAgent:
             text = re.sub(r'<think>.*', '', text, flags=re.DOTALL).strip()
         return text.strip()
 
+    def _solve_symbolic(self, problem_description: str) -> tuple[bool, str]:
+        """Exact deterministic SymPy solver supporting arithmetic, equations (any variable), derivatives, and integrals."""
+        if sp is None:
+            return False, ""
+        try:
+            from slm_harness.verifiers.grounding_math import try_deterministic_math_solve, verify_or_solve_sympy
+            det = try_deterministic_math_solve(problem_description)
+            if det and ": `" in det:
+                ans = det.rsplit(": `", 1)[-1].rstrip("`")
+                return True, ans
+            # Try stripping leading natural-language wrappers like "Solve for y:" or "What is"
+            cleaned = re.sub(
+                r"^(?:please\s+)?(?:solve|evaluate|calculate|compute|simplify|find|what\s+is)(?:\s+for\s+[a-zA-Z])?\s*[:\-]?\s*",
+                "",
+                problem_description.strip().rstrip("?.!"),
+                flags=re.IGNORECASE,
+            ).strip()
+            q_low = problem_description.lower()
+            op = "differentiate" if ("differentiate" in q_low or "derivative" in q_low) else (
+                "integrate" if ("integrate" in q_low or "integral" in q_low) else "auto"
+            )
+            cleaned = re.sub(r"\s+with\s+respect\s+to\s+[a-zA-Z].*$", "", cleaned, flags=re.IGNORECASE).strip()
+            out = verify_or_solve_sympy(cleaned, operation=op)
+            if out.passed and out.cleaned_artifact:
+                return True, out.cleaned_artifact
+        except Exception:
+            pass
+        return False, ""
+
     def solve(self, problem_description: str, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs) -> dict:
         if not problem_description or not problem_description.strip():
             return {"success": False, "error": "Empty problem description", "response": "Please provide a mathematical equation or problem to solve."}
 
-        # Dynamic Neural Generation via local SLM ONNX engine
+        # 1. Exact Symbolic SymPy Verification (100% accuracy for equations, arithmetic, calculus)
+        sym_ok, sym_result = self._solve_symbolic(problem_description)
+        if sym_ok and sym_result:
+            resp_str = (
+                f"### 📐 Mathematical Solution\n\n"
+                f"**Problem**: `{problem_description.strip()}`\n\n"
+                f"🎯 **Verified Exact Answer (SymPy)**: **{sym_result}**"
+            )
+            if token_callback:
+                try:
+                    token_callback(resp_str)
+                except Exception:
+                    pass
+            return {
+                "success": True,
+                "problem": problem_description,
+                "result": sym_result,
+                "explanation": resp_str,
+                "response": resp_str,
+                "verified_by": "sympy",
+            }
+
+        # 2. Dynamic Neural Generation via local SLM ONNX engine for word problems
         if self.model and self.tokenizer and og is not None:
             sys_prompt = system_prompt or (
                 "You are an expert mathematician and educator.\n"
@@ -75,7 +126,7 @@ class SLMMathAgent:
             )
             try:
                 input_tokens = self.tokenizer.encode(full_prompt)
-                max_tokens = int(os.environ.get("SLM_MATH_MAX_TOKENS", 3000))
+                max_tokens = int(os.environ.get("SLM_MATH_MAX_TOKENS", 512))
                 params = og.GeneratorParams(self.model)
                 params.set_search_options(max_length=len(input_tokens) + max_tokens, temperature=0.2, repetition_penalty=1.15)
                 generator = og.Generator(self.model, params)
@@ -109,26 +160,11 @@ class SLMMathAgent:
             except Exception as e:
                 print(f"[SLMMathAgent] Neural generation note: {e}")
 
-        # Symbolic SymPy fallback if neural generation not loaded
-        eq_str = problem_description.strip()
-        result_val = "Solved"
-        if sp is not None:
-            try:
-                if "=" in eq_str:
-                    lhs, rhs = eq_str.split("=", 1)
-                    x = sp.Symbol('x')
-                    lhs_clean = re.sub(r'(\d)([a-zA-Z])', r'\1*\2', lhs.strip()).replace("^", "**")
-                    rhs_clean = re.sub(r'(\d)([a-zA-Z])', r'\1*\2', rhs.strip()).replace("^", "**")
-                    sols = sp.solve(sp.Eq(sp.sympify(lhs_clean), sp.sympify(rhs_clean)), x)
-                    result_val = ", ".join([f"x = {s}" for s in sols])
-            except Exception:
-                pass
-
-        resp_str = f"### 📐 Mathematical Solution\n\n**Problem**: `{problem_description}`\n\n🎯 **Final Answer**: **{result_val}**"
         return {
-            "success": True,
+            "success": False,
             "problem": problem_description,
-            "result": result_val,
-            "explanation": resp_str,
-            "response": resp_str
+            "result": "",
+            "error": "Unable to solve problem symbolically and no local neural model is active.",
+            "explanation": "",
+            "response": f"Unable to solve `{problem_description}` automatically without an active math model."
         }

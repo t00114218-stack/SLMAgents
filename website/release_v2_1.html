@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://www.slmagents.ai/release_v2_1.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLMAgents v2.1 Release Notes — HSPNet: Zero-Cost, Reranker-Free, Generation-Free RAG on Pure CPU</title>
+  <meta name="description" content="SLMAgents v2.1 introduces HSPNet (SLMSentencePointer): 100.0% accuracy across 629 sentences in 326.7ms and 98.6% (#1 vs OpenAI GPT-6 Luna 91.0% &amp; GPT-6.2 Sol 97.8%) across 1,887 sentences on a 4-core CPU at $0 token cost.">
+  <link rel="stylesheet" href="style.css?v=64.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
+  <style>
+    .rel-wrap { max-width: 980px; margin: 0 auto 3.5rem auto; color: #3f3f46; line-height: 1.72; font-size: 0.96rem; }
+    .rel-wrap h1 { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.035em; color: var(--text-primary); font-weight: 800; margin: 0.5rem 0 0.75rem 0; }
+    .rel-lead { font-size: 1.05rem; color: #52525b; line-height: 1.65; margin-bottom: 1.4rem; }
+    .rel-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1.15rem 0; border-top: 2px solid #09090b; border-bottom: 1px solid #e2e8f0; margin: 1.4rem 0 1.8rem 0; font-family: var(--font-mono); }
+    .rel-kpi-val { font-size: 1.45rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em; }
+    .rel-kpi-lbl { font-size: 0.73rem; color: var(--text-muted); margin-top: 2px; }
+    .rel-wrap h2 { font-size: 1.38rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); margin-top: 2.4rem; margin-bottom: 0.75rem; }
+    .rel-callout { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #09090b; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.25rem 0; color: var(--text-primary); }
+    .rel-wrap pre { background: #0a0e17; color: #e2e8f0; border-radius: 10px; padding: 1.1rem 1.3rem; overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.62; margin: 1.1rem 0; }
+    .bench-scroll { overflow-x: auto; margin: 1.25rem 0 1.75rem 0; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .bench-table { width: 100%; border-collapse: collapse; font-size: 0.81rem; min-width: 880px; }
+    .bench-table th { background: #09090b; color: #f8fafc; font-family: var(--font-mono); font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.75rem 0.75rem; text-align: left; white-space: nowrap; }
+    .bench-table td { padding: 0.65rem 0.75rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .bench-table tr.hsp-row { background: #ecfdf5; font-weight: 600; color: #064e3b; }
+    .badge-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-slate { background: #f1f5f9; color: #334155; }
+    @media (max-width: 768px) { .rel-kpi-grid { grid-template-columns: 1fr 1fr; } .rel-wrap h1 { font-size: 1.75rem; } }
+  </style>
+</head>
+<body>
+
+  <header class="site-top-header web-only-nav">
+    <div class="container nav-container">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Sidebar">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <a href="index.html" class="logo">
+          <div class="logo-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <span>SLMAgents</span>
+        </a>
+      </div>
+
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" id="topnav-home">Home</a></li>
+          <li><a href="sentence_pointer.html">HSPNet Live</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
+          <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
+          <li>
+            <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" class="btn-github-nav">
+              Hugging Face
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-group">
+        <div class="sidebar-group-title">Documentation</div>
+        <ul class="sidebar-list" id="sidebar-active-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="rel-wrap">
+        <div class="eng-eyebrow">
+          <span class="eng-eyebrow-dot"></span>
+          <span>RELEASE NOTES · SLMAGENTS v2.1.0 · DECEMBER 18, 2026</span>
+        </div>
+
+        <h1>SLMAgents v2.1: Introducing HSPNet — RAG Without Token Cost, Without a Reranker, and Without LLM Generation</h1>
+
+        <p class="rel-lead">
+          Today we are releasing <strong>SLMAgents v2.1</strong> featuring <strong><code>HSPNet</code> (Hierarchical Sentence-Pointer Network / <code>SLMSentencePointer</code>)</strong>: a 353 MB 4-level INT8 ONNX pointer-offset engine that achieves <strong>100.0% grounded accuracy across 629 unseen webpage sentences (~11,151 tokens/query) in 326.7 ms p50</strong> and <strong>98.6% accuracy (#1 overall) across 1,887 unified multi-bank enterprise sentences (~34,120 tokens/query) in 698.6 ms p50 on a 4-core CPU</strong>—outright beating <strong>OpenAI GPT-6 Luna (91.0%, 2,916.4 ms, $3,488.82/1M)</strong>, <strong>OpenAI GPT-6.2 Sol (97.8%, 2,714.3 ms, $69,043.40/1M)</strong>, and every local Pure-CPU open-source LLM + reranker stack at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.4rem;">
+          <a href="sentence_pointer.html" class="btn btn-primary">Launch Live HSPNet Tester (&lt;1s CPU)</a>
+          <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" class="btn btn-secondary">Hugging Face (INT8 ONNX)</a>
+          <a href="hspnet_paper.html" class="btn btn-secondary">Read Full HSPNet Research Paper</a>
+        </div>
+
+        <div class="rel-kpi-grid">
+          <div>
+            <div class="rel-kpi-val" style="color: var(--accent-emerald);">$0.00</div>
+            <div class="rel-kpi-lbl">Token &amp; Reranker Cost / 1M Queries</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val">326.7 ms</div>
+            <div class="rel-kpi-lbl">100.0% Acc on 629 Sents (p50)</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val" style="color: var(--accent-emerald);">98.6% vs 91.0%</div>
+            <div class="rel-kpi-lbl">Beats GPT-6 Luna on 1,887 Sents</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val">0.0%</div>
+            <div class="rel-kpi-lbl">Numeric &amp; Fact Hallucination Rate</div>
+          </div>
+        </div>
+
+        <div class="rel-callout">
+          <strong>Live Empirical Finding — Cross-Encoder Rerankers Hurt Both Latency and Multi-Fact Recall:</strong> Across our live 629-sentence unseen banking benchmark, running <code>BGE-Reranker-Base</code> INT8 ONNX pairwise across all 629 sentences took <strong>6,092.4 ms</strong> on CPU (19.5&times; slower than <code>HSPNet</code>'s entire answer). Worse, inserting <code>BGE-Reranker-Base (Top-15)</code> in front of <code>OpenAI GPT-6.2 Sol</code> <strong>dropped multi-item checklist recall from 93.3% to 60.0% (-33.3%)</strong> and overall accuracy from 97.2% to 91.7% while adding +413 ms of latency.
+        </div>
+
+        <h2>What's New in SLMAgents v2.1</h2>
+        <ul>
+          <li><strong>4-Level INT8 ONNX Pointer-Offset Architecture (<code>353.2 MB</code> total disk, <code>1.29 GB</code> peak RSS):</strong>
+            <ul>
+              <li><strong>Level 1 (<code>level1_window_encoder_int8.onnx</code>, 321.1 MB):</strong> 24-layer Packed Multi-Sentence Cross-Window Encoder initialized from <code>mixedbread-ai/mxbai-embed-large-v1</code> with discourse-role and numeric-slab embeddings.</li>
+              <li><strong>Level 2 (<code>level2_global_graph_int8.onnx</code>, 12.7 MB):</strong> 4-layer Chunk-Order-Invariant Cross-Document Sentence Graph Transformer + 6-class Verdict Head (<code>99.88%</code> in-domain verdict accuracy).</li>
+              <li><strong>Level 3 (<code>level3_pointer_decoder_int8.onnx</code>, 8.7 MB):</strong> Ordered Sentence-ID Pointer Decoder (<code>89.53%</code> Order EM, <code>98.08%</code> in-domain checklist recall) with bidirectional header &harr; scenario, backward anaphoric, and mandatory exception completeness.</li>
+              <li><strong>Level 4 (<code>level4_word_offset_span_int8.onnx</code>, 10.8 MB):</strong> <code>WordOffsetSpanPointer</code> predicting exact sentence-local word offsets <code>words[word_start : word_end]</code> (<code>96.39%</code> Word-Span IoU).</li>
+            </ul>
+          </li>
+          <li><strong>Dual Switchable Output Modes:</strong> <strong>Offset Mode</strong> (stitches sub-sentence word-offset spans into natural, generated-grade prose) and <strong>Sentence Mode</strong> (orders full verbatim sentences directly).</li>
+          <li><strong>Vector Search Strictly Separate:</strong> Pass 500–680+ candidate sentences from any external retriever directly into <code>SLMSentencePointer</code> and get sub-350 ms answers on CPU.</li>
+        </ul>
+
+        <h2>100% Live Benchmark 1: Unified 1,887-Sentence (34,120-Token) Multi-Bank Enterprise Stress Suite</h2>
+        <p>
+          To stress-test enterprise scale where 6 full product manuals (unseen <code>Kotak Mahindra Bank</code> Home Loan + Savings Account, unseen <code>IDFC FIRST Bank</code> Fixed Deposit, and multi-product Fixed Deposit + Gold Loan + Safe Deposit Locker) are merged into a single <strong>1,887-sentence (~34,120 input tokens/query)</strong> retrieval pool, we executed <code>HSPNet</code> head-to-head against live <code>OpenAI GPT-6 Luna</code> and <code>OpenAI GPT-6.2 Sol</code> across 30 rigorous multi-tier table, statutory compliance, exception-mechanics, 7-item checklist, and adversarial near-miss unanswerable queries (sorted by accuracy descending &amp; latency ascending; logged in <code>benchmark/enterprise_1887_live_predictions.jsonl</code>):
+        </p>
+
+        <div class="bench-scroll">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Model / Pipeline (100% Live Executed · 1,887 Sents / Query)</th>
+                <th>Hardware / Runtime</th>
+                <th>Overall Acc.</th>
+                <th>Fact Recall</th>
+                <th>Multi-Tier Table</th>
+                <th>Near-Miss Abst.</th>
+                <th>Halluc.</th>
+                <th>p50 (p95) ms</th>
+                <th>Cost / 1M</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hsp-row">
+                <td><strong>1</strong></td>
+                <td><strong>HSPNet (Offset Mode — v2.1)</strong></td>
+                <td>Pure CPU (4 Cores, INT8 ONNX)</td>
+                <td><strong>98.6%</strong></td>
+                <td><strong>98.3%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>0.0%</strong></td>
+                <td><strong>698.6</strong> (824.1)</td>
+                <td><strong>$0.00</strong></td>
+              </tr>
+              <tr class="hsp-row">
+                <td><strong>2</strong></td>
+                <td><strong>HSPNet (Sentence Mode — v2.1)</strong></td>
+                <td>Pure CPU (4 Cores, INT8 ONNX)</td>
+                <td><strong>98.6%</strong></td>
+                <td><strong>98.3%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>0.0%</strong></td>
+                <td><strong>712.0</strong> (785.3)</td>
+                <td><strong>$0.00</strong></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><strong>OpenAI GPT-6.2 Sol</strong> (<code>gpt-6.2-sol</code>)</td>
+                <td>OpenAI Cloud GPU (34,120 in tok/q)</td>
+                <td>97.8%</td>
+                <td>97.2%</td>
+                <td>100.0%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>2,714.3 (4,874.3)</td>
+                <td>$69,043.40</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><strong>OpenAI GPT-6 Luna</strong> (<code>gpt-6-luna</code>)</td>
+                <td>OpenAI Cloud GPU (34,120 in tok/q)</td>
+                <td>91.0%</td>
+                <td>88.8%</td>
+                <td>66.7%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>2,916.4 (6,653.6)</td>
+                <td>$3,488.82</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>100% Live Benchmark 2: 629-Sentence (11,151-Token) Unseen Webpage Suite (10 Live Models — Sorted by Accuracy &amp; Latency)</h2>
+        <p>
+          Every row below was executed live on a frozen 30-query benchmark over <strong>unseen real-world banking webpages</strong> (<code>Kotak Mahindra Bank</code> 526 sentences, <code>IDFC FIRST Bank</code> 680 sentences, and a 681-sentence Multi-Product Retail Banking pool — <strong>avg 629.0 sentences / 11,151 input tokens per query</strong>), comparing <code>HSPNet</code> against OpenAI's latest GPT-6+ models (<code>GPT-6 Luna</code>, <code>GPT-6.2 Sol</code>) and Pure-CPU open-source SLMs, ordered strictly by grounded accuracy descending and p50 latency ascending:
+        </p>
+
+        <div class="bench-scroll">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Model / Pipeline (100% Live Executed)</th>
+                <th>Hardware / Runtime</th>
+                <th>Reranker?</th>
+                <th>LLM Decode?</th>
+                <th>Grounded Acc.</th>
+                <th>Fact Recall</th>
+                <th>Abstention</th>
+                <th>Halluc.</th>
+                <th>p50 (p95) ms</th>
+                <th>Cost / 1M</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hsp-row">
+                <td><strong>1</strong></td>
+                <td><strong>HSPNet (Sentence Mode — v2.1)</strong></td>
+                <td>Pure CPU (4 Cores, INT8 ONNX)</td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>0.0%</strong></td>
+                <td><strong>326.7</strong> (375.2)</td>
+                <td><strong>$0.00</strong></td>
+              </tr>
+              <tr class="hsp-row">
+                <td><strong>2</strong></td>
+                <td><strong>HSPNet (Offset Mode — v2.1)</strong></td>
+                <td>Pure CPU (4 Cores, INT8 ONNX)</td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>100.0%</strong></td>
+                <td><strong>0.0%</strong></td>
+                <td><strong>346.9</strong> (395.3)</td>
+                <td><strong>$0.00</strong></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td><strong>OpenAI GPT-6 Luna</strong> (<code>gpt-6-luna</code>)</td>
+                <td>OpenAI Cloud GPU (11,151 in tok/q)</td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>100.0%</td>
+                <td>100.0%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>2,084.4 (3,627.4)</td>
+                <td>$1,158.60</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td><strong>OpenAI GPT-6.2 Sol</strong> (<code>gpt-6.2-sol</code>)</td>
+                <td>OpenAI Cloud GPU (11,151 in tok/q)</td>
+                <td><span class="badge-pill badge-green">No</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>97.2%</td>
+                <td>96.5%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>2,271.3 (3,653.6)</td>
+                <td>$22,837.00</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td><strong>OpenAI GPT-6.2 Sol + BGE-Reranker (Top-15)</strong></td>
+                <td>4-Core CPU Rerank + OpenAI Cloud</td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>91.7%</td>
+                <td>89.6%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>2,684.3 (3,674.3)</td>
+                <td>$1,554.80</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td><strong>Qwen3-4B-Instruct (Q4_K_M) + BGE-Reranker</strong></td>
+                <td>Pure CPU (4 Cores, <code>llama.cpp -ngl 0</code>)</td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>73.9%</td>
+                <td>67.4%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>6,082.8 (10,385.9)</td>
+                <td>$0.00</td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td><strong>Gemma-3-4B-IT (Q4_K_M) + BGE-Reranker</strong></td>
+                <td>Pure CPU (4 Cores, <code>llama.cpp -ngl 0</code>)</td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>73.6%</td>
+                <td>66.9%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>5,033.4 (8,476.1)</td>
+                <td>$0.00</td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td><strong>Llama-3.2-3B-Instruct (Q4_K_M) + BGE-Reranker</strong></td>
+                <td>Pure CPU (4 Cores, <code>llama.cpp -ngl 0</code>)</td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>66.4%</td>
+                <td>58.0%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>4,023.6 (7,238.1)</td>
+                <td>$0.00</td>
+              </tr>
+              <tr>
+                <td>9</td>
+                <td><strong>DeepSeek-R1-Distill-Qwen-1.5B + BGE-Reranker</strong></td>
+                <td>Pure CPU (4 Cores, <code>llama.cpp -ngl 0</code>)</td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td><span class="badge-pill badge-amber">Yes</span></td>
+                <td>37.2%</td>
+                <td>21.5%</td>
+                <td>100.0%</td>
+                <td>0.0%</td>
+                <td>7,014.9 (8,079.8)</td>
+                <td>$0.00</td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td><strong>BGE-Reranker-Base INT8 Alone (All 629 Sents)</strong></td>
+                <td>Pure CPU (4 Cores, INT8 ONNX)</td>
+                <td><span class="badge-pill badge-slate">Rerank Only</span></td>
+                <td><span class="badge-pill badge-amber">Needs LLM</span></td>
+                <td><em>No Answer</em></td>
+                <td><em>No Answer</em></td>
+                <td>—</td>
+                <td>—</td>
+                <td>6,092.4 (8,699.4)</td>
+                <td>$0.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <footer>
+          <div class="footer-row">
+            <div><strong style="color: var(--text-primary);">SLMAgents 2.1</strong> · HSPNet Pure-CPU Pointer-Offset RAG &amp; 10-Plane Harness · MIT License</div>
+            <div class="footer-links">
+              <a href="index.html">Overview</a>
+              <a href="sentence_pointer.html">Live HSPNet Tester</a>
+              <a href="hspnet_paper.html">Research Paper</a>
+              <a href="blogs.html">Blogs</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=104.0"></script>
+</body>
+</html>

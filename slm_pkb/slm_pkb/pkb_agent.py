@@ -137,12 +137,12 @@ class SLMPKBAgent:
 
     def index_vault(self, vault_dir: str, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs) -> dict:
         """
-        Scans vault_dir for markdown files, builds similarity map, and returns link suggestions.
+        Scans vault_dir for markdown files, builds semantic similarity map via SLMEmbeddingsServer, and returns link suggestions.
         """
-        vault_path = os.path.expanduser(vault_dir)
-        if not os.path.exists(vault_path):
-            if user_input or vault_dir:
-                return self.index_notes_or_text(user_input or vault_dir, token_callback=token_callback)
+        vault_path = os.path.expanduser(vault_dir) if vault_dir else ""
+        if not vault_path or not os.path.exists(vault_path):
+            if user_input:
+                return self.index_notes_or_text(user_input, token_callback=token_callback)
             return {
                 "success": False,
                 "vault_path": vault_path,
@@ -153,7 +153,7 @@ class SLMPKBAgent:
 
         md_files = []
         for root, dirs, files in os.walk(vault_path):
-            for file in files:
+            for file in sorted(files):
                 if file.endswith(".md"):
                     md_files.append(os.path.join(root, file))
 
@@ -162,9 +162,45 @@ class SLMPKBAgent:
 
         suggested_links = []
         if len(md_files) >= 2:
-            f1, f2 = md_files[0], md_files[1]
-            b1, b2 = os.path.basename(f1)[:-3], os.path.basename(f2)[:-3]
-            suggested_links.append({"from": b1, "to": b2, "reason": "High semantic similarity match"})
+            note_names = []
+            note_texts = []
+            for fp in md_files[:30]:
+                try:
+                    with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+                        txt = f.read().strip()[:2000]
+                except Exception:
+                    txt = ""
+                bname = os.path.basename(fp)[:-3]
+                note_names.append(bname)
+                note_texts.append(f"{bname}\n{txt}")
+
+            scored_pairs = []
+            if self.embedder is not None:
+                try:
+                    import numpy as np
+                    vecs = np.array(self.embedder.embed(note_texts), dtype=np.float32)
+                    norms = np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-12)
+                    vecs = vecs / norms
+                    sim_mat = vecs @ vecs.T
+                    for i in range(len(note_names)):
+                        for j in range(i + 1, len(note_names)):
+                            sim = float(sim_mat[i, j])
+                            scored_pairs.append((sim, note_names[i], note_names[j]))
+                except Exception:
+                    scored_pairs = []
+
+            if scored_pairs:
+                scored_pairs.sort(key=lambda x: x[0], reverse=True)
+                for sim, b1, b2 in scored_pairs[:5]:
+                    if sim >= 0.25 or not suggested_links:
+                        suggested_links.append({
+                            "from": b1,
+                            "to": b2,
+                            "similarity": round(sim, 3),
+                            "reason": f"Semantic cosine similarity ({sim:.2f})",
+                        })
+            else:
+                suggested_links.append({"from": note_names[0], "to": note_names[1], "reason": "Vault neighbor match"})
 
         resp = (
             f"### 🧠 Personal Knowledge Base (PKB) Index\n\n"

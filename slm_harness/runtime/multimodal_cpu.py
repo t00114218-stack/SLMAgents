@@ -77,10 +77,22 @@ class CPUEmbeddingEngine:
             os.path.join(self.model_dir, "onnx", "model_quantized.onnx"),
             os.path.join(self.model_dir, "onnx", "model_int8.onnx"),
             os.path.join(self.model_dir, "onnx", "model_q4.onnx"),
+            os.path.join(self.model_dir, "onnx", "model_q4f16.onnx"),
+            os.path.join(self.model_dir, "onnx", "model_fp16.onnx"),
             os.path.join(self.model_dir, "onnx", "model.onnx"),
             os.path.join(self.model_dir, "model.onnx"),
         ]
-        onnx_path = next((p for p in candidates if os.path.isfile(p)), None)
+        def _has_emb_weights(p: str) -> bool:
+            if not os.path.isfile(p):
+                return False
+            for ext in (p + "_data", p + ".data"):
+                if os.path.isfile(ext) and os.path.getsize(ext) > 1024 * 1024:
+                    return True
+            return os.path.getsize(p) > 1024 * 1024
+
+        onnx_path = next((p for p in candidates if _has_emb_weights(p)), None)
+        if not onnx_path:
+            onnx_path = next((p for p in candidates if os.path.isfile(p)), None)
         if not onnx_path:
             raise FileNotFoundError(f"No ONNX embedding model found in {self.model_dir}")
 
@@ -617,15 +629,15 @@ class CPUVisionEngine:
         res = None
         try:
             if Image is not None:
-                im = Image.open(image_path)
-                if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
-                    rgba = im.convert("RGBA")
-                    bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-                    composited = Image.alpha_composite(bg, rgba).convert("RGB")
-                    arr_bgr = np.asarray(composited)[:, :, ::-1].copy()
-                    res, _ = ocr(arr_bgr)
-                else:
-                    res, _ = ocr(image_path)
+                with Image.open(image_path) as im:
+                    if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+                        rgba = im.convert("RGBA")
+                        bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                        composited = Image.alpha_composite(bg, rgba).convert("RGB")
+                        arr_bgr = np.asarray(composited)[:, :, ::-1].copy()
+                        res, _ = ocr(arr_bgr)
+                    else:
+                        res, _ = ocr(image_path)
             else:
                 res, _ = ocr(image_path)
         except Exception:
@@ -747,7 +759,8 @@ class CPUVisionEngine:
         # Run Qwen2-VL-2B quantized ONNX for genuine visual perception
         if Image is not None and self._ensure_vl_onnx():
             try:
-                img = Image.open(image_path).convert("RGB")
+                with Image.open(image_path) as raw_im:
+                    img = raw_im.convert("RGB")
                 # Cap image dimension to 392px on CPU so patch grid stays compact & responsive (<2.5s)
                 max_side = 392
                 if max(img.size) > max_side:
@@ -836,8 +849,8 @@ class CPUVisionEngine:
         meta = ""
         if Image is not None:
             try:
-                im = Image.open(image_path)
-                meta = f" ({im.size[0]}x{im.size[1]} {im.mode})"
+                with Image.open(image_path) as im:
+                    meta = f" ({im.size[0]}x{im.size[1]} {im.mode})"
             except Exception:
                 pass
         fallback_txt = (

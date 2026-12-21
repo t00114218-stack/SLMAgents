@@ -1,0 +1,4 @@
+models:
+  sentence_pointer:
+    path: "../../models/slm-hsp-nano-onnx"
+    repo_id: "slmagents/slm-hsp-nano-onnx"

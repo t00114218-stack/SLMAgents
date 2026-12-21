@@ -24,18 +24,120 @@ from ..runtime.arena import CancellationToken, RunCancelledError
 
 ALL_FOLDER_PERMISSIONS = ("create", "edit", "delete", "run", "execute")
 
+# Canonical root of the SLMAgents engine repository (`.../SLMAgents`)
+_SLM_PACKAGE_REPO_ROOT = os.path.realpath(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
+
+
+def get_slm_engine_roots() -> List[str]:
+    """
+    Returns all normalized directory paths belonging to the SLMAgents engine itself
+    (source repository, central sync mirror, and macOS `.app` bundle).
+    User-requested projects and builds MUST NEVER be created inside any of these roots.
+    """
+    roots = [_SLM_PACKAGE_REPO_ROOT]
+    try:
+        ws = os.path.realpath(os.path.abspath(os.path.expanduser(get_config().workspace_dir)))
+        if os.path.isdir(os.path.join(ws, "slm_harness")) and os.path.isfile(os.path.join(ws, "main.py")):
+            if ws not in roots:
+                roots.append(ws)
+    except Exception:
+        pass
+    for extra in (
+        os.path.expanduser("~/.slm_harness/central_sync"),
+        "/Applications/SLMAgents.app",
+    ):
+        real_extra = os.path.realpath(os.path.abspath(extra))
+        if real_extra not in roots:
+            roots.append(real_extra)
+    return roots
+
+
+def is_inside_slm_engine_folder(target_path: str) -> bool:
+    """
+    Returns `True` if `target_path` resolves to the SLMAgents engine folder itself
+    or ANY subdirectory inside it.
+    """
+    raw = (target_path or "").strip()
+    if not raw:
+        return False
+    expanded = os.path.expanduser(raw)
+    abs_p = os.path.abspath(expanded)
+    parent = os.path.dirname(abs_p)
+    if os.path.exists(abs_p):
+        norm = os.path.realpath(abs_p)
+    elif os.path.exists(parent):
+        norm = os.path.join(os.path.realpath(parent), os.path.basename(abs_p))
+    else:
+        norm = abs_p
+
+    for eng_root in get_slm_engine_roots():
+        if norm == eng_root or norm.startswith(eng_root + os.sep):
+            return True
+    return False
+
+
+def get_default_external_projects_root() -> str:
+    """
+    Returns the default external workspace folder for user projects/builds,
+    guaranteed to be strictly OUTSIDE the `SLMAgents` repository directory
+    (e.g. `~/Documents/SLMAgents_Projects` or `~/SLMAgents_Projects`).
+    """
+    env_override = (os.environ.get("SLM_EXTERNAL_PROJECTS_DIR") or "").strip()
+    if env_override:
+        cand_env = os.path.realpath(os.path.abspath(os.path.expanduser(env_override)))
+        if not is_inside_slm_engine_folder(cand_env):
+            return cand_env
+
+    home_dir = os.path.expanduser("~")
+    repo_parent = os.path.dirname(_SLM_PACKAGE_REPO_ROOT)
+    candidates: List[str] = []
+
+    if (
+        repo_parent
+        and repo_parent != "/"
+        and not is_inside_slm_engine_folder(repo_parent)
+        and os.path.isdir(repo_parent)
+        and os.access(repo_parent, os.W_OK)
+    ):
+        candidates.append(os.path.join(repo_parent, "SLMAgents_Projects"))
+
+    docs_dir = os.path.join(home_dir, "Documents")
+    if os.path.isdir(docs_dir) and not is_inside_slm_engine_folder(docs_dir) and os.access(docs_dir, os.W_OK):
+        candidates.append(os.path.join(docs_dir, "SLMAgents_Projects"))
+
+    if os.path.isdir(home_dir) and not is_inside_slm_engine_folder(home_dir) and os.access(home_dir, os.W_OK):
+        candidates.append(os.path.join(home_dir, "SLMAgents_Projects"))
+
+    candidates.append(os.path.join(tempfile.gettempdir(), "SLMAgents_Projects"))
+
+    for cand in candidates:
+        if not is_inside_slm_engine_folder(cand):
+            return os.path.abspath(cand)
+
+    return os.path.abspath(os.path.join(tempfile.gettempdir(), "SLMAgents_Projects"))
+
 
 class FolderPermissionManager:
     """
     Consent-gated folder permission registry for Project Builder Studio.
-    Allows the user to grant explicit permissions under any chosen folder path
-    to create, edit, delete, run, and execute files/commands.
+    Allows the user to grant explicit permissions under any chosen EXTERNAL folder path
+    (strictly outside the `SLMAgents` engine folder) to create, edit, delete, run, and execute files/commands.
     """
 
     def __init__(self, store_path: Optional[str] = None) -> None:
         self._lock = threading.RLock()
-        default_dir = os.path.expanduser("~/.slm_harness")
-        os.makedirs(default_dir, exist_ok=True)
+        default_dir = get_config().data_dir
+        try:
+            os.makedirs(default_dir, exist_ok=True)
+            probe_p = os.path.join(default_dir, ".perm_write_probe")
+            with open(probe_p, "w", encoding="utf-8") as pf:
+                pf.write("ok")
+            os.remove(probe_p)
+        except OSError:
+            default_dir = os.path.join(tempfile.gettempdir(), ".slm_harness")
+            os.makedirs(default_dir, exist_ok=True)
         self.store_path = store_path or os.path.join(default_dir, "project_permissions.json")
         self._state: Dict[str, Any] = {
             "active_folder": None,
@@ -43,6 +145,56 @@ class FolderPermissionManager:
             "project_slug_map": {},
         }
         self._load()
+        self._migrate_legacy_repo_projects_outside()
+
+    def _migrate_legacy_repo_projects_outside(self) -> None:
+        """
+        One-time automatic cleanup: if any legacy `<SLMAgents>/projects/<slug>` folders exist inside
+        the SLMAgents repository, moves them safely into `get_default_external_projects_root()`
+        and updates `project_slug_map` so the `SLMAgents` repo remains 100% free of user project builds.
+        """
+        import shutil as _shutil
+
+        legacy_dir = os.path.join(_SLM_PACKAGE_REPO_ROOT, "projects")
+        if not os.path.isdir(legacy_dir):
+            return
+        ext_root = get_default_external_projects_root()
+        if is_inside_slm_engine_folder(ext_root):
+            return
+        try:
+            os.makedirs(ext_root, exist_ok=True)
+        except OSError:
+            return
+
+        changed = False
+        try:
+            for entry in list(os.scandir(legacy_dir)):
+                if not entry.is_dir():
+                    continue
+                dest = os.path.join(ext_root, entry.name)
+                if not os.path.exists(dest):
+                    try:
+                        _shutil.move(entry.path, dest)
+                        real_dest = os.path.realpath(dest)
+                        with self._lock:
+                            self._state.setdefault("project_slug_map", {})[entry.name] = real_dest
+                            legacy_real = os.path.realpath(entry.path)
+                            folders = self._state.setdefault("folders", {})
+                            if legacy_real in folders and real_dest not in folders:
+                                migrated_entry = dict(folders.pop(legacy_real))
+                                migrated_entry["folder_path"] = real_dest
+                                folders[real_dest] = migrated_entry
+                            if self._state.get("active_folder") in (entry.path, legacy_real):
+                                self._state["active_folder"] = real_dest
+                        changed = True
+                    except OSError:
+                        pass
+            if os.path.isdir(legacy_dir) and not os.listdir(legacy_dir):
+                os.rmdir(legacy_dir)
+        except OSError:
+            pass
+        if changed:
+            self._save()
 
     def _load(self) -> None:
         with self._lock:
@@ -52,9 +204,58 @@ class FolderPermissionManager:
                 with open(self.store_path, "r", encoding="utf-8") as f:
                     raw = json.load(f)
                 if isinstance(raw, dict):
-                    self._state["active_folder"] = raw.get("active_folder")
-                    self._state["folders"] = dict(raw.get("folders") or {})
-                    self._state["project_slug_map"] = dict(raw.get("project_slug_map") or {})
+                    raw_map = dict(raw.get("project_slug_map") or {})
+                    ext_root = get_default_external_projects_root()
+                    clean_map: Dict[str, str] = {}
+                    pruned = False
+                    for slug, p in raw_map.items():
+                        if p and not is_inside_slm_engine_folder(str(p)):
+                            if os.path.isdir(str(p)):
+                                clean_map[slug] = os.path.realpath(str(p))
+                            else:
+                                pruned = True
+                        elif slug:
+                            cand_ext = os.path.join(ext_root, slug)
+                            if os.path.isdir(cand_ext):
+                                clean_map[slug] = os.path.realpath(cand_ext)
+                            pruned = True
+                    self._state["project_slug_map"] = clean_map
+
+                    af = raw.get("active_folder")
+                    if af and is_inside_slm_engine_folder(str(af)):
+                        slug_cand = os.path.basename(os.path.normpath(str(af)))
+                        remapped = clean_map.get(slug_cand)
+                        if not remapped and slug_cand:
+                            cand_ext = os.path.join(ext_root, slug_cand)
+                            if os.path.isdir(cand_ext):
+                                remapped = os.path.realpath(cand_ext)
+                        self._state["active_folder"] = remapped or None
+                        pruned = True
+                    elif af and not os.path.isdir(str(af)):
+                        self._state["active_folder"] = None
+                        pruned = True
+                    else:
+                        self._state["active_folder"] = af
+
+                    raw_folders = dict(raw.get("folders") or {})
+                    clean_folders: Dict[str, Any] = {}
+                    for k, v in raw_folders.items():
+                        if not is_inside_slm_engine_folder(k) and not is_inside_slm_engine_folder(str((v or {}).get("folder_path") or "")):
+                            if os.path.isdir(str((v or {}).get("folder_path") or k)):
+                                clean_folders[k] = v
+                            else:
+                                pruned = True
+                        else:
+                            slug_k = os.path.basename(os.path.normpath(k))
+                            dest_k = clean_map.get(slug_k)
+                            if dest_k and os.path.isdir(dest_k) and isinstance(v, dict):
+                                nv = dict(v)
+                                nv["folder_path"] = dest_k
+                                clean_folders[dest_k] = nv
+                            pruned = True
+                    self._state["folders"] = clean_folders
+                    if pruned:
+                        self._save()
             except Exception:
                 pass
 
@@ -72,11 +273,10 @@ class FolderPermissionManager:
     def normalize_folder_path(self, raw_path: str) -> str:
         cleaned = (raw_path or "").strip()
         if not cleaned:
-            cfg = get_config()
-            return os.path.realpath(os.path.join(cfg.workspace_dir, "projects"))
+            return get_default_external_projects_root()
         expanded = os.path.expanduser(cleaned)
         if not os.path.isabs(expanded):
-            expanded = os.path.join(get_config().workspace_dir, expanded)
+            expanded = os.path.join(get_default_external_projects_root(), expanded)
         abs_p = os.path.abspath(expanded)
         parent = os.path.dirname(abs_p)
         if os.path.exists(abs_p):
@@ -109,6 +309,21 @@ class FolderPermissionManager:
 
     def check_permission(self, folder_path: str, operation: str = "all") -> Dict[str, Any]:
         norm_path = self.normalize_folder_path(folder_path)
+        if is_inside_slm_engine_folder(norm_path):
+            ext_default = get_default_external_projects_root()
+            return {
+                "permitted": False,
+                "requires_consent": True,
+                "forbidden_engine_path": True,
+                "folder_path": norm_path,
+                "granted_root": None,
+                "permissions": {k: False for k in ALL_FOLDER_PERMISSIONS},
+                "full_access": False,
+                "message": (
+                    f"Projects and builds must be created outside the SLMAgents folder. "
+                    f"Please choose an external workspace (for example '{ext_default}')."
+                ),
+            }
         grant = self.find_matching_grant(norm_path)
         if not grant:
             return {
@@ -177,6 +392,11 @@ class FolderPermissionManager:
         for forbidden_dir in ("/.ssh", "/.aws", "/.gnupg"):
             if forbidden_dir in (norm_path + "/"):
                 raise SecurityViolationError(f"Cannot grant permission to protected credential path: {norm_path}")
+        if is_inside_slm_engine_folder(norm_path):
+            raise SecurityViolationError(
+                f"Projects and builds must be created outside the SLMAgents folder (rejected '{norm_path}'; "
+                f"use '{get_default_external_projects_root()}' or another external directory)."
+            )
 
         req_perms = permissions or {}
         create_ok = bool(req_perms.get("create", True))
@@ -239,6 +459,10 @@ class FolderPermissionManager:
         if not clean_slug or not project_dir:
             return
         norm_dir = self.normalize_folder_path(project_dir)
+        if is_inside_slm_engine_folder(norm_dir):
+            raise SecurityViolationError(
+                f"Refusing to register project '{clean_slug}' inside the SLMAgents folder ('{norm_dir}')."
+            )
         with self._lock:
             self._state.setdefault("project_slug_map", {})[clean_slug] = norm_dir
             if norm_dir in self._state.get("folders", {}):
@@ -251,21 +475,32 @@ class FolderPermissionManager:
         clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
         with self._lock:
             mapped = (self._state.get("project_slug_map") or {}).get(clean_slug)
-        if mapped and os.path.isdir(mapped):
+        if mapped and os.path.isdir(mapped) and not is_inside_slm_engine_folder(mapped):
             return os.path.abspath(mapped)
-        ws = os.path.abspath(default_ws_dir or get_config().workspace_dir)
-        return os.path.abspath(os.path.join(ws, "projects", clean_slug))
+        ext_root = get_default_external_projects_root()
+        return os.path.abspath(os.path.join(ext_root, clean_slug))
 
     def list_granted_folders(self) -> List[Dict[str, Any]]:
         with self._lock:
-            items = list((self._state.get("folders") or {}).values())
+            items = [
+                v
+                for v in (self._state.get("folders") or {}).values()
+                if isinstance(v, dict)
+                and not is_inside_slm_engine_folder(str(v.get("folder_path") or ""))
+                and os.path.isdir(str(v.get("folder_path") or ""))
+            ]
         items.sort(key=lambda x: str(x.get("granted_at") or ""), reverse=True)
         return items
 
     def get_active_folder(self) -> Optional[str]:
         with self._lock:
             af = self._state.get("active_folder")
-            if af and self.check_permission(af).get("permitted"):
+            if (
+                af
+                and not is_inside_slm_engine_folder(str(af))
+                and os.path.isdir(str(af))
+                and self.check_permission(af).get("permitted")
+            ):
                 return af
             return None
 
@@ -274,7 +509,12 @@ class FolderPermissionManager:
             if not folder_path:
                 self._state["active_folder"] = None
             else:
-                self._state["active_folder"] = self.normalize_folder_path(folder_path)
+                norm_af = self.normalize_folder_path(folder_path)
+                if is_inside_slm_engine_folder(norm_af):
+                    raise SecurityViolationError(
+                        f"Cannot set SLMAgents folder ('{norm_af}') as project build workspace."
+                    )
+                self._state["active_folder"] = norm_af
             self._save()
             return self._state["active_folder"]
 

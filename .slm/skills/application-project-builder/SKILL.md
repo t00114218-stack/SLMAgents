@@ -17,7 +17,7 @@ created_at: 2026-11-14T22:55:00Z
 # Zero-Template Co-Curated Application Architect & Phased Builder
 
 ## Purpose
-Delivers a genuine first-principles software engineering experience with **strictly zero hardcoded templates**. Every architectural plan, domain model, backend engine, HTTP server, interactive UI, and unit test suite is synthesized from scratch by local Small Language Models (`qwen3-4b-gguf` / `qwen3-8b-gguf` / `qwen2.5-coder`) in collaboration with the user.
+Delivers a genuine first-principles software engineering experience with **strictly zero hardcoded templates** and **strict external workspace isolation** (all user projects and builds are created outside the `SLMAgents` engine folder, defaulting to `~/Documents/SLMAgents_Projects` or any user-selected external directory). Every architectural plan, domain model, backend engine, HTTP server, interactive UI, and unit test suite is synthesized from scratch by local Small Language Models (`qwen3-4b-gguf` / `qwen3-8b-gguf` / `qwen2.5-coder`) in collaboration with the user.
 
 ## Mandatory 4-Stage Engineering Lifecycle
 

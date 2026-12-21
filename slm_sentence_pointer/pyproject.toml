@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slm-sentence-pointer"
+version = "0.1.0"
+description = "Hierarchical Sentence-Pointer Network (HSPNet): Single-model Pure-CPU replacement for RAG, Embeddings & Rerankers"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24.0",
+    "onnxruntime>=1.17.0",
+    "tokenizers>=0.15.0",
+    "pyyaml>=6.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=4.9.0",
+]
+
+[project.optional-dependencies]
+train = [
+    "torch>=2.2.0",
+    "transformers>=4.40.0",
+    "datasets>=2.18.0",
+    "onnx>=1.15.0",
+]

@@ -14,6 +14,12 @@ var ALL_AGENTS_METADATA = window.ALL_AGENTS_METADATA = [
     svg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>`
   },
   {
+    key: "SLMSentencePointer",
+    name: "SLM Sentence Pointer (HSPNet)",
+    category: "Productivity",
+    svg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>`
+  },
+  {
     key: "SLMRag",
     name: "SLM RAG",
     category: "Productivity",
@@ -639,7 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("topnav-chat")?.classList.add("active");
   } else if (currentPage === "playground.html") {
     document.getElementById("topnav-playground")?.classList.add("active");
-  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html") {
+  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html" || currentPage === "hspnet_paper.html" || currentPage === "release_v2_1.html") {
     document.getElementById("topnav-blogs")?.classList.add("active");
   }
 
@@ -648,12 +654,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (activeList) {
     activeList.innerHTML = `
       <li class="sidebar-item" id="nav-home"><a href="index.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg> Home</a></li>
-      <li class="sidebar-item" id="nav-chat"><a href="chat.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Chat Studio</a></li>
-      <li class="sidebar-item" id="nav-playground"><a href="playground.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg> Playground</a></li>
+      <li class="sidebar-item" id="nav-chat"><a href="chat.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Chat</a></li>
       <li class="sidebar-item" id="nav-blogs"><a href="blogs.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> Blogs</a></li>
+      <li class="sidebar-item" id="nav-release-v21"><a href="release_v2_1.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> v2.1 Release Note (HSPNet)</a></li>
       
       <!-- Productivity Category -->
       <div class="sidebar-group-title" style="margin-top:1.1rem;">Productivity &amp; RAG</div>
+      <li class="sidebar-item" id="nav-sentence-pointer"><a href="sentence_pointer.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg> SLM Sentence Pointer</a></li>
       <li class="sidebar-item" id="nav-summarizer"><a href="summarizer.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg> SLM Summarizer</a></li>
       <li class="sidebar-item" id="nav-rag"><a href="rag.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-2.239 10-5V5c0-2.761-4.477-5-10-5S2 2.239 2 5v12c0 2.761 4.477 5 10 5z"></path><path d="M2 5c0 2.761 4.477 5 10 5s10-2.239 10-5"></path><path d="M2 11c0 2.761 4.477 5 10 5s10-2.239 10-5"></path></svg> SLM RAG</a></li>
       <li class="sidebar-item" id="nav-cli"><a href="cli.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg> SLM CLI Agent</a></li>
@@ -700,8 +707,12 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("nav-chat")?.classList.add("active");
     } else if (page === "playground.html") {
       document.getElementById("nav-playground")?.classList.add("active");
-    } else if (page === "blogs.html" || page === "harness_blog.html") {
+    } else if (page === "blogs.html" || page === "harness_blog.html" || page === "hspnet_paper.html") {
       document.getElementById("nav-blogs")?.classList.add("active");
+    } else if (page === "release_v2_1.html") {
+      document.getElementById("nav-release-v21")?.classList.add("active");
+    } else if (page === "sentence_pointer.html") {
+      document.getElementById("nav-sentence-pointer")?.classList.add("active");
     } else if (page === "orchestrator.html") {
       document.getElementById("nav-orchestrator")?.classList.add("active");
     } else if (page === "rag.html") {
@@ -2256,6 +2267,13 @@ function switchChatSession(id) {
   currentSessionId = id;
   renderChatSessionList();
   renderCurrentSessionMessages();
+  if (typeof renderHeldInputsDock === "function") {
+    renderHeldInputsDock();
+  }
+  const activeSess = getCurrentSession();
+  if (typeof setHarnessStopButtonVisible === "function") {
+    setHarnessStopButtonVisible(Boolean(activeSess && activeSess.isGenerating));
+  }
   
   // Close mobile sidebar if open
   const sidebar = document.getElementById("chat-sidebar");
@@ -2542,7 +2560,7 @@ function renderCurrentSessionMessages() {
       timelineHtml += `
         <div class="live-step-row ${isLast ? 'active' : 'completed'}">
           <div class="live-step-icon">
-            ${isLast ? '<div class="step-spinner"></div>' : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'}
+            ${isLast ? '<div class="step-spinner"></div>' : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'}
           </div>
           <div class="live-step-text">${formatThoughtStepHtml(th)}</div>
         </div>
@@ -2561,17 +2579,19 @@ function renderCurrentSessionMessages() {
           </span>
         </div>
         <div class="live-engine-card">
-          <div class="live-engine-header">
+          <div class="live-engine-header" onclick="this.parentElement.classList.toggle('collapsed')">
             <div class="live-engine-title-wrap">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span class="live-engine-title live-thought-title">${formatThoughtStepHtml(activeThought)}</span>
+              <div class="step-spinner"></div>
+              <span class="live-engine-title live-thought-title">Working...</span>
+              <span class="live-engine-step-count">${thoughts.length} ${thoughts.length === 1 ? 'step' : 'steps'}</span>
             </div>
-            <div style="display: inline-flex; align-items: center; gap: 8px;">
+            <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
               <div class="live-engine-timer live-stopwatch-timer">Active</div>
-              <button type="button" class="btn-force-quit-inline" onclick="forceQuitActiveGeneration('${escapeHtmlSafe(activeReqId)}')" title="Force Quit Execution Immediately (Esc)">
-                <svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect></svg>
-                <span>Force Quit</span>
+              <button type="button" class="btn-force-quit-inline" onclick="event.stopPropagation(); forceQuitActiveGeneration('${escapeHtmlSafe(activeReqId)}')" title="Stop Execution (Esc)">
+                <svg width="8" height="8" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect></svg>
+                <span>Stop</span>
               </button>
+              <svg class="live-engine-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
             </div>
           </div>
           <div class="live-engine-timeline live-step-timeline">
@@ -2674,7 +2694,7 @@ function formatHumanAgentName(rawId) {
 }
 
 function formatThoughtStepHtml(rawThought) {
-  const clean = stripThoughtEmojis(rawThought);
+  let clean = stripThoughtEmojis(rawThought);
   // Match routing telemetry e.g. "Routed to: slm_rag • mode=fast_direct • stage=stage0_mime_document (12.4ms)"
   const routeMatch = clean.match(/^Routed to:\s*([A-Za-z0-9_.-]+)(?:.*?mode=([A-Za-z0-9_.-]+))?(?:.*?\(([\d.]+)\s*ms\))?/i);
   if (routeMatch) {
@@ -2695,7 +2715,23 @@ function formatThoughtStepHtml(rawThought) {
     const modeLabel = HUMAN_MODE_NAMES[modeKey] || "";
     return `<span>Running <strong>${agentLabel}</strong> on local CPU</span>${modeLabel ? `<span class="step-meta-pill">${modeLabel}</span>` : ""}`;
   }
-  return `<span>${clean.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`;
+  // Simplify verbose Requirement Thinking internal jargon
+  const reqThinkMatch = clean.match(/^Requirement Thinking\s*\([^)]*\)\s*:\s*(.*)$/i);
+  if (reqThinkMatch) {
+    clean = "Analyzing requirements & implementation constraints...";
+  }
+  // Remove backticks around bare numbers e.g. `9` -> 9
+  clean = clean.replace(/`(\d+)`/g, "$1");
+  // HTML-escape before inserting chips
+  let escaped = clean.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // Collapse long absolute filesystem paths e.g. '/Users/.../project_name' into compact code chips
+  escaped = escaped.replace(/(?:'|")?(\/(?:Users|home|var|tmp|opt|Applications)\/[^\s'"]+)(?:'|")?/g, (full, absPath) => {
+    const base = absPath.replace(/\/+$/, "").split("/").pop() || absPath;
+    return `<code class="step-code-chip" title="${absPath}">${base}</code>`;
+  });
+  // Convert remaining inline `code` spans into .step-code-chip
+  escaped = escaped.replace(/`([^`]+)`/g, '<code class="step-code-chip">$1</code>');
+  return `<span>${escaped}</span>`;
 }
 
 function appendMessageElementToViewport(role, text, attachments = [], routedAgent = "", thoughts = [], animateScroll = true, meta = null) {
@@ -2815,18 +2851,22 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
           ? "Type your domain requirements, custom features, or workspace path to co-curate the plan..."
           : stage === "awaiting_dev_permission"
             ? "Type any plan refinements here, or click Grant Development Permission above..."
-            : stage === "in_phased_development"
-              ? "Type feedback on this phase, or click Proceed to Next Phase above..."
-              : "Or type your requirements / plan notes..."
+            : stage === "awaiting_edit_plan_approval"
+              ? "Type refinements to this change plan, or click Approve & Apply above..."
+              : stage === "in_phased_development"
+                ? "Type feedback on this phase, or click Proceed to Next Phase above..."
+                : "Or type your requirements / plan notes..."
       );
       const submitBtnLabel = cl.submit_label || (
         stage === "awaiting_user_requirements"
           ? "Curate Plan with My Inputs →"
           : stage === "awaiting_dev_permission"
             ? "Update Plan / Reply →"
-            : stage === "in_phased_development"
-              ? "Send Phase Feedback / Continue →"
-              : "Submit Reply →"
+            : stage === "awaiting_edit_plan_approval"
+              ? "Update / Apply Plan →"
+              : stage === "in_phased_development"
+                ? "Send Phase Feedback / Continue →"
+                : "Submit Reply →"
       );
       const customInputId = "plan-custom-input-" + Math.random().toString(36).slice(2, 9);
       const cCard = document.createElement("div");
@@ -2862,29 +2902,61 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
         return `<button type="button" onclick="(function(){const d=JSON.parse(decodeURIComponent('${soJson}')); if(window.openAgenticCodeCanvas){window.openAgenticCodeCanvas(d,'code'); setTimeout(()=>{if(window.loadCanvasFileContent&&d.project_dir){window.loadCanvasFileContent(d.project_dir,'${safePath}'); if(window.loadCanvasFileTree)window.loadCanvasFileTree(d.project_dir,'${safePath}');}},120);}})()" style="padding:4px 9px; border-radius:6px; border:1px solid rgba(99,102,241,0.3); background:rgba(99,102,241,0.08); color:#4f46e5; font-size:11px; font-weight:600; font-family:'JetBrains Mono',monospace; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">📄 ${escapeHtmlSafe(fPath)}${fLines}</button>`;
       }).join("");
 
-      const statusBadgeText = so.iterative_edit
-        ? "✨ Updated Live"
-        : (so.lifecycle_stage === "in_phased_development"
-            ? `⚡ Phase ${so.completed_phase || 1}/${so.total_phases || 2} Verified`
-            : "✅ All Phases Built & Verified");
+      const statusBadgeText = (so.test_passed === false)
+        ? "⚠️ Needs Repair"
+        : (so.ui_passed === false
+            ? "🎨 UI Needs Polish"
+            : (so.iterative_edit
+                ? "✨ Updated Live"
+                : (so.lifecycle_stage === "in_phased_development"
+                    ? `⚡ Phase ${so.completed_phase || 1}/${so.total_phases || 2} Verified`
+                    : "✅ All Phases Built & Verified")));
+      const statusBadgeStyle = (so.test_passed === false)
+        ? "background:rgba(239,68,68,0.14); color:#b91c1c;"
+        : (so.ui_passed === false
+            ? "background:rgba(245,158,11,0.16); color:#b45309;"
+            : "background:rgba(16,185,129,0.14); color:#059669;");
+      const testBadgeHtml = typeof so.test_passed === "boolean"
+        ? (so.test_passed
+            ? `<span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); color:#047857; font-weight:700;">🧪 ${Number(so.tests_run || 0) > 0 ? `${so.tests_run} tests passed` : "Checks passed"}</span>`
+            : `<span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(239,68,68,0.14); color:#b91c1c; font-weight:700;">⚠️ Verification failed</span>`)
+        : "";
+      const uiBadgeHtml = (typeof so.ui_score === "number")
+        ? (so.ui_passed
+            ? `<span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); color:#047857; font-weight:700;">🎨 UI ${so.ui_score}/100</span>`
+            : `<span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(245,158,11,0.16); color:#b45309; font-weight:700;">🎨 UI ${so.ui_score}/100</span>`)
+        : "";
+      const changedFilesArr = Array.isArray(so.changed_files) ? so.changed_files : [];
+      const diffBadgeHtml = (so.diff_summary && (Number(so.diff_summary.total_added || 0) > 0 || Number(so.diff_summary.total_removed || 0) > 0))
+        ? `<span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(99,102,241,0.12); color:#4338ca; font-family:'JetBrains Mono',monospace; font-weight:700;">+${Number(so.diff_summary.total_added || 0)} / -${Number(so.diff_summary.total_removed || 0)} lines</span>`
+        : "";
+      const changedSummaryHtml = changedFilesArr.length
+        ? `<div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center;"><span style="font-size:10.5px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.04em;">Changed this step:</span>${changedFilesArr.map(cf => `<code style="font-size:10.5px; padding:2px 6px; border-radius:5px; background:rgba(79,70,229,0.1); color:#4338ca;">${escapeHtmlSafe(String(cf))}</code>`).join("")}${diffBadgeHtml}</div>`
+        : "";
+
+      const effectiveLiveUrl = so.live_url || (so.project_dir ? `/api/projects/builder/live-preview?folder_path=${encodeURIComponent(so.project_dir)}` : "");
 
       const canvasCard = document.createElement("div");
       canvasCard.className = "agentic-artifact-workspace-card";
       canvasCard.style.cssText = "margin-top:12px; padding:13px 15px; border-radius:12px; border:1px solid rgba(99,102,241,0.35); background:linear-gradient(135deg, rgba(79,70,229,0.07), rgba(14,165,233,0.06)); display:flex; flex-direction:column; gap:10px;";
       canvasCard.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span style="width:9px; height:9px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981; display:inline-block;"></span>
             <strong style="font-size:12.5px; color:var(--text-primary);">${escapeHtmlSafe(so.project_name || "Live App Workspace")}</strong>
-            <span style="font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(16,185,129,0.14); color:#059669; font-weight:700;">${escapeHtmlSafe(statusBadgeText)}</span>
+            <span style="font-size:10.5px; padding:2px 7px; border-radius:999px; ${statusBadgeStyle} font-weight:700;">${escapeHtmlSafe(statusBadgeText)}</span>
+            ${testBadgeHtml}
+            ${uiBadgeHtml}
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            ${so.live_url ? `<button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'preview')" style="padding:6px 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(79,70,229,0.28);">👁️ Live App Preview</button>` : ""}
+            ${effectiveLiveUrl ? `<button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'preview')" style="padding:6px 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#4f46e5,#2563eb); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(79,70,229,0.28);">👁️ Live App Preview</button>` : ""}
+            <button type="button" onclick="(function(){const d=JSON.parse(decodeURIComponent('${soJson}')); if(window.runCanvasActiveApp){window.runCanvasActiveApp(d);}})()" style="padding:6px 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#059669,#10b981); color:#fff; font-size:11.5px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(5,150,105,0.26);">▶ Run App</button>
             <button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'code')" style="padding:6px 12px; border-radius:8px; border:1px solid rgba(99,102,241,0.35); background:rgba(99,102,241,0.1); color:#4f46e5; font-size:11.5px; font-weight:700; cursor:pointer;">📝 Edit Source Code</button>
             <button type="button" onclick="window.openAgenticCodeCanvas && window.openAgenticCodeCanvas(JSON.parse(decodeURIComponent('${soJson}')), 'terminal')" style="padding:6px 11px; border-radius:8px; border:1px solid rgba(16,185,129,0.35); background:rgba(16,185,129,0.1); color:#059669; font-size:11.5px; font-weight:700; cursor:pointer;">🐚 Terminal &amp; Tests</button>
-            ${so.live_url ? `<a href="${escapeHtmlSafe(so.live_url)}" target="_blank" rel="noopener" style="padding:6px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.04); color:var(--text-secondary); font-size:11.5px; font-weight:600; text-decoration:none;">↗ Pop Out</a>` : ""}
+            ${effectiveLiveUrl ? `<a href="${escapeHtmlSafe(effectiveLiveUrl)}" target="_blank" rel="noopener" style="padding:6px 10px; border-radius:8px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.04); color:var(--text-secondary); font-size:11.5px; font-weight:600; text-decoration:none;">↗ Pop Out</a>` : ""}
           </div>
         </div>
+        ${changedSummaryHtml}
         ${fileChipsHtml ? `<div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"><span style="font-size:10.5px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.04em;">Click file to inspect/edit:</span>${fileChipsHtml}</div>` : ""}
       `;
       body.appendChild(canvasCard);
@@ -3120,7 +3192,12 @@ window.submitToGitHub = function() {
 
 function autoResizeChatTextarea(el) {
   el.style.height = "auto";
-  el.style.height = Math.min(el.scrollHeight, 160) + "px";
+  el.style.height = Math.min(el.scrollHeight, 150) + "px";
+  const sendBtn = document.getElementById("chat-send-btn");
+  if (sendBtn && sendBtn.classList.contains("is-hold-queue")) {
+    const hasDraft = Boolean(el.value && el.value.trim().length > 0);
+    sendBtn.style.display = hasDraft ? "inline-flex" : "none";
+  }
 }
 
 function handleChatKeyDown(event) {
@@ -3512,10 +3589,7 @@ function playMessageSpeech(encodedText, btn) {
 
 function sanitizeAssistantMarkdown(rawText) {
   let clean = rawText || "";
-  if (clean.includes("</think>")) {
-    clean = clean.split("</think>").pop().trim();
-  }
-  clean = clean.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>/g, "").replace(/<\/think>/g, "").trim();
+  clean = clean.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim();
 
   // Remove duplicate inline "Agent Thought Process" numbered lists when already displayed in the top Thought Accordion
   clean = clean.replace(/#{3,4}\s*(?:🧠\s*)?(?:Complete\s+)?Agent Thought Process[^\n]*\n+(?:\d+\.\s+[^\n]+\n?)+/gi, "");
@@ -3570,6 +3644,34 @@ function enhanceAssistantContentDom(container) {
     wrapper.appendChild(header);
     wrapper.appendChild(pre);
   });
+
+  // 3. Open `/projects/...` preview links cleanly in Split-Screen Canvas (or new tab) instead of navigating away from chat
+  container.querySelectorAll("a[href]").forEach((anchor) => {
+    const href = String(anchor.getAttribute("href") || "");
+    if (href.startsWith("/projects/")) {
+      anchor.setAttribute("target", "_blank");
+      anchor.setAttribute("rel", "noopener noreferrer");
+      anchor.addEventListener("click", (ev) => {
+        if (typeof window.openAgenticCodeCanvas === "function") {
+          ev.preventDefault();
+          const slugMatch = href.match(/^\/projects\/([^/]+)/);
+          const slug = slugMatch ? slugMatch[1] : ((window._canvasState && window._canvasState.projectSlug) || "");
+          window.openAgenticCodeCanvas(
+            {
+              project_slug: slug,
+              project_dir: (window._canvasState && window._canvasState.projectDir) || "",
+              project_name: (window._canvasState && window._canvasState.projectName) || slug,
+              live_url: href
+            },
+            "preview"
+          );
+        }
+      });
+    } else if (/^https?:\/\//i.test(href)) {
+      anchor.setAttribute("target", "_blank");
+      anchor.setAttribute("rel", "noopener noreferrer");
+    }
+  });
 }
 
 /* Real-time Streaming Markdown & Code Box Renderer */
@@ -3599,15 +3701,385 @@ function renderLiveStreamedContent(container, rawTokens) {
   enhanceAssistantContentDom(container);
 }
 
+/* Tactical Hold Queue & Combined Dispatch Manager */
+window.activeHarnessRuns = window.activeHarnessRuns || {};
+window.heldInputsBySession = window.heldInputsBySession || {};
+
+function _escapeHoldDockHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function _ensureSessionHoldState(sessionOrId) {
+  const sid = typeof sessionOrId === "string"
+    ? sessionOrId
+    : (sessionOrId && sessionOrId.id ? sessionOrId.id : currentSessionId);
+  if (!sid) {
+    return { items: [], autoCombine: false, paused: true, lastBasePrompt: "", lastBaseAttachments: [] };
+  }
+  if (!window.heldInputsBySession[sid]) {
+    window.heldInputsBySession[sid] = {
+      items: [],
+      autoCombine: false,
+      paused: true,
+      lastBasePrompt: "",
+      lastBaseAttachments: []
+    };
+  }
+  return window.heldInputsBySession[sid];
+}
+
+function _isSessionActivelyGenerating(session) {
+  if (!session) return false;
+  const sid = session.id;
+  const runs = window.activeHarnessRuns || {};
+  if (Object.values(runs).some(r => r && r.sessionId === sid)) {
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    const activeRows = document.querySelectorAll(`.typing-indicator-row[data-session-id="${sid}"]`);
+    if (activeRows && activeRows.length > 0) return true;
+  }
+  return Boolean(session.isGenerating);
+}
+
+function _getPreviousInputForHoldState(session, holdState) {
+  if (holdState && holdState.lastBasePrompt) {
+    return {
+      text: String(holdState.lastBasePrompt).trim(),
+      attachments: Array.isArray(holdState.lastBaseAttachments) ? holdState.lastBaseAttachments : []
+    };
+  }
+  if (session && Array.isArray(session.messages)) {
+    for (let i = session.messages.length - 1; i >= 0; i--) {
+      const m = session.messages[i];
+      if (m && m.role === "user" && (m.text || (m.attachments && m.attachments.length))) {
+        return {
+          text: String(m.text || "").trim(),
+          attachments: Array.isArray(m.attachments) ? m.attachments : []
+        };
+      }
+    }
+  }
+  return { text: "", attachments: [] };
+}
+
+function _buildCombinedInputPrompt(previousTexts, heldItems) {
+  const prevList = (Array.isArray(previousTexts) ? previousTexts : [previousTexts])
+    .map(t => String(t || "").trim())
+    .filter(Boolean);
+  const heldTexts = (Array.isArray(heldItems) ? heldItems : [])
+    .map(item => (typeof item === "string" ? item : (item && item.text ? item.text : "")))
+    .map(t => String(t).trim())
+    .filter(Boolean);
+
+  if (prevList.length === 0) {
+    if (heldTexts.length <= 1) return heldTexts[0] || "";
+    return (
+      "Please work on these combined user requests together in one complete response:\n\n" +
+      heldTexts.map((t, idx) => `${idx + 1}. ${t}`).join("\n")
+    );
+  }
+
+  if (heldTexts.length === 0) {
+    return prevList.join("\n\n");
+  }
+
+  const prevBlock = prevList.join("\n\n");
+  const heldBlock = heldTexts.length === 1
+    ? heldTexts[0]
+    : heldTexts.map((t, idx) => `${idx + 1}. ${t}`).join("\n");
+  return (
+    "Please work on the previous request and the follow-up input(s) combinedly in one complete response:\n\n" +
+    `Previous request:\n${prevBlock}\n\n` +
+    `Added follow-up ${heldTexts.length === 1 ? "input" : "inputs"}:\n${heldBlock}`
+  );
+}
+
+function renderHeldInputsDock(sessionOverride = null) {
+  if (typeof document === "undefined") return;
+  const dock = document.getElementById("held-inputs-dock");
+  if (!dock) return;
+
+  const session = sessionOverride || (typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null);
+  if (!session || session.id !== currentSessionId) {
+    dock.style.display = "none";
+    dock.innerHTML = "";
+    return;
+  }
+
+  const holdState = _ensureSessionHoldState(session);
+  if (!holdState.items || holdState.items.length === 0) {
+    dock.style.display = "none";
+    dock.innerHTML = "";
+    return;
+  }
+
+  const isRunning = _isSessionActivelyGenerating(session);
+  const prevInfo = _getPreviousInputForHoldState(session, holdState);
+  const prevPreview = prevInfo.text
+    ? (prevInfo.text.length > 72 ? prevInfo.text.slice(0, 69) + "..." : prevInfo.text)
+    : "";
+  const count = holdState.items.length;
+
+  const statusText = isRunning
+    ? `On Hold (${count} ${count === 1 ? "input" : "inputs"}) — finishing current request first`
+    : `First request finished — ${count} held ${count === 1 ? "input" : "inputs"} ready`;
+
+  const itemsHtml = holdState.items.map((item, idx) => {
+    const rawPreview = item.text || `[${(item.attachments || []).length} attachment(s)]`;
+    const clipped = rawPreview.length > 140 ? rawPreview.slice(0, 137) + "..." : rawPreview;
+    const attachBadge = item.attachments && item.attachments.length
+      ? `<span class="held-chip-badge" title="Attachments included">${item.attachments.length} file${item.attachments.length > 1 ? "s" : ""}</span>`
+      : "";
+    return `
+      <div class="held-input-chip" data-hold-id="${_escapeHoldDockHtml(item.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);font-size:12.5px;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+          <span style="font-weight:600;color:#4f46e5;flex-shrink:0;">#${idx + 1}</span>
+          <span class="held-chip-text" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${_escapeHoldDockHtml(rawPreview)}">${_escapeHoldDockHtml(clipped)}</span>
+          ${attachBadge}
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button type="button" class="btn-held-action" onclick="editHeldInputItem('${_escapeHoldDockHtml(item.id)}')" title="Move back to input box to edit" style="border:none;background:transparent;cursor:pointer;font-size:11.5px;padding:2px 6px;border-radius:4px;color:#475569;">Edit</button>
+          <button type="button" class="btn-held-action" onclick="removeHeldInputItem('${_escapeHoldDockHtml(item.id)}')" title="Remove held input" style="border:none;background:transparent;cursor:pointer;font-size:13px;line-height:1;padding:2px 6px;border-radius:4px;color:#64748b;">&times;</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  let actionsHtml = "";
+  if (isRunning) {
+    const autoCombineActive = !holdState.paused && holdState.autoCombine;
+    const autoNextActive = !holdState.paused && !holdState.autoCombine;
+    actionsHtml = `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        <button type="button" class="btn-held-combine" onclick="toggleHeldAutoCombine()" title="Automatically combine with previous input and run together when active request finishes" style="cursor:pointer;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid ${autoCombineActive ? "#4f46e5" : "rgba(79,70,229,0.35)"};background:${autoCombineActive ? "#4f46e5" : "rgba(79,70,229,0.1)"};color:${autoCombineActive ? "#fff" : "#4338ca"};">
+          ${autoCombineActive ? "✓ After current: Combine with previous" : "+ After current: Combine with previous"}
+        </button>
+        <button type="button" class="btn-held-action" onclick="toggleHeldPause()" title="Toggle between holding for your choice vs auto-running next" style="cursor:pointer;padding:5px 10px;border-radius:8px;font-size:12px;border:1px solid rgba(100,116,139,0.3);background:${autoNextActive ? "rgba(15,23,42,0.08)" : "transparent"};color:#334155;">
+          ${holdState.paused ? "Auto-run separately when ready" : "Pause (ask me first)"}
+        </button>
+        <button type="button" class="btn-held-action" onclick="clearHeldInputsQueue()" style="cursor:pointer;padding:5px 8px;border-radius:8px;font-size:12px;border:1px solid rgba(239,68,68,0.25);background:transparent;color:#b91c1c;">
+          Clear
+        </button>
+      </div>
+    `;
+  } else {
+    actionsHtml = `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+        ${prevInfo.text ? `
+        <button type="button" class="btn-held-combine" onclick="dispatchHeldInputs('combine_prev')" title="Combine held input(s) with previous input and work on them together" style="cursor:pointer;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;border:none;background:#4f46e5;color:#fff;">
+          + Add to previous &amp; work combinedly
+        </button>` : ""}
+        ${count > 1 ? `
+        <button type="button" class="btn-held-action" onclick="dispatchHeldInputs('combine_held')" title="Work on all held inputs together without previous request" style="cursor:pointer;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid rgba(79,70,229,0.3);background:rgba(79,70,229,0.08);color:#4338ca;">
+          Combine held (${count})
+        </button>` : ""}
+        <button type="button" class="btn-held-action" onclick="dispatchHeldInputs('next_single')" title="Run the next held input separately" style="cursor:pointer;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid rgba(100,116,139,0.35);background:#fff;color:#1e293b;">
+          ${count > 1 ? "Run #1 separately" : "Run separately"}
+        </button>
+        <button type="button" class="btn-held-action" onclick="clearHeldInputsQueue()" style="cursor:pointer;padding:6px 8px;border-radius:8px;font-size:12px;border:1px solid rgba(239,68,68,0.25);background:transparent;color:#b91c1c;">
+          Discard
+        </button>
+      </div>
+    `;
+  }
+
+  dock.style.display = "block";
+  dock.innerHTML = `
+    <div style="padding:10px 12px;border-radius:12px;background:rgba(248,250,252,0.96);border:1px solid rgba(99,102,241,0.28);display:flex;flex-direction:column;gap:8px;margin-bottom:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="font-size:12px;font-weight:600;color:#312e81;">
+          ${_escapeHoldDockHtml(statusText)}
+        </div>
+        ${prevPreview ? `<div style="font-size:11.5px;color:#64748b;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${_escapeHoldDockHtml(prevInfo.text)}">Prev: "${_escapeHoldDockHtml(prevPreview)}"</div>` : ""}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${itemsHtml}
+      </div>
+      ${actionsHtml}
+    </div>
+  `;
+}
+
+function toggleHeldAutoCombine() {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  if (!holdState.paused && holdState.autoCombine) {
+    holdState.autoCombine = false;
+    holdState.paused = true;
+  } else {
+    holdState.autoCombine = true;
+    holdState.paused = false;
+  }
+  renderHeldInputsDock(session);
+  if (!holdState.paused && !_isSessionActivelyGenerating(session) && holdState.items.length > 0) {
+    dispatchHeldInputs(holdState.autoCombine ? "combine_prev" : "next_single", session.id);
+  }
+}
+
+function toggleHeldPause() {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  holdState.paused = !holdState.paused;
+  if (!holdState.paused && holdState.autoCombine) {
+    holdState.autoCombine = false;
+  }
+  renderHeldInputsDock(session);
+  if (!holdState.paused && !_isSessionActivelyGenerating(session) && holdState.items.length > 0) {
+    dispatchHeldInputs(holdState.autoCombine ? "combine_prev" : "next_single", session.id);
+  }
+}
+
+function pauseHeldAutoStart() {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  holdState.paused = true;
+  renderHeldInputsDock(session);
+}
+
+function removeHeldInputItem(itemId) {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  holdState.items = holdState.items.filter(item => item.id !== itemId);
+  renderHeldInputsDock(session);
+}
+
+function editHeldInputItem(itemId) {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  const idx = holdState.items.findIndex(item => item.id === itemId);
+  if (idx < 0) return;
+  const [item] = holdState.items.splice(idx, 1);
+  const inputEl = typeof document !== "undefined" ? document.getElementById("chat-text-input") : null;
+  if (inputEl && item.text) {
+    inputEl.value = inputEl.value && inputEl.value.trim()
+      ? `${inputEl.value.trim()}\n${item.text}`
+      : item.text;
+    if (typeof autoResizeChatTextarea === "function") autoResizeChatTextarea(inputEl);
+    inputEl.focus();
+  }
+  if (item.attachments && item.attachments.length > 0) {
+    chatAttachments = (chatAttachments || []).concat(item.attachments);
+    if (typeof renderAttachmentsTray === "function") renderAttachmentsTray();
+  }
+  renderHeldInputsDock(session);
+}
+
+function clearHeldInputsQueue() {
+  const session = typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  holdState.items = [];
+  holdState.autoCombine = false;
+  holdState.paused = true;
+  renderHeldInputsDock(session);
+}
+
+async function dispatchHeldInputs(mode = "combine_prev", overrideSessionId = null) {
+  const sid = overrideSessionId || currentSessionId;
+  const session = (typeof chatSessions !== "undefined" && Array.isArray(chatSessions))
+    ? (chatSessions.find(s => s.id === sid) || (typeof getOrCreateCurrentSession === "function" ? getOrCreateCurrentSession() : null))
+    : null;
+  if (!session) return;
+
+  const holdState = _ensureSessionHoldState(session);
+  if (!holdState.items || holdState.items.length === 0) {
+    renderHeldInputsDock(session);
+    return;
+  }
+
+  if (_isSessionActivelyGenerating(session)) {
+    // Still running: arm tactical mode so it dispatches cleanly upon completion
+    holdState.paused = false;
+    holdState.autoCombine = (mode === "combine_prev");
+    renderHeldInputsDock(session);
+    return;
+  }
+
+  let selectedItems = [];
+  let includePrev = false;
+
+  if (mode === "combine_prev") {
+    selectedItems = holdState.items.splice(0, holdState.items.length);
+    includePrev = true;
+  } else if (mode === "combine_held") {
+    selectedItems = holdState.items.splice(0, holdState.items.length);
+  } else {
+    selectedItems = [holdState.items.shift()];
+  }
+
+  const prevInfo = includePrev ? _getPreviousInputForHoldState(session, holdState) : { text: "", attachments: [] };
+  const combinedPrompt = _buildCombinedInputPrompt(includePrev ? prevInfo.text : "", selectedItems);
+  const combinedAttachments = [];
+  if (includePrev && prevInfo.attachments && prevInfo.attachments.length) {
+    combinedAttachments.push(...prevInfo.attachments);
+  }
+  selectedItems.forEach(item => {
+    if (item && Array.isArray(item.attachments) && item.attachments.length) {
+      combinedAttachments.push(...item.attachments);
+    }
+  });
+
+  holdState.autoCombine = false;
+  holdState.paused = true;
+  renderHeldInputsDock(session);
+
+  if (!combinedPrompt && combinedAttachments.length === 0) return;
+
+  await handleChatSubmit(null, combinedPrompt, null, {
+    bypassHoldQueue: true,
+    sessionOverride: session,
+    attachmentsOverride: combinedAttachments
+  });
+}
+
+function _onSessionRunCompleted(targetSessionId, wasCancelled = false) {
+  const session = (typeof chatSessions !== "undefined" && Array.isArray(chatSessions))
+    ? chatSessions.find(s => s.id === targetSessionId)
+    : null;
+  if (!session) return;
+  const holdState = _ensureSessionHoldState(session);
+  if (!holdState.items || holdState.items.length === 0) {
+    renderHeldInputsDock(session);
+    return;
+  }
+  if (wasCancelled) {
+    // Never surprise the user after Force Quit: keep held inputs ready for explicit choice
+    holdState.paused = true;
+    holdState.autoCombine = false;
+    renderHeldInputsDock(session);
+    return;
+  }
+  if (!holdState.paused) {
+    const mode = holdState.autoCombine ? "combine_prev" : "next_single";
+    dispatchHeldInputs(mode, targetSessionId);
+  } else {
+    renderHeldInputsDock(session);
+  }
+}
+
 /* Chat Submission */
-async function handleChatSubmit(event, overrideMessage = null, clarificationChoice = null) {
+async function handleChatSubmit(event, overrideMessage = null, clarificationChoice = null, dispatchOptions = null) {
   if (event && typeof event.preventDefault === "function") event.preventDefault();
   
   const inputEl = document.getElementById("chat-text-input");
   const sendBtn = document.getElementById("chat-send-btn");
   const selectMode = document.getElementById("chat-agent-override");
+  const isFromComposer = overrideMessage === null;
   const message = overrideMessage !== null ? String(overrideMessage).trim() : (inputEl ? inputEl.value.trim() : "");
-  const attachments = Array.from(chatAttachments);
+  const attachments = (dispatchOptions && Array.isArray(dispatchOptions.attachmentsOverride))
+    ? Array.from(dispatchOptions.attachmentsOverride)
+    : (isFromComposer ? Array.from(chatAttachments) : []);
   
   if (!message && attachments.length === 0) return;
 
@@ -3618,14 +4090,14 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
   if (msgLower === "/low" || msgLower === "/medium" || msgLower === "/high") {
     const eff = msgLower.slice(1);
     setReasoningEffort(eff);
-    if (inputEl) {
+    if (inputEl && isFromComposer) {
       inputEl.value = "";
       autoResizeChatTextarea(inputEl);
     }
     return;
   }
   if (msgLower === "/skills" || msgLower === "/skill") {
-    if (inputEl) {
+    if (inputEl && isFromComposer) {
       inputEl.value = "";
       autoResizeChatTextarea(inputEl);
     }
@@ -3634,27 +4106,48 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
     }
     return;
   }
-  
-  chatAttachments = [];
-  renderAttachmentsTray();
 
-  // If a previous generation is still active, preempt it cleanly so the new request never queues behind it
-  if (window.activeHarnessRunId) {
-    try {
-      if (window.activeHarnessReader) {
-        window.activeHarnessReader.cancel().catch(() => {});
-        window.activeHarnessReader = null;
-      }
-      if (window.activeHarnessAbortController) {
-        window.forceQuitTriggered = true;
-        window.activeHarnessAbortController.abort();
-        window.activeHarnessAbortController = null;
-      }
-    } catch (e) {}
+  const session = (dispatchOptions && dispatchOptions.sessionOverride)
+    ? dispatchOptions.sessionOverride
+    : getOrCreateCurrentSession();
+  const targetSessionId = session.id;
+  const holdState = _ensureSessionHoldState(session);
+  const bypassHold = Boolean(dispatchOptions && dispatchOptions.bypassHoldQueue);
+
+  // Tactically put subsequent user inputs on hold until the active request finishes
+  if (!bypassHold && _isSessionActivelyGenerating(session)) {
+    const wasEmpty = holdState.items.length === 0;
+    holdState.items.push({
+      id: "hold_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+      text: message,
+      attachments: attachments,
+      timestamp: new Date().toISOString()
+    });
+    if (wasEmpty) {
+      holdState.paused = true;
+      holdState.autoCombine = false;
+    }
+    if (inputEl && isFromComposer) {
+      inputEl.value = "";
+      autoResizeChatTextarea(inputEl);
+    }
+    if (isFromComposer) {
+      chatAttachments = [];
+      renderAttachmentsTray();
+    }
+    renderHeldInputsDock(session);
+    setHarnessStopButtonVisible(Object.keys(window.activeHarnessRuns || {}).length > 0);
+    return;
   }
 
-  const session = getOrCreateCurrentSession();
-  const targetSessionId = session.id;
+  if (isFromComposer) {
+    chatAttachments = [];
+    renderAttachmentsTray();
+  }
+
+  holdState.lastBasePrompt = message;
+  holdState.lastBaseAttachments = attachments;
+
   const reqId = "req_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
   
   // Set session title from first user query
@@ -3679,11 +4172,16 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
     appendMessageElementToViewport("user", message, attachments);
   }
       
-  // Clear input fields
-  inputEl.value = "";
-  autoResizeChatTextarea(inputEl);
-  chatAttachments = [];
-  renderAttachmentsTray();
+  // Clear input fields only when user submitted via composer
+  if (inputEl && isFromComposer) {
+    inputEl.value = "";
+    autoResizeChatTextarea(inputEl);
+  }
+  if (isFromComposer) {
+    chatAttachments = [];
+    renderAttachmentsTray();
+  }
+  renderHeldInputsDock(session);
   
   // 2. Append live thinking card scoped strictly to reqId
   if (currentSessionId === targetSessionId && viewport) {
@@ -3703,17 +4201,19 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
           </span>
         </div>
         <div class="live-engine-card">
-          <div class="live-engine-header">
+          <div class="live-engine-header" onclick="this.parentElement.classList.toggle('collapsed')">
             <div class="live-engine-title-wrap">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              <span class="live-engine-title live-thought-title">Executing Reasoning Pipeline</span>
+              <div class="step-spinner"></div>
+              <span class="live-engine-title live-thought-title">Working...</span>
+              <span class="live-engine-step-count">1 step</span>
             </div>
-            <div style="display: inline-flex; align-items: center; gap: 8px;">
+            <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
               <div class="live-engine-timer live-stopwatch-timer">0.0s</div>
-              <button type="button" class="btn-force-quit-inline" onclick="forceQuitActiveGeneration('${reqId}')" title="Force Quit Execution Immediately (Esc)">
-                <svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect></svg>
-                <span>Force Quit</span>
+              <button type="button" class="btn-force-quit-inline" onclick="event.stopPropagation(); forceQuitActiveGeneration('${reqId}')" title="Stop Execution (Esc)">
+                <svg width="8" height="8" viewBox="0 0 12 12" fill="currentColor"><rect x="1.5" y="1.5" width="9" height="9" rx="2"></rect></svg>
+                <span>Stop</span>
               </button>
+              <svg class="live-engine-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
             </div>
           </div>
           <div class="live-engine-timeline live-step-timeline">
@@ -3750,14 +4250,22 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
   (async () => {
     let accumulatedThoughts = ["Analyzing query & extracting execution constraints..."];
     let accumulatedTokens = "";
+    let accumulatedReasoning = "";
     let accumulatedRoutedAgent = "";
     let accumulatedPlanSteps = [];
     let accumulatedClarification = null;
+    let activeRunKey = reqId;
     const abortController = new AbortController();
     window.activeHarnessAbortController = abortController;
     window.activeHarnessReader = null;
     window.forceQuitTriggered = false;
     window.activeHarnessRunId = reqId;
+    window.activeHarnessRuns[reqId] = {
+      sessionId: targetSessionId,
+      controller: abortController,
+      reader: null,
+      forceQuit: false
+    };
     setHarnessStopButtonVisible(true);
     try {
       let cleanMsg = message;
@@ -3814,6 +4322,14 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         interaction_mode: selectedHarnessMode,
         clarification_choice: clarificationChoice || null,
         client_surface: isDesktopSurface ? "desktop" : "web",
+        auto_build: (selectedHarnessMode === "agent"),
+        active_project_dir: (
+          (window._canvasState && window._canvasState.projectDir) ||
+          window._activeWorkspaceFolder ||
+          (((document.getElementById("simple-active-workspace-label") || {}).dataset || {}).fullPath || "").trim() ||
+          ((document.getElementById("simple-active-workspace-label") || {}).textContent || "").trim() ||
+          ""
+        ),
         use_harness: true,
         history: session.messages.slice(-6).map(m => ({ role: m.role, content: m.text }))
       };
@@ -3828,6 +4344,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         }
       }
       let response = null;
+      let activeApiBase = "";
       let lastFetchErr = null;
       for (let attempt = 0; attempt < 2 && !response; attempt++) {
         if (attempt > 0) {
@@ -3843,6 +4360,11 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
             });
             if (candidateResp.ok) {
               response = candidateResp;
+              if (ep.startsWith("http://") || ep.startsWith("https://")) {
+                try {
+                  activeApiBase = new URL(ep).origin;
+                } catch (_) {}
+              }
               break;
             }
             lastFetchErr = new Error(`Server returned HTTP ${candidateResp.status}`);
@@ -3857,22 +4379,31 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
       if (!response) {
         throw lastFetchErr || new Error("Unable to connect to local SLMAgents server.");
       }
+
+      const resolveRunUrl = (path) => (activeApiBase ? `${activeApiBase}${path}` : getApiEndpoint(path));
+      if (window.activeHarnessRuns[reqId]) {
+        window.activeHarnessRuns[reqId].baseOrigin = activeApiBase;
+      }
       
       const reader = response.body.getReader();
       window.activeHarnessReader = reader;
+      if (window.activeHarnessRuns[reqId]) {
+        window.activeHarnessRuns[reqId].reader = reader;
+      }
       const decoder = new TextDecoder();
       let finalPayload = null;
       let streamBuffer = "";
       session._activeReqId = reqId;
       session._liveThoughts = accumulatedThoughts;
       session._liveTokens = "";
+      session._liveReasoning = "";
       session._liveRoutedAgent = "Reasoning & Routing...";
       
       let watchdogFatalError = null;
       const _syncRunStatusFromWatchdog = async () => {
-        if (finalPayload || window.forceQuitTriggered) return;
+        if (finalPayload || window.forceQuitTriggered || (window.activeHarnessRuns[reqId] && window.activeHarnessRuns[reqId].forceQuit)) return;
         try {
-          const stResp = await fetch(getApiEndpoint(`/api/runs/${encodeURIComponent(reqId)}/status`));
+          const stResp = await fetch(resolveRunUrl(`/api/runs/${encodeURIComponent(reqId)}/status`));
           if (!stResp.ok) return;
           const stData = await stResp.json();
           if (stData && Array.isArray(stData.thoughts)) {
@@ -3883,6 +4414,10 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
               }
             });
             session._liveThoughts = [...accumulatedThoughts];
+          }
+          if (stData && typeof stData.reasoning === "string" && stData.reasoning.length > accumulatedReasoning.length) {
+            accumulatedReasoning = stData.reasoning;
+            session._liveReasoning = accumulatedReasoning;
           }
           if (stData && (stData.status === "completed" || stData.status === "cancelled") && stData.payload) {
             finalPayload = stData.payload;
@@ -3902,165 +4437,213 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
       window.addEventListener("focus", _onWindowResume);
       const statusWatchdogInterval = setInterval(_syncRunStatusFromWatchdog, 2500);
 
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done || finalPayload || watchdogFatalError) break;
-          
-          streamBuffer += decoder.decode(value, { stream: true });
-          const lines = streamBuffer.split("\n\n");
-          streamBuffer = lines.pop();
-          
-          for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              let data;
-              try {
-                data = JSON.parse(line.slice(6));
-              } catch (e) {
-                continue;
+      const _handleSseEventPayload = (data) => {
+        if (!data || typeof data !== "object") return;
+        if (data.type === "thought") {
+          if (data.payload && data.payload.skill && typeof loadSkillsFromRepo === "function") {
+            loadSkillsFromRepo();
+          }
+          if (Array.isArray(data.plan_steps) && data.plan_steps.length > 0) {
+            accumulatedPlanSteps = data.plan_steps;
+            renderInlinePlanCard(reqId, data.plan_steps, data.reasoning_effort || selectedEffort);
+          }
+          const cleanThought = stripThoughtEmojis(data.thought);
+          if (cleanThought && !accumulatedThoughts.includes(cleanThought)) {
+            accumulatedThoughts.push(cleanThought);
+            session._liveThoughts = [...accumulatedThoughts];
+          }
+          if (data.routed_agent) {
+            accumulatedRoutedAgent = formatHumanAgentName(data.routed_agent);
+            session._liveRoutedAgent = accumulatedRoutedAgent;
+          } else if (data.thought && data.thought.includes("Routed to: ")) {
+            const ag = data.thought.split("Routed to: ")[1].split(/[•·(]/)[0].trim();
+            accumulatedRoutedAgent = formatHumanAgentName(ag);
+            session._liveRoutedAgent = accumulatedRoutedAgent;
+          }
+          if (currentSessionId === targetSessionId && cleanThought) {
+            const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
+            if (activeRow) {
+              const liveTitle = activeRow.querySelector(".live-thought-title");
+              const stepCountEl = activeRow.querySelector(".live-engine-step-count");
+              const liveTimeline = activeRow.querySelector(".live-step-timeline");
+              const livePill = activeRow.querySelector(".live-routed-pill");
+              if (liveTitle) {
+                liveTitle.textContent = "Working...";
               }
-              
-              if (data.type === "thought") {
-                if (data.payload && data.payload.skill && typeof loadSkillsFromRepo === "function") {
-                  loadSkillsFromRepo();
-                }
-                if (Array.isArray(data.plan_steps) && data.plan_steps.length > 0) {
-                  accumulatedPlanSteps = data.plan_steps;
-                  renderInlinePlanCard(reqId, data.plan_steps, data.reasoning_effort || selectedEffort);
-                }
-                const cleanThought = stripThoughtEmojis(data.thought);
-                if (cleanThought && !accumulatedThoughts.includes(cleanThought)) {
-                  accumulatedThoughts.push(cleanThought);
-                  session._liveThoughts = [...accumulatedThoughts];
-                }
-                if (data.routed_agent) {
-                  accumulatedRoutedAgent = formatHumanAgentName(data.routed_agent);
-                  session._liveRoutedAgent = accumulatedRoutedAgent;
-                } else if (data.thought && data.thought.includes("Routed to: ")) {
-                  const ag = data.thought.split("Routed to: ")[1].split(/[•·(]/)[0].trim();
-                  accumulatedRoutedAgent = formatHumanAgentName(ag);
-                  session._liveRoutedAgent = accumulatedRoutedAgent;
-                }
-                if (currentSessionId === targetSessionId && cleanThought) {
-                  const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
-                  if (activeRow) {
-                    const liveTitle = activeRow.querySelector(".live-thought-title");
-                    const liveTimeline = activeRow.querySelector(".live-step-timeline");
-                    const livePill = activeRow.querySelector(".live-routed-pill");
-                    if (liveTitle) {
-                      liveTitle.innerHTML = formatThoughtStepHtml(cleanThought);
-                    }
-                    if (livePill && accumulatedRoutedAgent) {
-                      const spans = livePill.querySelectorAll("span");
-                      const label = spans.length > 1 ? spans[spans.length - 1] : null;
-                      if (label) label.textContent = accumulatedRoutedAgent;
-                    }
-                    if (liveTimeline) {
-                      liveTimeline.querySelectorAll(".live-step-row").forEach(row => {
-                        row.className = "live-step-row completed";
-                        const icon = row.querySelector(".live-step-icon");
-                        if (icon) icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-                      });
-                      const newStep = document.createElement("div");
-                      newStep.className = "live-step-row active";
-                      newStep.innerHTML = `
-                        <div class="live-step-icon"><div class="step-spinner"></div></div>
-                        <div class="live-step-text">${formatThoughtStepHtml(cleanThought)}</div>
-                      `;
-                      liveTimeline.appendChild(newStep);
-                      const vp = document.getElementById("chat-messages-viewport");
-                      autoScrollChatViewport(vp, false);
-                    }
-                  }
-                }
-              } else if (data.type === "run_started") {
-                window.activeHarnessRunId = data.run_id || reqId;
-                updateHarnessTelemetryPill(data.primary_model ? `${data.primary_model} • starting` : "CPU Running...");
-              } else if (data.type === "prefill_progress" && data.payload) {
-                const pd = data.payload.prefill_done || 0;
-                const pt = data.payload.prefill_total || 0;
-                if (pt > 0) {
-                  updateHarnessTelemetryPill(`Prefill ${pd}/${pt} tok`);
-                  if (currentSessionId === targetSessionId) {
-                    const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
-                    if (activeRow) {
-                      const liveTitle = activeRow.querySelector(".live-thought-title");
-                      if (liveTitle) {
-                        liveTitle.innerHTML = `<span>Prefilling context on local CPU (${pd}/${pt} tokens)...</span>`;
-                      }
-                    }
-                  }
-                }
-              } else if (data.type === "approval_required" && data.payload) {
-                renderInlineApprovalCard(reqId, data.run_id || reqId, data.payload);
-              } else if (data.type === "clarification_needed" && data.payload) {
-                accumulatedClarification = {
-                  ...data.payload,
-                  original_query: data.payload.original_query || cleanMsg
-                };
-                renderInlineClarificationCard(reqId, data.run_id || reqId, accumulatedClarification);
-              } else if (data.type === "token") {
-                if (data.tok_per_sec) {
-                  const ttftLbl = data.ttft_ms ? `TTFT ${Math.round(data.ttft_ms)}ms • ` : "";
-                  updateHarnessTelemetryPill(`${ttftLbl}${Number(data.tok_per_sec).toFixed(1)} tok/s`);
-                }
-                if (data.token && !data.token.includes("<think>") && !data.token.includes("</think>")) {
-                  accumulatedTokens += data.token;
-                  session._liveTokens = accumulatedTokens;
-                  if (currentSessionId === targetSessionId) {
-                    const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
-                    if (activeRow) {
-                      const liveBox = activeRow.querySelector(".live-response-bubble");
-                      const streamEl = activeRow.querySelector(".chat-live-token-stream");
-                      if (liveBox) liveBox.style.display = "block";
-                      if (streamEl) {
-                        renderLiveStreamedContent(streamEl, accumulatedTokens);
-                        const vp = document.getElementById("chat-messages-viewport");
-                        autoScrollChatViewport(vp, false);
-                      }
-                      // Update a single in-place status indicator only when a complete heading line finishes (\n)
-                      const completedHeadings = accumulatedTokens.match(/(?:^|\n)(?:#{1,3}\s+|(?:Slide\s+\d+\s*:))([^\n]{4,75})\n/gi);
-                      if (completedHeadings && completedHeadings.length > 0) {
-                        const rawLast = completedHeadings[completedHeadings.length - 1].replace(/\n$/, "");
-                        const latestHeading = stripThoughtEmojis(rawLast.replace(/^[\s#*•-]+/, ""));
-                        if (latestHeading && latestHeading.length >= 4) {
-                          const stepMsg = `Synthesizing section: ${latestHeading}`;
-                          const liveTitle = activeRow.querySelector(".live-thought-title");
-                          const liveTimeline = activeRow.querySelector(".live-step-timeline");
-                          if (liveTitle) liveTitle.innerHTML = formatThoughtStepHtml(stepMsg);
-                          if (liveTimeline) {
-                            let draftRow = liveTimeline.querySelector('.live-step-row[data-draft-progress="true"]');
-                            if (!draftRow) {
-                              liveTimeline.querySelectorAll(".live-step-row").forEach(row => {
-                                row.className = "live-step-row completed";
-                                const icon = row.querySelector(".live-step-icon");
-                                if (icon) icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-                              });
-                              draftRow = document.createElement("div");
-                              draftRow.className = "live-step-row active";
-                              draftRow.dataset.draftProgress = "true";
-                              draftRow.innerHTML = `
-                                <div class="live-step-icon"><div class="step-spinner"></div></div>
-                                <div class="live-step-text">${formatThoughtStepHtml(stepMsg)}</div>
-                              `;
-                              liveTimeline.appendChild(draftRow);
-                            } else {
-                              const txtEl = draftRow.querySelector(".live-step-text");
-                              if (txtEl) txtEl.innerHTML = formatThoughtStepHtml(stepMsg);
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              } else if (data.type === "done" || data.type === "cancelled") {
-                finalPayload = data;
-              } else if (data.type === "error") {
-                throw new Error(data.error);
+              if (stepCountEl) {
+                const count = accumulatedThoughts.length;
+                stepCountEl.textContent = `${count} ${count === 1 ? "step" : "steps"}`;
+              }
+              if (livePill && accumulatedRoutedAgent) {
+                const spans = livePill.querySelectorAll("span");
+                const label = spans.length > 1 ? spans[spans.length - 1] : null;
+                if (label) label.textContent = accumulatedRoutedAgent;
+              }
+              if (liveTimeline) {
+                liveTimeline.querySelectorAll(".live-step-row").forEach(row => {
+                  row.className = "live-step-row completed";
+                  const icon = row.querySelector(".live-step-icon");
+                  if (icon) icon.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                });
+                const newStep = document.createElement("div");
+                newStep.className = "live-step-row active";
+                newStep.innerHTML = `
+                  <div class="live-step-icon"><div class="step-spinner"></div></div>
+                  <div class="live-step-text">${formatThoughtStepHtml(cleanThought)}</div>
+                `;
+                liveTimeline.appendChild(newStep);
+                const vp = document.getElementById("chat-messages-viewport");
+                autoScrollChatViewport(vp, false);
               }
             }
           }
+        } else if (data.type === "run_started") {
+          activeRunKey = data.run_id || reqId;
+          window.activeHarnessRunId = activeRunKey;
+          updateHarnessTelemetryPill(data.primary_model ? `${data.primary_model} • starting` : "CPU Running...");
+        } else if (data.type === "prefill_progress" && data.payload) {
+          const pd = data.payload.prefill_done || 0;
+          const pt = data.payload.prefill_total || 0;
+          if (pt > 0) {
+            updateHarnessTelemetryPill(`Prefill ${pd}/${pt} tok`);
+            if (currentSessionId === targetSessionId) {
+              const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
+              if (activeRow) {
+                const liveTitle = activeRow.querySelector(".live-thought-title");
+                if (liveTitle) {
+                  liveTitle.innerHTML = `<span>Prefilling context on local CPU (${pd}/${pt} tokens)...</span>`;
+                }
+              }
+            }
+          }
+        } else if (data.type === "reasoning") {
+          const rDelta = String(data.text || "");
+          if (rDelta) {
+            accumulatedReasoning += rDelta;
+            session._liveReasoning = accumulatedReasoning;
+            if (currentSessionId === targetSessionId) {
+              const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
+              if (activeRow) {
+                const cardEl = activeRow.querySelector(".live-engine-card");
+                if (cardEl) {
+                  let rBox = cardEl.querySelector(".live-reasoning-box");
+                  if (!rBox) {
+                    rBox = document.createElement("div");
+                    rBox.className = "live-reasoning-box";
+                    cardEl.appendChild(rBox);
+                  }
+                  rBox.textContent = accumulatedReasoning;
+                  rBox.scrollTop = rBox.scrollHeight;
+                }
+              }
+            }
+          }
+        } else if (data.type === "approval_required" && data.payload) {
+          renderInlineApprovalCard(reqId, data.run_id || reqId, data.payload);
+        } else if (data.type === "clarification_needed" && data.payload) {
+          accumulatedClarification = {
+            ...data.payload,
+            original_query: data.payload.original_query || cleanMsg
+          };
+          renderInlineClarificationCard(reqId, data.run_id || reqId, accumulatedClarification);
+        } else if (data.type === "artifact_created" && data.payload) {
+          if (data.payload.kind === "project_canvas_update" && data.payload.project_dir && currentSessionId === targetSessionId) {
+            if (typeof window.updateAgenticCodeCanvasFromArtifact === "function") {
+              window.updateAgenticCodeCanvasFromArtifact(data.payload);
+            } else if (typeof window.openAgenticCodeCanvas === "function") {
+              window.openAgenticCodeCanvas(data.payload, data.payload.canvas_tab || (data.payload.live_url ? "preview" : "code"));
+            }
+          }
+        } else if (data.type === "token") {
+          if (data.tok_per_sec) {
+            const ttftLbl = data.ttft_ms ? `TTFT ${Math.round(data.ttft_ms)}ms • ` : "";
+            updateHarnessTelemetryPill(`${ttftLbl}${Number(data.tok_per_sec).toFixed(1)} tok/s`);
+          }
+          if (data.token && !data.token.includes("<think>") && !data.token.includes("</think>")) {
+            accumulatedTokens += data.token;
+            session._liveTokens = accumulatedTokens;
+            if (currentSessionId === targetSessionId) {
+              const activeRow = document.querySelector(`.typing-indicator-row[data-req-id="${reqId}"]`);
+              if (activeRow) {
+                const liveBox = activeRow.querySelector(".live-response-bubble");
+                const streamEl = activeRow.querySelector(".chat-live-token-stream");
+                if (liveBox) liveBox.style.display = "block";
+                if (streamEl) {
+                  renderLiveStreamedContent(streamEl, accumulatedTokens);
+                  const vp = document.getElementById("chat-messages-viewport");
+                  autoScrollChatViewport(vp, false);
+                }
+                const completedHeadings = accumulatedTokens.match(/(?:^|\n)(?:#{1,3}\s+|(?:Slide\s+\d+\s*:))([^\n]{4,75})\n/gi);
+                if (completedHeadings && completedHeadings.length > 0) {
+                  const rawLast = completedHeadings[completedHeadings.length - 1].replace(/\n$/, "");
+                  const latestHeading = stripThoughtEmojis(rawLast.replace(/^[\s#*•-]+/, ""));
+                  if (latestHeading && latestHeading.length >= 4) {
+                    const stepMsg = `Synthesizing section: ${latestHeading}`;
+                    const liveTitle = activeRow.querySelector(".live-thought-title");
+                    const liveTimeline = activeRow.querySelector(".live-step-timeline");
+                    if (liveTitle) liveTitle.innerHTML = formatThoughtStepHtml(stepMsg);
+                    if (liveTimeline) {
+                      let draftRow = liveTimeline.querySelector('.live-step-row[data-draft-progress="true"]');
+                      if (!draftRow) {
+                        liveTimeline.querySelectorAll(".live-step-row").forEach(row => {
+                          row.className = "live-step-row completed";
+                          const icon = row.querySelector(".live-step-icon");
+                          if (icon) icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                        });
+                        draftRow = document.createElement("div");
+                        draftRow.className = "live-step-row active";
+                        draftRow.dataset.draftProgress = "true";
+                        draftRow.innerHTML = `
+                          <div class="live-step-icon"><div class="step-spinner"></div></div>
+                          <div class="live-step-text">${formatThoughtStepHtml(stepMsg)}</div>
+                        `;
+                        liveTimeline.appendChild(draftRow);
+                      } else {
+                        const txtEl = draftRow.querySelector(".live-step-text");
+                        if (txtEl) txtEl.innerHTML = formatThoughtStepHtml(stepMsg);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } else if (data.type === "done" || data.type === "cancelled") {
+          finalPayload = data;
+        } else if (data.type === "error") {
+          throw new Error(data.error);
+        }
+      };
+
+      const _consumeBufferedSseFrames = (flushAll = false) => {
+        const frames = streamBuffer.split(/\r?\n\r?\n/);
+        streamBuffer = flushAll ? "" : (frames.pop() || "");
+        for (const frame of frames) {
+          for (const rawLine of frame.split(/\r?\n/)) {
+            if (rawLine.startsWith("data: ")) {
+              let data;
+              try {
+                data = JSON.parse(rawLine.slice(6));
+              } catch (e) {
+                continue;
+              }
+              _handleSseEventPayload(data);
+            }
+          }
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (value) {
+            streamBuffer += decoder.decode(value, { stream: !done });
+            _consumeBufferedSseFrames(Boolean(done));
+          } else if (done) {
+            streamBuffer += decoder.decode(new Uint8Array(), { stream: false });
+            _consumeBufferedSseFrames(true);
+          }
+          if (done || finalPayload || watchdogFatalError) break;
         }
       } catch (streamReadErr) {
         if (window.forceQuitTriggered || (streamReadErr && streamReadErr.name === "AbortError")) {
@@ -4075,12 +4658,16 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         throw new Error(watchdogFatalError);
       }
       
-      // If window/tab change interrupted the SSE stream while backend is still working, poll /api/runs/{reqId}/status until completion
-      if (!finalPayload && !window.forceQuitTriggered) {
-        for (let pollAttempt = 0; pollAttempt < 450 && !finalPayload && !window.forceQuitTriggered; pollAttempt++) {
+      // If window/tab change or proxy timeout interrupted the SSE stream while backend is still working, poll /api/runs/{reqId}/status cleanly
+      const runStateEntry = window.activeHarnessRuns[reqId];
+      const runWasForceQuit = () => Boolean(window.forceQuitTriggered || (runStateEntry && runStateEntry.forceQuit));
+      if (!finalPayload && !runWasForceQuit()) {
+        let lastProgressSignature = `${accumulatedThoughts.length}:${accumulatedTokens.length}:${accumulatedReasoning.length}`;
+        let maxPollAttempts = 1500; // Up to 10 minutes for heavy CPU multi-agent runs
+        for (let pollAttempt = 0; pollAttempt < maxPollAttempts && !finalPayload && !runWasForceQuit(); pollAttempt++) {
           await new Promise(r => setTimeout(r, 400));
           try {
-            const stResp = await fetch(getApiEndpoint(`/api/runs/${encodeURIComponent(reqId)}/status`));
+            const stResp = await fetch(resolveRunUrl(`/api/runs/${encodeURIComponent(reqId)}/status`));
             if (stResp.ok) {
               const stData = await stResp.json();
               if (stData && Array.isArray(stData.thoughts)) {
@@ -4091,6 +4678,10 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
                   }
                 });
                 session._liveThoughts = [...accumulatedThoughts];
+              }
+              if (stData && typeof stData.reasoning === "string" && stData.reasoning.length > accumulatedReasoning.length) {
+                accumulatedReasoning = stData.reasoning;
+                session._liveReasoning = accumulatedReasoning;
               }
               if (stData && typeof stData.streamed_text === "string" && stData.streamed_text.length > accumulatedTokens.length) {
                 accumulatedTokens = stData.streamed_text;
@@ -4105,12 +4696,19 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
                   }
                 }
               }
+              const nextSig = `${accumulatedThoughts.length}:${accumulatedTokens.length}:${accumulatedReasoning.length}`;
+              if (nextSig !== lastProgressSignature) {
+                lastProgressSignature = nextSig;
+                if (pollAttempt > maxPollAttempts - 300) {
+                  maxPollAttempts += 300;
+                }
+              }
               if (stData && (stData.status === "completed" || stData.status === "cancelled") && stData.payload) {
                 finalPayload = stData.payload;
                 break;
               } else if (stData && stData.status === "error") {
                 throw new Error(stData.error || "Execution error");
-              } else if (stData && stData.status === "unknown" && pollAttempt > 5) {
+              } else if (stData && stData.status === "unknown" && pollAttempt > 8) {
                 break;
               }
             }
@@ -4127,10 +4725,11 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
       delete activeTargetSession._activeReqId;
       delete activeTargetSession._liveThoughts;
       delete activeTargetSession._liveTokens;
+      delete activeTargetSession._liveReasoning;
       delete activeTargetSession._liveRoutedAgent;
       
       if (!finalPayload) {
-        if (window.forceQuitTriggered) {
+        if (runWasForceQuit()) {
           finalPayload = {
             type: "cancelled",
             response: accumulatedTokens ? `${accumulatedTokens}\n\n*(Force quit by user)*` : "*(Execution force-quit by user)*",
@@ -4139,31 +4738,45 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
           };
         } else if (accumulatedTokens && accumulatedTokens.trim().length > 0) {
           finalPayload = {
-            type: "done",
-            response: accumulatedTokens,
+            type: "incomplete",
+            incomplete: true,
+            response: `${accumulatedTokens}\n\n> ⚠️ *(Response stream disconnected before completion — partial output preserved above.)*`,
             routed_agent: accumulatedRoutedAgent || "SLM Orchestrator",
-            thoughts: [...accumulatedThoughts]
+            thoughts: [...accumulatedThoughts, "Stream disconnected before final completion signal"]
           };
         } else {
           throw new Error("The response stream ended before a final result was received.");
         }
       }
       
-      let rawResp = finalPayload.response || "No response text generated.";
+      const mergedReasoningTxt = (
+        (finalPayload && typeof finalPayload.reasoning === "string" && finalPayload.reasoning.trim())
+          ? finalPayload.reasoning.trim()
+          : (accumulatedReasoning || "").trim()
+      );
+      let rawResp = (finalPayload.response || "").trim();
       let extractedThoughts = (finalPayload && finalPayload.thoughts && finalPayload.thoughts.length > 0) 
         ? [...finalPayload.thoughts] 
         : accumulatedThoughts;
       
-      if (typeof rawResp === "string" && rawResp.includes("</think>")) {
-        const parts = rawResp.split("</think>");
-        const thinkBlock = parts[0].replace("<think>", "").trim();
-        if (thinkBlock) {
-          extractedThoughts.push(`🧠 Step-by-Step CoT Reasoning:\n${thinkBlock}`);
-        }
-        rawResp = parts.slice(1).join("</think>").trim();
+      if (typeof rawResp === "string" && rawResp.includes("<think>")) {
+        const matchedThinks = rawResp.match(/<think>[\s\S]*?<\/think>/gi) || [];
+        matchedThinks.forEach(blk => {
+          const inner = blk.replace(/<\/?think>/gi, "").trim();
+          if (inner) extractedThoughts.push(`🧠 Step-by-Step CoT Reasoning:\n${inner}`);
+        });
+        rawResp = rawResp.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<\/?think>/gi, "").trim();
+      } else if (typeof rawResp === "string" && rawResp.includes("</think>")) {
+        rawResp = rawResp.replace(/<\/?think>/gi, "").trim();
       }
-      if (typeof rawResp === "string") {
-        rawResp = rawResp.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>/g, "").replace(/<\/think>/g, "").trim();
+      if (mergedReasoningTxt && !extractedThoughts.some(t => t.includes("Reasoning"))) {
+        extractedThoughts.push(`🧠 Model Reasoning:\n${mergedReasoningTxt}`);
+      }
+      if (!rawResp && mergedReasoningTxt) {
+        rawResp = `### Reasoning\n\n${mergedReasoningTxt}`;
+      }
+      if (!rawResp) {
+        rawResp = "Unable to generate a complete response text for this request. Please check your prompt or retry.";
       }
 
       if (
@@ -4233,25 +4846,52 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         appendMessageElementToViewport("assistant", assistantMsg.text, [], assistantMsg.routedAgent, assistantMsg.thoughts, true, turnMeta);
         if (turnMeta.structured_output && turnMeta.structured_output.project_dir && typeof window.openAgenticCodeCanvas === "function") {
           const preferredCanvasTab = turnMeta.structured_output.canvas_tab || (turnMeta.structured_output.live_url ? "preview" : "code");
-          window.openAgenticCodeCanvas(turnMeta.structured_output, preferredCanvasTab);
+          const _canvasEl = document.getElementById("agentic-code-canvas");
+          const _wasLiveOnSameProject = Boolean(
+            _canvasEl &&
+            _canvasEl.style.display === "flex" &&
+            window._canvasState &&
+            window._canvasState.projectDir === turnMeta.structured_output.project_dir
+          );
+          window.openAgenticCodeCanvas(turnMeta.structured_output, preferredCanvasTab, {
+            preserveView: _wasLiveOnSameProject && turnMeta.structured_output.test_passed !== false
+          });
         }
         const liveBadge = document.getElementById("chat-current-agent-text");
         if (liveBadge) liveBadge.textContent = `Routed: ${assistantMsg.routedAgent}`;
         const vp = document.getElementById("chat-messages-viewport");
         autoScrollChatViewport(vp, false);
       }
-      setHarnessStopButtonVisible(false);
-      window.activeHarnessRunId = null;
+      delete window.activeHarnessRuns[reqId];
+      if (window.activeHarnessRunId === reqId || window.activeHarnessRunId === activeRunKey) {
+        window.activeHarnessRunId = null;
+      }
+      if (window.activeHarnessAbortController === abortController) {
+        window.activeHarnessAbortController = null;
+      }
+      if (window.activeHarnessReader === reader) {
+        window.activeHarnessReader = null;
+      }
+      setHarnessStopButtonVisible(Object.keys(window.activeHarnessRuns).length > 0);
+      _onSessionRunCompleted(targetSessionId, runWasForceQuit() || finalPayload.type === "cancelled");
     } catch (err) {
-      setHarnessStopButtonVisible(false);
-      window.activeHarnessRunId = null;
+      const runStateEntry = window.activeHarnessRuns[reqId];
+      const isForceQuit = Boolean(window.forceQuitTriggered || (runStateEntry && runStateEntry.forceQuit) || (err && err.name === "AbortError"));
+      delete window.activeHarnessRuns[reqId];
+      if (window.activeHarnessRunId === reqId || window.activeHarnessRunId === activeRunKey) {
+        window.activeHarnessRunId = null;
+      }
+      if (window.activeHarnessAbortController === abortController) {
+        window.activeHarnessAbortController = null;
+      }
+      window.activeHarnessReader = null;
+      setHarnessStopButtonVisible(Object.keys(window.activeHarnessRuns).length > 0);
       clearInterval(timerInterval);
       const activeTargetSession = chatSessions.find(s => s.id === targetSessionId) || session;
       const remainingInFlight = document.querySelectorAll(`.typing-indicator-row[data-session-id="${targetSessionId}"]`);
       if (remainingInFlight.length <= 1) {
         activeTargetSession.isGenerating = false;
       }
-      const isForceQuit = Boolean(window.forceQuitTriggered || (err && err.name === "AbortError"));
       const msgObj = isForceQuit
         ? {
             role: "assistant",
@@ -4277,6 +4917,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         }
         appendMessageElementToViewport("assistant", msgObj.text, [], msgObj.routedAgent, msgObj.thoughts);
       }
+      _onSessionRunCompleted(targetSessionId, isForceQuit);
     }
   })();
 }
@@ -4704,34 +5345,23 @@ function setHarnessInteractionMode(mode) {
   document.querySelectorAll(".btn-harness-mode-pill").forEach(btn => {
     const isActive = btn.getAttribute("data-harness-mode") === valid;
     btn.classList.toggle("active", isActive);
-    if (isActive) {
-      if (valid === "ask") {
-        btn.style.background = "#0284c7";
-        btn.style.color = "#ffffff";
-      } else if (valid === "plan") {
-        btn.style.background = "#4f46e5";
-        btn.style.color = "#ffffff";
-      } else {
-        btn.style.background = "#0f172a";
-        btn.style.color = "#ffffff";
-      }
-      btn.style.fontWeight = "700";
-      btn.style.boxShadow = "0 1px 3px rgba(15,23,42,0.18)";
-    } else {
-      btn.style.background = "transparent";
-      btn.style.color = "#475569";
-      btn.style.fontWeight = "600";
-      btn.style.boxShadow = "none";
-    }
+    btn.style.background = "";
+    btn.style.color = "";
+    btn.style.fontWeight = "";
+    btn.style.boxShadow = "";
   });
   const textarea = document.getElementById("chat-text-input");
   if (textarea) {
-    if (valid === "ask") {
-      textarea.placeholder = "Ask Mode (Read-Only): Explore files, ask questions, or review architecture (never edits disk)...";
+    const activeFolder = window._activeWorkspaceFolder || "";
+    const shortFolder = activeFolder ? String(activeFolder).replace(/\/+$/, "").split("/").pop() : "";
+    if (shortFolder) {
+      textarea.placeholder = `Ask to build, fix, or update ${shortFolder}...`;
+    } else if (valid === "ask") {
+      textarea.placeholder = "Ask a question or explore files (read-only)...";
     } else if (valid === "plan") {
-      textarea.placeholder = "Plan Mode: Describe what to build — Harness will think, gather requirements & co-curate a phased plan...";
+      textarea.placeholder = "Describe what to plan or architect...";
     } else {
-      textarea.placeholder = "Agent Mode (Full Harness): Build apps phase-by-phase (Plan -> Permission -> Code -> Verify) or type /...";
+      textarea.placeholder = "Ask anything, @ to mention, or / for skills...";
     }
   }
   const hudMap = {
@@ -4781,11 +5411,17 @@ function setHarnessStopButtonVisible(visible) {
   const stopBtn = document.getElementById("chat-stop-btn");
   const sendBtn = document.getElementById("chat-send-btn");
   const formEl = document.getElementById("chat-input-form");
+  const inputEl = document.getElementById("chat-text-input");
   if (stopBtn) {
     stopBtn.style.display = visible ? "inline-flex" : "none";
   }
   if (sendBtn) {
-    sendBtn.style.display = visible ? "none" : "inline-flex";
+    const hasDraft = Boolean(inputEl && inputEl.value && inputEl.value.trim().length > 0);
+    sendBtn.style.display = (!visible || hasDraft) ? "inline-flex" : "none";
+    sendBtn.classList.toggle("is-hold-queue", Boolean(visible));
+    sendBtn.title = visible
+      ? "Queue follow-up message (Enter)"
+      : "Send Message (Enter)";
   }
   if (formEl) {
     formEl.classList.toggle("is-generating", Boolean(visible));
@@ -4802,17 +5438,31 @@ function updateHarnessTelemetryPill(text) {
 function forceQuitActiveGeneration(targetReqId) {
   const rid = targetReqId || window.activeHarnessRunId;
   window.forceQuitTriggered = true;
+  if (rid && window.activeHarnessRuns && window.activeHarnessRuns[rid]) {
+    window.activeHarnessRuns[rid].forceQuit = true;
+  }
+  Object.values(window.activeHarnessRuns || {}).forEach(entry => {
+    if (!targetReqId || entry === window.activeHarnessRuns[targetReqId]) {
+      entry.forceQuit = true;
+    }
+  });
   setHarnessStopButtonVisible(false);
   updateHarnessTelemetryPill("Force Quit");
 
   // 1. Immediately abort client-side fetch & stream reader (0ms UI recovery)
   try {
+    if (rid && window.activeHarnessRuns && window.activeHarnessRuns[rid] && window.activeHarnessRuns[rid].reader) {
+      window.activeHarnessRuns[rid].reader.cancel().catch(() => {});
+    }
     if (window.activeHarnessReader) {
       window.activeHarnessReader.cancel().catch(() => {});
       window.activeHarnessReader = null;
     }
   } catch (e) {}
   try {
+    if (rid && window.activeHarnessRuns && window.activeHarnessRuns[rid] && window.activeHarnessRuns[rid].controller) {
+      window.activeHarnessRuns[rid].controller.abort();
+    }
     if (window.activeHarnessAbortController) {
       window.activeHarnessAbortController.abort();
       window.activeHarnessAbortController = null;
@@ -4820,14 +5470,18 @@ function forceQuitActiveGeneration(targetReqId) {
   } catch (e) {}
 
   // 2. Non-blocking backend cancellation for all active runs + specific runId
-  fetch(getApiEndpoint("/api/runs/force-quit"), {
+  const originPrefix = (rid && window.activeHarnessRuns && window.activeHarnessRuns[rid] && window.activeHarnessRuns[rid].baseOrigin)
+    ? window.activeHarnessRuns[rid].baseOrigin
+    : "";
+  const urlFor = (p) => (originPrefix ? `${originPrefix}${p}` : getApiEndpoint(p));
+  fetch(urlFor("/api/runs/force-quit"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason: "Force quit by user" })
   }).catch(() => {});
 
   if (rid) {
-    fetch(getApiEndpoint(`/api/runs/${encodeURIComponent(rid)}/cancel`), {
+    fetch(urlFor(`/api/runs/${encodeURIComponent(rid)}/cancel`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reason: "Force quit by user" })

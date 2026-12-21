@@ -306,7 +306,7 @@ class SLMTextToSQL:
         except sqlite3.Error as e:
             return False, str(e)
         except Exception as e:
-            return True, ""
+            return False, str(e)
         finally:
             if conn:
                 conn.close()
@@ -329,6 +329,13 @@ class SLMTextToSQL:
                 target_table = m_fk.group(2).replace('`', '').replace('"', '').strip()
                 target_cols = m_fk.group(3).replace('`', '').replace('"', '').strip()
                 fk_lines.append(f"- Table `{current_table}` ({src_cols}) -> `{target_table}` ({target_cols})")
+            elif current_table:
+                # Also detect inline column-level REFERENCES (`col TYPE REFERENCES target(col)`)
+                for m_in in re.finditer(r'[`"]?([\w\-]+)[`"]?\s+[A-Za-z0-9_()]+(?:\s+NOT\s+NULL)?\s+REFERENCES\s+[`"]?([\w\-]+)[`"]?\s*\(([^)]+)\)', line, re.IGNORECASE):
+                    src_col = m_in.group(1).strip()
+                    target_table = m_in.group(2).strip()
+                    target_col = m_in.group(3).replace('`', '').replace('"', '').strip()
+                    fk_lines.append(f"- Table `{current_table}` ({src_col}) -> `{target_table}` ({target_col})")
         if not fk_lines:
             return ""
         return "\n### Foreign Key Relationships & Table Links\n" + "\n".join(fk_lines[:20]) + "\n"
@@ -451,9 +458,11 @@ class SLMTextToSQL:
             if "```" in raw_out:
                 raw_out = raw_out.replace("```sql", "").replace("```", "").strip()
             if raw_out.count("(") > raw_out.count(")"):
-                raw_out = raw_out.split("IN (")[0].strip()
-                if not raw_out.endswith(";"):
-                    raw_out += ";"
+                missing_close = raw_out.count("(") - raw_out.count(")")
+                if raw_out.endswith(";"):
+                    raw_out = raw_out[:-1].rstrip() + (")" * missing_close) + ";"
+                else:
+                    raw_out = raw_out.rstrip() + (")" * missing_close) + ";"
             return raw_out.strip()
 
         if stream:

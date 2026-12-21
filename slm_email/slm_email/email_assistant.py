@@ -126,13 +126,24 @@ class SLMEmailAssistant:
             empty_resp = "### ✉️ Executive Email Assistant\nNo email text provided."
             return {"is_spam": False, "action_items": [], "draft_reply": "", "response": empty_resp}
 
-        # 1. Security & PII Redaction
+        # 1. Security, PII Redaction & Spam Detection
         sanitized_text = email_text
+        security_safe = True
         if self.security:
             sec_res = self.security.sanitize(email_text)
             sanitized_text = sec_res.get("sanitized_text", email_text)
+            security_safe = bool(sec_res.get("safe", True))
 
-        # 2. Dynamic Action Item Extraction
+        spam_signals = [
+            "you have won", "claim your prize", "wire transfer immediately", "nigerian prince",
+            "verify your bank account now", "click here to claim", "act now limited time",
+            "free bitcoin", "lottery winner", "urgent: account suspended", "password expires today",
+        ]
+        low_mail = email_text.lower()
+        spam_hits = sum(1 for sig in spam_signals if sig in low_mail)
+        is_spam = spam_hits >= 1 or (not security_safe)
+
+        # 2. Dynamic Action Item Extraction (strictly from sanitized text so PII never leaks!)
         action_items = []
         lines = [l.strip() for l in sanitized_text.splitlines() if l.strip()]
         for line in lines:
@@ -140,16 +151,20 @@ class SLMEmailAssistant:
                 action_items.append(line)
 
         if not action_items:
-            action_items = [f"Review communication: {email_text[:60]}..."]
+            action_items = [f"Review communication: {sanitized_text[:60]}..."]
 
-        # 3. Dynamic Draft Composition via ONNX Neural Engine
-        draft_reply = self._generate_dynamic_email(email_text, tone=tone_profile, token_callback=token_callback)
+        # 3. Dynamic Draft Composition via ONNX Neural Engine (strictly using sanitized_text!)
+        if is_spam:
+            draft_reply = "[Spam / Phishing Flagged — No reply drafted.]"
+        else:
+            draft_reply = self._generate_dynamic_email(sanitized_text, tone=tone_profile, token_callback=token_callback)
 
         # 4. Formatted Markdown Response
+        scan_badge = "⚠️ Spam / Security Risk Flagged" if is_spam else "✅ Clean (PII Redacted)"
         markdown_resp = (
             f"### ✉️ Executive Email Assistant\n\n"
             f"**Tone Profile**: {tone_profile.capitalize()}\n"
-            f"**Security Scan**: ✅ Clean (PII Redacted)\n\n"
+            f"**Security Scan**: {scan_badge}\n\n"
             f"#### 📌 Identified Action Items\n"
             + "\n".join([f"- {item}" for item in action_items]) + "\n\n"
             f"#### ✉️ Drafted Email Response\n"
@@ -157,7 +172,7 @@ class SLMEmailAssistant:
         )
 
         return {
-            "is_spam": False,
+            "is_spam": is_spam,
             "sanitized_email": sanitized_text,
             "action_items": action_items,
             "draft_reply": draft_reply,

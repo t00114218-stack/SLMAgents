@@ -56,12 +56,29 @@ class SLMEmbeddingsServer:
             "../models/all-minilm-l6-v2-onnx"
         ]
 
+        def _onnx_has_weights(path: str) -> bool:
+            if not os.path.isfile(path):
+                return False
+            for ext in (path + "_data", path + ".data"):
+                if os.path.isfile(ext) and os.path.getsize(ext) > 1024 * 1024:
+                    return True
+            return os.path.getsize(path) > 1024 * 1024
+
         for p in candidate_paths:
             if p and os.path.exists(p):
                 model_file = None
-                for sub in ["onnx/model_quantized.onnx", "model_quantized.onnx", "onnx/model.onnx", "model.onnx"]:
+                for sub in [
+                    "onnx/model_quantized.onnx",
+                    "model_quantized.onnx",
+                    "onnx/model_int8.onnx",
+                    "onnx/model_q4.onnx",
+                    "onnx/model_q4f16.onnx",
+                    "onnx/model_fp16.onnx",
+                    "onnx/model.onnx",
+                    "model.onnx",
+                ]:
                     full_p = os.path.join(p, sub)
-                    if os.path.exists(full_p):
+                    if _onnx_has_weights(full_p):
                         model_file = full_p
                         break
 
@@ -154,8 +171,13 @@ class SLMEmbeddingsServer:
 
     def similarity(self, text1: str, text2: str) -> float:
         """
-        Calculates the cosine similarity between two text strings [0.0, 1.0].
+        Calculates the cosine similarity between two text strings [-1.0, 1.0].
         """
-        v1 = np.array(self.embed([text1])[0])
-        v2 = np.array(self.embed([text2])[0])
-        return float(np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2)))
+        if not text1 or not text2:
+            return 0.0
+        v1 = np.array(self.embed([text1])[0], dtype=np.float64)
+        v2 = np.array(self.embed([text2])[0], dtype=np.float64)
+        denom = float(np.linalg.norm(v1) * np.linalg.norm(v2))
+        if denom < 1e-12:
+            return 0.0
+        return float(np.dot(v1, v2) / denom)

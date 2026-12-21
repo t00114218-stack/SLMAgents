@@ -161,6 +161,68 @@ class ShadowSnapshotVFS:
             self._save_ledger(session_id, remaining)
         return restored
 
+    def undo_last_for_directory(self, project_dir: str, session_id: Optional[str] = None) -> List[str]:
+        """
+        Atomically reverts the most recent snapshot run that modified files inside `project_dir`.
+        Prefers `session_id` when provided, and falls back to the latest matching snapshot ledger
+        for `project_dir` so Canvas/API undo works seamlessly across sessions.
+        """
+        if not project_dir:
+            return []
+        real_proj = os.path.realpath(os.path.abspath(project_dir))
+        prefix = real_proj + os.sep
+
+        def _in_proj(p: str) -> bool:
+            try:
+                rp = os.path.realpath(os.path.abspath(p))
+                return rp == real_proj or rp.startswith(prefix)
+            except Exception:
+                return False
+
+        # 1. Prefer the caller's active session first
+        if session_id:
+            with self._lock:
+                ledger = self._load_ledger(session_id)
+                matching_runs = [e for e in ledger if _in_proj(str(e.get("target_path") or ""))]
+            if matching_runs:
+                latest_run_id = str(matching_runs[-1]["run_id"])
+                return self.undo_run(session_id, run_id=latest_run_id)
+
+        # 2. Fallback: locate the most recent run across ledgers that touched `project_dir`
+        best_ts = -1.0
+        best_sid = ""
+        best_rid = ""
+        try:
+            for entry in os.scandir(self.root):
+                if not entry.is_dir():
+                    continue
+                sid = entry.name
+                lp = os.path.join(entry.path, "ledger.json")
+                if not os.path.isfile(lp):
+                    continue
+                try:
+                    with open(lp, "r", encoding="utf-8") as fh:
+                        led = json.load(fh)
+                except Exception:
+                    continue
+                if not isinstance(led, list):
+                    continue
+                for rec in led:
+                    if not isinstance(rec, dict):
+                        continue
+                    if _in_proj(str(rec.get("target_path") or "")):
+                        ts = float(rec.get("timestamp") or 0.0)
+                        if ts > best_ts:
+                            best_ts = ts
+                            best_sid = sid
+                            best_rid = str(rec.get("run_id") or "")
+        except OSError:
+            pass
+
+        if best_sid and best_rid:
+            return self.undo_run(best_sid, run_id=best_rid)
+        return []
+
 
 class CheckpointStore:
     """

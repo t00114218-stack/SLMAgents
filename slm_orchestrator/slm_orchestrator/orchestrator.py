@@ -57,6 +57,8 @@ def load_config() -> tuple[dict, str]:
                     return yaml.safe_load(f) or {}, os.path.abspath(path)
             except Exception as e:
                 print(f"[SLMOrchestrator] Warning: Failed to load config from {path}: {e}")
+    return {}, ""
+
 class OrchestratorEvaluator:
     """
     Evaluator and Quality Guardrail for Orchestrator output.
@@ -124,8 +126,6 @@ class OrchestratorEvaluator:
         cleaned = " ".join(dedup_words)
         cleaned = re.sub(r'::+', ':', cleaned)
         cleaned = re.sub(r'====+', '==', cleaned)
-        cleaned = re.sub(r'\b00\b', '0', cleaned)
-        cleaned = re.sub(r'\b11\b', '1', cleaned)
         return cleaned
 
     @staticmethod
@@ -207,6 +207,7 @@ class SLMOrchestrator:
         os.environ["MKL_NUM_THREADS"] = str(n_threads)
             
         self.n_ctx = n_ctx
+        self.model_path = None
         self.embeddings_server = SLMEmbeddingsServer() if SLMEmbeddingsServer is not None else None
         global _shared_orchestrator_model, _shared_orchestrator_tokenizer
         try:
@@ -290,6 +291,8 @@ class SLMOrchestrator:
         Supports tool execution (e.g., Vector DB lookups) to gather more context before routing.
         Returns the exact name of the selected agent.
         """
+        if not agents:
+            return ""
         agent_names = [a["name"] for a in agents]
         q_lower = (question or "").lower().strip()
         history = kwargs.get("history") or []
@@ -344,9 +347,11 @@ class SLMOrchestrator:
         if self.embeddings_server is not None and np is not None:
             try:
                 query_vec = np.array(self.embeddings_server.embed(routing_text)[0])
-                if not hasattr(self, "_cached_agent_vecs") or self._cached_agent_vecs is None:
+                agents_sig = tuple((a.get("name", ""), a.get("description", "")) for a in agents)
+                if getattr(self, "_cached_agent_sig", None) != agents_sig or getattr(self, "_cached_agent_vecs", None) is None:
                     agent_texts = [f"{a['name']}: {a.get('description', '')}" for a in agents]
                     self._cached_agent_vecs = np.array(self.embeddings_server.embed(agent_texts))
+                    self._cached_agent_sig = agents_sig
                 agent_vecs = self._cached_agent_vecs
                 
                 q_norm = np.linalg.norm(query_vec)
@@ -912,10 +917,10 @@ class SLMOrchestrator:
                         pass
 
                 factual_sys = (
-                    "You are a friendly, warm, precise, and highly empathetic AI assistant powered by the SLMAgents framework, built and created by Suryaprakash.\n"
+                    "You are a friendly, warm, precise, and highly empathetic AI assistant powered by the SLMAgents framework, built and created by SLMAgents Team.\n"
                     "Basic Context & System Guidelines:\n"
-                    "- System: SLMAgents (26 local CPU-optimized Small Language Model Agents), built and created by Suryaprakash.\n"
-                    "- Creator Identity: Whenever asked who built you, who created you, or who made you, always answer Suryaprakash.\n"
+                    "- System: SLMAgents (26 local CPU-optimized Small Language Model Agents), built and created by SLMAgents Team.\n"
+                    "- Creator Identity: Whenever asked who built you, who created you, or who made you, always answer SLMAgents Team.\n"
                     "- Tone & Persona: Empathetic, conversational, warm, and helpful. Always communicate gracefully, acknowledge user queries with care, and offer clear assistance.\n"
                     "- Guidelines: You are an informational AI assistant. Provide clear, accurate, helpful, and comprehensive answers for financial, banking (e.g. SBI vs other banks, loan advantages, interest rates, eligibility), general knowledge, and factual queries.\n"
                     "- Current Year: 2026.\n"

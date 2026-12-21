@@ -210,6 +210,45 @@ def test_zero_templates_and_permission_gate_enforced() -> None:
     except PermissionError:
         pass
 
+    # 5. Strict External Workspace Isolation — NO project or build may EVER live inside the SLMAgents folder
+    from slm_harness.governance.policy import (
+        SecurityViolationError,
+        get_default_external_projects_root,
+        get_folder_permission_manager,
+        is_inside_slm_engine_folder,
+    )
+
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert is_inside_slm_engine_folder(repo_root) is True
+    assert is_inside_slm_engine_folder(os.path.join(repo_root, "projects", "any_app")) is True
+    assert is_inside_slm_engine_folder(get_default_external_projects_root()) is False
+    assert is_inside_slm_engine_folder(architect.projects_root) is False
+    assert is_inside_slm_engine_folder(architect._resolve_project_dir_preview("demo_app", "")) is False
+    assert is_inside_slm_engine_folder(architect._resolve_project_dir_preview("demo_app", repo_root)) is False
+    assert is_inside_slm_engine_folder(
+        architect._resolve_project_dir_preview("demo_app", os.path.join(repo_root, "projects", "demo_app"))
+    ) is False
+
+    perm_mgr = get_folder_permission_manager()
+    for forbidden_engine_target in (repo_root, os.path.join(repo_root, "projects", "demo_app")):
+        try:
+            perm_mgr.grant_permission(forbidden_engine_target)
+            raise AssertionError(f"Expected SecurityViolationError for engine path: {forbidden_engine_target}")
+        except SecurityViolationError:
+            pass
+
+    try:
+        architect._write_file_tracked(
+            os.path.join(repo_root, "projects", "demo_app"),
+            "index.html",
+            "<html></html>",
+            "sess_guard",
+            "run_guard",
+        )
+        raise AssertionError("Expected SecurityViolationError when attempting to write inside SLMAgents!")
+    except SecurityViolationError:
+        pass
+
 
 def test_project_builder_custom_folder_and_permissions() -> None:
     import os
@@ -550,8 +589,34 @@ def test_production_readiness_cross_check_all_requirements() -> None:
     assert detect_machine_control_intent("use folder path /tmp/custom_ws and build it") is None
 
     # 3. End-to-End FastAPI HTTP Browse Dirs, Permission Grant & Window-Switch Resilient Stage-1 Plan Discovery
+    from slm_harness.governance.policy import is_inside_slm_engine_folder
+
     perm_mgr = get_folder_permission_manager()
     client = TestClient(main_app_mod.app)
+
+    # Verify SLMAgents folder itself is Clean & Strictly Blocked as a Build Target over HTTP
+    assert not os.path.exists(os.path.join(repo_root, "projects")), (
+        "SLMAgents repo must NOT contain a local `projects/` directory!"
+    )
+    reject_grant = client.post(
+        "/api/projects/builder/grant-permission",
+        json={"folder_path": os.path.join(repo_root, "projects", "inside_engine")},
+    )
+    assert reject_grant.status_code == 400
+    assert "outside the slmagents folder" in reject_grant.json()["detail"].lower()
+
+    reject_mkdir = client.post(
+        "/api/projects/builder/mkdir",
+        json={"parent_path": repo_root, "folder_name": "forbidden_proj"},
+    )
+    assert reject_mkdir.status_code == 400
+
+    browse_parent = client.post("/api/projects/builder/browse-dirs", json={"path": os.path.dirname(repo_root)})
+    assert browse_parent.status_code == 200
+    for dir_entry in browse_parent.json()["directories"]:
+        assert not is_inside_slm_engine_folder(dir_entry["path"]), (
+            f"SLMAgents engine directory leaked into selectable project folders: {dir_entry}"
+        )
 
     with tempfile.TemporaryDirectory() as inline_ws:
         sub_dir = os.path.join(inline_ws, "sub_workspace")
@@ -584,7 +649,7 @@ def test_production_readiness_cross_check_all_requirements() -> None:
             run_status_res = client.get(f"/api/runs/{req_id}/status")
             assert run_status_res.status_code == 200
             run_state = run_status_res.json()
-            assert run_state["status"] == "completed"
+            assert run_state["status"] == "completed", f"Unexpected run_state: {run_state}"
             assert isinstance(run_state.get("thoughts"), list) and len(run_state["thoughts"]) >= 1
             assert run_state["payload"]["type"] == "done"
             so_sse = run_state["payload"]["structured_output"]

@@ -97,28 +97,39 @@ class GGUFCPUBackend:
         self._lock = threading.Lock()
         topo = get_cpu_topology()
         n_threads = int(self.config.n_threads or topo.recommended_inference_threads)
+        n_threads_batch = int(
+            self.config.n_threads
+            or max(n_threads, min(12, max(1, topo.physical_cores)))
+        )
         n_ctx = min(int(spec.context_length), max(2048, int(self.config.context_window)))
         self.n_ctx = n_ctx
-        n_batch = min(512, max(128, int(self.config.prefill_chunk_size)))
+        cfg_chunk = int(self.config.prefill_chunk_size)
+        n_batch = 512 if cfg_chunk == 256 else min(512, max(128, cfg_chunk))
         n_gpu_layers = 0 if self.config.pure_cpu else -1
-
-        self._prompt_lookup = (
-            LlamaPromptLookupDecoding(num_pred_tokens=6)
-            if (self.config.speculative_lookup and LlamaPromptLookupDecoding is not None)
-            else None
-        )
 
         self.llm = Llama(
             model_path=self.model_path,
             n_ctx=n_ctx,
             n_gpu_layers=n_gpu_layers,
+            offload_kqv=(not self.config.pure_cpu),
             n_threads=n_threads,
-            n_threads_batch=n_threads,
+            n_threads_batch=n_threads_batch,
             n_batch=n_batch,
             logits_all=False,
             use_mmap=True,
             use_mlock=False,
             verbose=False,
+        )
+        # Prompt-lookup speculative verification computes `logits_all=True` over `num_pred_tokens+1` rows;
+        # on 150K+ vocab models (Qwen3 = 151,936), 7-row LM-head matmul slows non-matching decode from 34 -> 13 tok/s.
+        self._prompt_lookup = (
+            LlamaPromptLookupDecoding(num_pred_tokens=4)
+            if (
+                self.config.speculative_lookup
+                and LlamaPromptLookupDecoding is not None
+                and int(getattr(self.llm, "_n_vocab", 0) or self.llm.n_vocab()) < 100_000
+            )
+            else None
         )
         self._install_fast_speculative_eval()
 
@@ -154,6 +165,8 @@ class GGUFCPUBackend:
                 llm._ctx.decode(llm._batch)
                 llm.input_ids[n_past : n_past + n_toks] = batch
                 llm.n_tokens += n_toks
+                if llm.n_tokens < len(llm.input_ids):
+                    llm.input_ids[llm.n_tokens] = -1
                 llm._requires_eval = False
 
         llm.eval = _smart_eval  # type: ignore[method-assign]
@@ -168,7 +181,8 @@ class GGUFCPUBackend:
         if req.cancel_token:
             req.cancel_token.check()
 
-        is_qwen3_hybrid = "qwen3" in self.spec.model_id.lower()
+        rel_low = (getattr(self.spec, "rel_path", "") or "").lower()
+        is_qwen3_hybrid = "qwen3" in self.spec.model_id.lower() and "instruct" not in rel_low
         prompt_str = (
             req.prompt
             if req.prompt is not None
@@ -184,9 +198,12 @@ class GGUFCPUBackend:
         with self._lock:
             toks = self.llm.tokenize(prompt_bytes, add_bos=False)
             max_ctx = int(self.llm.n_ctx())
-            if len(toks) > max_ctx - 64:
-                keep_head = min(384, len(toks) // 3)
-                keep_tail = (max_ctx - 64) - keep_head
+            output_reserve = max(256, min(int(req.max_tokens), max(1024, (max_ctx * 45) // 100)))
+            if max_ctx <= output_reserve + 128:
+                output_reserve = max(64, max_ctx // 4)
+            if len(toks) > max_ctx - output_reserve:
+                keep_head = min(384, (max_ctx - output_reserve) // 3)
+                keep_tail = (max_ctx - output_reserve) - keep_head
                 trimmed_toks = toks[:keep_head] + toks[-keep_tail:]
                 prompt_str = self.llm.detokenize(trimmed_toks).decode("utf-8", errors="ignore")
                 toks = trimmed_toks
@@ -320,9 +337,13 @@ class GGUFCPUBackend:
             )
 
     def generate(self, req: GenerationRequest) -> GenerationResult:
+        from ..verifiers.stream_guard import StreamDegenerationGuard
+
         t0 = time.perf_counter()
         content_parts: List[str] = []
         reasoning_parts: List[str] = []
+        content_guard = StreamDegenerationGuard()
+        reason_guard = StreamDegenerationGuard()
         prompt_toks = 0
         comp_toks = 0
         ttft = 0.0
@@ -330,25 +351,44 @@ class GGUFCPUBackend:
         finish = "stop"
 
         for ch in self.stream(req):
+            if ch.prompt_tokens:
+                prompt_toks = ch.prompt_tokens
+            if ch.completion_tokens:
+                comp_toks = ch.completion_tokens
+            if ch.ttft_ms:
+                ttft = ch.ttft_ms
+            if ch.tok_per_sec:
+                tps = ch.tok_per_sec
             if ch.kind == "token":
                 content_parts.append(ch.text)
+                if req.grammar is None and content_guard.push(ch.text):
+                    finish = "degeneration_guard"
+                    break
             elif ch.kind == "reasoning":
                 reasoning_parts.append(ch.text)
+                if reason_guard.push(ch.text):
+                    finish = "degeneration_guard"
+                    break
             elif ch.kind == "done":
-                prompt_toks = ch.prompt_tokens
-                comp_toks = ch.completion_tokens
-                ttft = ch.ttft_ms
-                tps = ch.tok_per_sec
                 finish = ch.finish_reason
 
-        raw_text = "".join(content_parts).strip()
+        raw_text = (
+            content_guard.clean_text().strip()
+            if content_guard.triggered
+            else "".join(content_parts).strip()
+        )
         extra_thought, clean_text = strip_thinking_blocks(raw_text)
+        base_reasoning = (
+            reason_guard.clean_text().strip()
+            if reason_guard.triggered
+            else "".join(reasoning_parts).strip()
+        )
         if extra_thought:
-            reasoning_parts.append(extra_thought)
+            base_reasoning = (f"{base_reasoning}\n{extra_thought}").strip()
 
         return GenerationResult(
             text=clean_text,
-            reasoning="".join(reasoning_parts).strip(),
+            reasoning=base_reasoning,
             prompt_tokens=prompt_toks,
             completion_tokens=comp_toks,
             ttft_ms=ttft,

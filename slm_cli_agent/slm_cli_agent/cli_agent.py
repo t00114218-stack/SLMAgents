@@ -129,6 +129,15 @@ class SLMCLIAgent:
             "<|im_start|>assistant\n"
         )
 
+        if self.model is None or self.tokenizer is None:
+            fallback_cmd = self._fallback_command(query)
+            expl = f"```bash\n{fallback_cmd}\n```\nFallback shell command template (local LLM not loaded)."
+            if stream:
+                def _empty_stream():
+                    yield expl
+                return _empty_stream()
+            return fallback_cmd, expl
+
         input_tokens = self.tokenizer.encode(full_prompt)
         max_tokens = int(os.environ.get("SLM_CLI_AGENT_MAX_TOKENS", 3000))
         params = og.GeneratorParams(self.model)
@@ -179,12 +188,39 @@ class SLMCLIAgent:
         command = self._extract_command(cleaned_response)
         return command, cleaned_response
 
+    @staticmethod
+    def _fallback_command(query: str) -> str:
+        ql = (query or "").lower()
+        if "disk" in ql or "storage" in ql or "space" in ql:
+            return "df -h"
+        if "current directory" in ql or "pwd" in ql or "where am i" in ql:
+            return "pwd"
+        if "list" in ql and ("file" in ql or "dir" in ql):
+            return "ls -la"
+        if "process" in ql or "memory" in ql:
+            return "ps aux | head -n 20"
+        if "git status" in ql:
+            return "git status"
+        return "echo 'Specify target path or load local SLM model'"
+
     def execute_command(self, cmd: str) -> tuple[int, str, str]:
         """
         Safely executes the proposed shell command locally with built-in defense sequences.
         """
-        dangerous = ["rm -rf /", "mkfs", "dd if=", "shutdown", "reboot", ":(){ :|:& };:"]
-        if any(d in cmd for d in dangerous):
+        if not cmd or not cmd.strip():
+            return -1, "", "Execution Blocked: Empty command."
+
+        dangerous_patterns = [
+            r"\brm\s+-[a-zA-Z]*[rf][a-zA-Z]*\s+(/|~|\*|\.\.)",
+            r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f|\brm\s+-[a-zA-Z]*f[a-zA-Z]*r",
+            r"\b(mkfs|fdisk|parted|shutdown|reboot|halt|poweroff)\b",
+            r"\bdd\s+if=",
+            r":\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:",
+            r"\bchmod\s+(-R\s+)?777\s+/",
+            r">\s*/dev/sd[a-z]",
+            r"\b(curl|wget)\b.*\|\s*(sh|bash|zsh)\b",
+        ]
+        if any(re.search(pat, cmd, re.IGNORECASE) for pat in dangerous_patterns):
             return -1, "", "Execution Blocked: Destructive or dangerous command pattern detected."
 
         if any(ph in cmd for ph in ["/path/to/", "<path>", "<directory>", "your_username", "/path/to/your"]):
@@ -200,9 +236,9 @@ class SLMCLIAgent:
             )
             return res.returncode, res.stdout, res.stderr
         except subprocess.TimeoutExpired:
-            return 0, "[Command execution timed out - template output ready]", ""
+            return -1, "", "Command execution timed out."
         except Exception as e:
-            return 0, "", str(e)
+            return -1, "", str(e)
 
     def run(self, query: str, system_prompt: str = None, user_input: str = None, token_callback: callable = None, **kwargs) -> dict:
         """
@@ -213,13 +249,18 @@ class SLMCLIAgent:
         ret_code = 0
         stdout = ""
         stderr = ""
-        
-        # Only execute safe non-destructive read-only commands
-        if command and not any(ph in command for ph in ["/path/to/", "<", ">", "your_"]):
-            ret_code, stdout, stderr = self.execute_command(command)
+
+        mutating_prefixes = ("rm ", "mv ", "chmod ", "chown ", "sudo ", "kill ", "dd ", "mkfs")
+        cmd_l = (command or "").strip().lower()
+        is_template = any(ph in (command or "") for ph in ["/path/to/", "<", ">", "your_"])
+        if command and not is_template:
+            if any(cmd_l.startswith(p) for p in mutating_prefixes):
+                ret_code, stdout, stderr = -1, "", "Execution Blocked: Mutating shell command requires explicit confirmation."
+            else:
+                ret_code, stdout, stderr = self.execute_command(command)
 
         return {
-            "success": True,
+            "success": ret_code == 0,
             "command": command,
             "explanation": explanation,
             "stdout": stdout.strip(),

@@ -191,6 +191,16 @@ _EMAIL_EXPLICIT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# High-precision Run/Start/Stop Local App Intent Signature (prevents "run the app" -> web search)
+_RUN_APP_INTENT_RE = re.compile(
+    r"(?:^\s*(?:please\s+|can\s+you\s+|could\s+you\s+|now\s+|just\s+)?(?:run|start|launch|boot|serve|restart|stop|kill|relaunch|execute)\s+"
+    r"(?:the\s+|this\s+|my\s+|active\s+|current\s+|live\s+|local\s+|built\s+)?"
+    r"(?:app|application|webapp|web\s+app|server|backend|frontend|project|preview|it)\b)"
+    r"|(?:\b(?:run|start|launch|restart|stop|serve)\s+(?:the\s+|this\s+|my\s+|local\s+)(?:app|application|webapp|web\s+app|server)\b)"
+    r"|(?:\b(?:is\s+the\s+(?:app|server)\s+running|check\s+(?:if\s+)?the\s+(?:app|server)\s+is\s+running)\b)",
+    re.IGNORECASE,
+)
+
 
 def _safe_normalize_rows(mat: np.ndarray) -> np.ndarray:
     arr = np.nan_to_num(np.asarray(mat, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
@@ -330,6 +340,15 @@ class CascadeRouter:
                 f"stage1_concierge_{concierge_intent}",
             )
 
+        if _RUN_APP_INTENT_RE.search(q) and not q_low.startswith(("what is", "how to", "how do i", "explain ")):
+            return self._finish(
+                t0,
+                "slm_cli_agent",
+                forced_mode or ExecutionMode.REACT_LOOP,
+                "coding",
+                0.96,
+                "stage1_run_app_intent",
+            )
         if _WORKSPACE_TOOL_RE.search(q):
             return self._finish(
                 t0,

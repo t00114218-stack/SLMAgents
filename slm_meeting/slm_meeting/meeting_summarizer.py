@@ -54,8 +54,8 @@ class SLMMeetingSummarizer:
         raw_lines = re.split(r'(?=\b[A-Z][a-zA-Z0-9_]+\s*:)', transcript)
         lines = [l.strip() for l in raw_lines if l.strip()]
 
-        # Extract speakers from "Name:" speaker tags
-        speaker_matches = re.findall(r"([A-Z][a-zA-C0-9_]+):", transcript)
+        # Extract speakers from "Name:" speaker tags (supports Alice:, PM:, CTO:, DevOps:)
+        speaker_matches = re.findall(r"\b([A-Z][a-zA-Z0-9_]+)\s*:", transcript)
         speakers = sorted(list(set(speaker_matches))) if speaker_matches else ["Team"]
 
         action_keywords = [
@@ -82,7 +82,9 @@ class SLMMeetingSummarizer:
             content_lower = content.lower()
             if any(kw in content_lower for kw in action_keywords):
                 deadline = self._extract_deadline(content)
-                table_rows.append(f"| {spk} | {content} | {deadline} |")
+                safe_spk = spk.replace("|", "\\|")
+                safe_content = content.replace("|", "\\|")
+                table_rows.append(f"| {safe_spk} | {safe_content} | {deadline} |")
                 parsed_actions.append({"speaker": spk, "action": content, "deadline": deadline})
 
         if len(table_rows) == 2:
@@ -92,7 +94,9 @@ class SLMMeetingSummarizer:
                     spk = parts[0].strip().replace('"', '').replace("'", "")
                     content = parts[1].strip().strip('"').strip("'")
                     deadline = self._extract_deadline(content)
-                    table_rows.append(f"| {spk} | {content} | {deadline} |")
+                    safe_spk = spk.replace("|", "\\|")
+                    safe_content = content.replace("|", "\\|")
+                    table_rows.append(f"| {safe_spk} | {safe_content} | {deadline} |")
                     parsed_actions.append({"speaker": spk, "action": content, "deadline": deadline})
 
         action_table = "\n".join(table_rows)

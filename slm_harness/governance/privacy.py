@@ -14,6 +14,8 @@ from ..config import HarnessConfig, get_config
 _SECRET_PATTERNS = [
     (re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}\b"), "[REDACTED_OPENAI_KEY]"),
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{24,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\bhf_[A-Za-z0-9]{20,}\b"), "[REDACTED_HF_TOKEN]"),
+    (re.compile(r"\bpypi-[A-Za-z0-9_\-]{30,}\b"), "[REDACTED_PYPI_TOKEN]"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_ACCESS_KEY]"),
     (re.compile(r"\bAIza[0-9A-Za-z\-_]{31,}\b"), "[REDACTED_GOOGLE_API_KEY]"),
     (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9\-._~+/]{24,}=*"), r"\1[REDACTED_BEARER_TOKEN]"),

@@ -131,7 +131,14 @@ class DynamicBatchEngine:
                 if batch:
                     self.total_batches += 1
                     self.total_processed_requests += len(batch)
-                    await self._process_batch(batch)
+                    try:
+                        await self._process_batch(batch)
+                    except Exception as proc_err:
+                        print(f"[DynamicBatchEngine] Batch processing error: {proc_err}")
+                        for req in batch:
+                            if not req.done:
+                                req.done = True
+                                await req.stream_queue.put(None)
 
             except asyncio.CancelledError:
                 break
@@ -175,8 +182,13 @@ class DynamicBatchEngine:
         active_mask = [True] * B
         cur_lengths = list(lengths)
 
-        # Build initial dec_inputs
+        # Build initial dec_inputs — if model is a HarnessONNXModelHandle or lacks raw ORT dec_sess,
+        # dispatch cleanly to the harness/fallback stepped generator instead of crashing.
         model = self.model
+        if not (hasattr(model, "dec_input_names") and hasattr(model, "dec_sess")):
+            self._execute_fallback_sync(batch, loop)
+            return
+
         dec_inputs = {}
 
         if "inputs_embeds" in model.dec_input_names:
@@ -291,21 +303,51 @@ class DynamicBatchEngine:
                 loop.call_soon_threadsafe(req.stream_queue.put_nowait, None)
 
     def _execute_fallback_sync(self, batch: List[BatchRequest], loop: asyncio.AbstractEventLoop):
-        """Fallback to high-speed sequential worker if dynamic shape is rigid."""
-        from main import Qwen35ONNXGenerator
+        """Fallback to stepped generator (HarnessONNXModelHandle, onnxruntime_genai, or legacy ONNX)."""
         for req in batch:
-            gen = Qwen35ONNXGenerator(self.model)
-            gen.append_tokens(req.token_ids)
-            while not gen.is_done():
-                gen.generate_next_token()
-                toks = gen.get_next_tokens()
-                if toks:
-                    tok = toks[0]
-                    tok_text = self._decode_token(tok)
-                    loop.call_soon_threadsafe(req.stream_queue.put_nowait, tok_text)
+            try:
+                if hasattr(self.model, "backend"):
+                    from slm_harness.runtime.legacy_bridge import (
+                        HarnessGeneratorParams,
+                        HarnessSteppedGenerator,
+                    )
+                    params = HarnessGeneratorParams(self.model)
+                    params.set_search_options(
+                        max_length=len(req.token_ids) + req.max_tokens,
+                        temperature=req.temperature,
+                    )
+                    gen = HarnessSteppedGenerator(self.model, params)
+                    gen.append_tokens(req.token_ids)
                 else:
-                    break
-            loop.call_soon_threadsafe(req.stream_queue.put_nowait, None)
+                    try:
+                        import onnxruntime_genai as og
+                        params = og.GeneratorParams(self.model)
+                        params.set_search_options(max_length=len(req.token_ids) + req.max_tokens)
+                        gen = og.Generator(self.model, params)
+                        gen.append_tokens(req.token_ids)
+                    except Exception:
+                        from main import Qwen35ONNXGenerator
+                        gen = Qwen35ONNXGenerator(self.model)
+                        gen.append_tokens(req.token_ids)
+
+                while not gen.is_done() and len(req.output_tokens) < req.max_tokens:
+                    gen.generate_next_token()
+                    toks = gen.get_next_tokens()
+                    if toks:
+                        tok = int(toks[0])
+                        req.output_tokens.append(tok)
+                        tok_text = self._decode_token(tok)
+                        if self._is_eos(tok, tok_text):
+                            break
+                        loop.call_soon_threadsafe(req.stream_queue.put_nowait, tok_text)
+                    else:
+                        break
+            except Exception as err:
+                print(f"[DynamicBatchEngine] Fallback request error ({req.request_id}): {err}")
+            finally:
+                if not req.done:
+                    req.done = True
+                    loop.call_soon_threadsafe(req.stream_queue.put_nowait, None)
 
     def _decode_token(self, token_id: int) -> str:
         if self.tokenizer is None:

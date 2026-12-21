@@ -74,16 +74,41 @@ class HarnessRuntime:
             "status": self.arena.status(),
         }
 
+    @staticmethod
+    def _onnx_file_has_weights(path: str, min_bytes: int = 5 * 1024 * 1024) -> bool:
+        if not os.path.isfile(path):
+            return False
+        for ext_data in (path + "_data", path + ".data"):
+            if os.path.isfile(ext_data) and os.path.getsize(ext_data) > min_bytes:
+                return True
+        return os.path.getsize(path) > min_bytes
+
     def _is_model_on_disk(self, spec: ModelSpec) -> bool:
         target_path = spec.abs_path(self.config.models_dir)
         if spec.backend == "gguf":
-            return os.path.isfile(target_path)
+            return os.path.isfile(target_path) and os.path.getsize(target_path) > 5 * 1024 * 1024
         onnx_sub = os.path.join(target_path, "onnx")
-        return (
-            os.path.isdir(onnx_sub) and any(f.endswith(".onnx") for f in os.listdir(onnx_sub))
-        ) or (
-            os.path.isdir(target_path) and any(f.endswith(".onnx") for f in os.listdir(target_path))
-        )
+        if spec.backend == "onnx_whisper":
+            if not os.path.isdir(onnx_sub):
+                return False
+            files = os.listdir(onnx_sub)
+            has_enc = any(f.startswith("encoder_model") and f.endswith(".onnx") for f in files)
+            has_dec = any(f.startswith("decoder_model") and f.endswith(".onnx") for f in files)
+            has_past = any(f.startswith("decoder_with_past_model") and f.endswith(".onnx") for f in files)
+            return has_enc and has_dec and has_past
+        if spec.backend == "onnx_vision":
+            if not os.path.isdir(onnx_sub):
+                return False
+            files = os.listdir(onnx_sub)
+            has_vis = any(f.startswith("vision_encoder") and self._onnx_file_has_weights(os.path.join(onnx_sub, f)) for f in files)
+            has_dec = any(f.startswith("decoder_model") and self._onnx_file_has_weights(os.path.join(onnx_sub, f)) for f in files)
+            return has_vis and has_dec
+        for search_dir in (onnx_sub, target_path):
+            if os.path.isdir(search_dir):
+                for fname in os.listdir(search_dir):
+                    if fname.endswith(".onnx") and self._onnx_file_has_weights(os.path.join(search_dir, fname)):
+                        return True
+        return False
 
     def _ensure_model_downloaded(
         self,
@@ -113,7 +138,7 @@ class HarnessRuntime:
                         os.makedirs(dest_dir, exist_ok=True)
                         msg = (
                             f"Auto-downloading '{spec.model_id}' ({spec.est_ram_mb} MB) "
-                            f"calibrated for {topo.available_ram_mb} MB available RAM & {topo.recommended_threads} CPU threads..."
+                            f"calibrated for {topo.available_ram_mb} MB available RAM & {topo.recommended_inference_threads} CPU threads..."
                         )
                         print(f"[HarnessRuntime] {msg}")
                         if progress_callback:
@@ -124,7 +149,7 @@ class HarnessRuntime:
                     os.makedirs(target_path, exist_ok=True)
                     msg = (
                         f"Auto-downloading '{spec.model_id}' ({spec.est_ram_mb} MB) "
-                        f"calibrated for {topo.available_ram_mb} MB available RAM & {topo.recommended_threads} CPU threads..."
+                        f"calibrated for {topo.available_ram_mb} MB available RAM & {topo.recommended_inference_threads} CPU threads..."
                     )
                     print(f"[HarnessRuntime] {msg}")
                     if progress_callback:
@@ -150,14 +175,17 @@ class HarnessRuntime:
         Selects the optimal CPU model for (role, reasoning_effort) that fits available RAM & CPU.
         If the required model for a specialist capability is not yet present on disk, downloads it on-demand.
         """
-        self.arena.check_memory_pressure()
         topo = self.topology
         avail_mb = topo.available_ram_mb if topo.available_ram_mb > 0 else 4000
+
+        def _finalize(chosen: ModelSpec) -> ModelSpec:
+            self.arena.check_memory_pressure(keep_model_id=chosen.model_id)
+            return chosen
 
         if model_id and model_id in MODEL_CATALOG:
             explicit_spec = MODEL_CATALOG[model_id]
             if self._is_model_on_disk(explicit_spec) or self._ensure_model_downloaded(explicit_spec, progress_callback):
-                return explicit_spec
+                return _finalize(explicit_spec)
 
         effort = (reasoning_effort or self.config.default_reasoning_effort.value or "medium").lower().strip()
         is_hosted_2vcpu = bool(os.environ.get("SPACE_ID") or self.config.profile.value == "lite" or topo.physical_cores <= 2)
@@ -166,13 +194,13 @@ class HarnessRuntime:
                 spec = self.config.resolve_model_spec(role)
                 if not self._is_model_on_disk(spec):
                     self._ensure_model_downloaded(spec, progress_callback=progress_callback)
-                return spec
+                return _finalize(spec)
             fast_spec = MODEL_CATALOG["qwen2.5-coder-1.5b-onnx"]
             if self._is_model_on_disk(fast_spec) or self._ensure_model_downloaded(fast_spec, progress_callback=progress_callback):
-                return fast_spec
+                return _finalize(fast_spec)
             fb_spec = MODEL_CATALOG["qwen3.5-0.8b-onnx"]
             self._ensure_model_downloaded(fb_spec, progress_callback=progress_callback)
-            return fb_spec
+            return _finalize(fb_spec)
 
         candidates = self.config.preferred_candidates_for_reasoning(role, effort, avail_mb)
 
@@ -180,16 +208,16 @@ class HarnessRuntime:
         for cand_id in candidates:
             spec = MODEL_CATALOG.get(cand_id)
             if spec and spec.est_ram_mb <= max(1200, avail_mb + 1400) and self._is_model_on_disk(spec):
-                return spec
+                return _finalize(spec)
 
         # 2. If none of the preferred candidates are on disk, auto-download the best candidate fitting RAM & CPU
         for cand_id in candidates:
             spec = MODEL_CATALOG.get(cand_id)
             if spec and spec.est_ram_mb <= max(1200, avail_mb + 1400):
                 if self._ensure_model_downloaded(spec, progress_callback=progress_callback):
-                    return spec
+                    return _finalize(spec)
 
-        return self.config.resolve_model_for_reasoning(role, effort, avail_mb)
+        return _finalize(self.config.resolve_model_for_reasoning(role, effort, avail_mb))
 
     def _load_spec_instance(self, spec: ModelSpec) -> Any:
         self._ensure_model_downloaded(spec)
@@ -237,15 +265,27 @@ class HarnessRuntime:
         try:
             return self.arena.acquire(spec, self._load_spec_instance)
         except Exception:
-            for fb_id in (spec.fallback_model_id, "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx"):
-                if fb_id and fb_id in MODEL_CATALOG and fb_id != spec.model_id:
+            fallback_order = [
+                spec.fallback_model_id,
+                "qwen2.5-coder-3b-onnx",
+                "qwen2.5-coder-1.5b-onnx",
+                "qwen3.5-0.8b-onnx",
+                "qwen2.5-text2sql-onnx",
+                "qwen2.5-1.5b-onnx",
+                "qwen2.5-math-1.5b-onnx",
+            ]
+            seen = {spec.model_id}
+            # First pass: try only verified on-disk models so we don't choke on stubs
+            for fb_id in fallback_order:
+                if fb_id and fb_id in MODEL_CATALOG and fb_id not in seen:
+                    seen.add(fb_id)
                     fb = MODEL_CATALOG[fb_id]
-                    if fb.backend != "gguf" or Llama is not None:
+                    if (fb.backend != "gguf" or Llama is not None) and self._is_model_on_disk(fb):
                         try:
                             return self.arena.acquire(fb, self._load_spec_instance)
                         except Exception:
                             pass
-            return self.arena.acquire(MODEL_CATALOG["qwen2.5-coder-1.5b-onnx"], self._load_spec_instance)
+            raise
 
     def stream(
         self,
@@ -327,7 +367,25 @@ class HarnessRuntime:
 
     def get_embedder(self) -> CPUEmbeddingEngine:
         spec = self.config.resolve_model_spec("embeddings")
-        return self.arena.acquire(spec, self._load_spec_instance)
+        candidates = [spec]
+        if spec.fallback_model_id and spec.fallback_model_id in MODEL_CATALOG:
+            candidates.append(MODEL_CATALOG[spec.fallback_model_id])
+        if MODEL_CATALOG.get("minilm-embed-onnx") not in candidates:
+            candidates.append(MODEL_CATALOG["minilm-embed-onnx"])
+        # Prefer already-present embedder on disk first
+        for cand in candidates:
+            if self._is_model_on_disk(cand):
+                try:
+                    return self.arena.acquire(cand, self._load_spec_instance)
+                except Exception:
+                    pass
+        last_err: Optional[Exception] = None
+        for cand in candidates:
+            try:
+                return self.arena.acquire(cand, self._load_spec_instance)
+            except Exception as exc:
+                last_err = exc
+        raise last_err or FileNotFoundError("No usable ONNX embedding model found")
 
     def embed_query(self, text: str) -> np.ndarray:
         return self.get_embedder().embed_query(text)

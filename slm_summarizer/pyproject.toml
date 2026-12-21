@@ -34,10 +34,10 @@ dependencies = [
 ]
 
 [[project.authors]]
-name = "Suryaprakash CV"
-email = "suryaprakash.c.v@gmail.com"
+name = "SLMAgents Core Team"
+email = "maintainers@slmagents.org"
 
 [project.urls]
-Homepage = "https://github.com/SuryaprakashCV/SLM-Summarizer"
-"Bug Tracker" = "https://github.com/SuryaprakashCV/SLM-Summarizer/issues"
-"Source Code" = "https://github.com/SuryaprakashCV/SLM-Summarizer"
+Homepage = "https://github.com/SLMAgents TeamCV/SLM-Summarizer"
+"Bug Tracker" = "https://github.com/SLMAgents TeamCV/SLM-Summarizer/issues"
+"Source Code" = "https://github.com/SLMAgents TeamCV/SLM-Summarizer"

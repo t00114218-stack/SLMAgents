@@ -229,16 +229,16 @@ class SLMGitRepoManager:
         Stages all tracked modified changes, generates a commit message, and commits.
         """
         import subprocess
-        subprocess.run("git add -u", shell=True)
-        
-        diff_res = subprocess.run("git diff --staged", shell=True, capture_output=True, text=True)
+        subprocess.run(["git", "add", "-u"], check=False)
+
+        diff_res = subprocess.run(["git", "diff", "--staged"], capture_output=True, text=True, check=False)
         if not diff_res.stdout.strip():
             return False, "No staged modifications found to commit."
-            
+
         if not message:
             message = self.generate_commit_message(diff_res.stdout)
-            
-        commit_res = subprocess.run(f"git commit -m '{message}'", shell=True, capture_output=True, text=True)
+
+        commit_res = subprocess.run(["git", "commit", "-m", message], capture_output=True, text=True, check=False)
         if commit_res.returncode == 0:
             return True, f"Committed successfully with message:\n{message}"
         return False, f"Git commit failed:\n{commit_res.stderr}"
@@ -248,15 +248,17 @@ class SLMGitRepoManager:
         Merges the specified branch. Detects if conflicts occur.
         """
         import subprocess
-        res = subprocess.run(f"git merge {branch}", shell=True, capture_output=True, text=True)
+        if not branch or branch.startswith("-"):
+            return False, "Invalid branch name."
+        res = subprocess.run(["git", "merge", branch], capture_output=True, text=True, check=False)
         if res.returncode == 0:
             return True, f"Merged branch '{branch}' successfully."
-            
-        conflict_res = subprocess.run("git diff --name-only --diff-filter=U", shell=True, capture_output=True, text=True)
+
+        conflict_res = subprocess.run(["git", "diff", "--name-only", "--diff-filter=U"], capture_output=True, text=True, check=False)
         conflicted_files = conflict_res.stdout.strip().splitlines()
         if conflicted_files:
             return False, f"Merge conflicts detected in: {', '.join(conflicted_files)}"
-            
+
         return False, f"Merge failed:\n{res.stderr}"
 
     def resolve_conflicts(self) -> dict:
@@ -265,7 +267,7 @@ class SLMGitRepoManager:
         """
         import subprocess
         import re
-        conflict_res = subprocess.run("git diff --name-only --diff-filter=U", shell=True, capture_output=True, text=True)
+        conflict_res = subprocess.run(["git", "diff", "--name-only", "--diff-filter=U"], capture_output=True, text=True, check=False)
         conflicted_files = conflict_res.stdout.strip().splitlines()
         if not conflicted_files:
             return {"success": True, "details": "No merge conflicts to resolve."}
@@ -298,7 +300,7 @@ class SLMGitRepoManager:
                 with open(filepath, "w") as f:
                     f.write(new_content)
                 
-                subprocess.run(f"git add {filepath}", shell=True)
+                subprocess.run(["git", "add", "--", filepath], check=False)
                 resolved.append(filepath)
             except Exception as e:
                 failed.append((filepath, str(e)))
@@ -313,6 +315,9 @@ class SLMGitRepoManager:
         """
         Internal assistant to combine conflicting hunks.
         """
+        self._lazy_init_onnx()
+        if not self.model or not self.tokenizer or og is None:
+            return f"{local}\n{incoming}".strip()
         system_prompt = (
             "You are an expert developer resolving git merge conflicts.\n"
             "Combine the two code blocks logically, resolving any duplicate code or API parameters. "

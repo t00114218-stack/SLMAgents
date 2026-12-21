@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://www.slmagents.ai/hspnet_paper.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hierarchical Sentence and Word-Offset Pointer Networks for Extractive Retrieval-Augmented Question Answering</title>
+  <meta name="description" content="Technical paper introducing HSPNet: four-level hierarchical sentence and word-offset pointer networks for closed-corpus extractive retrieval-augmented question answering on multi-core CPUs.">
+  <link rel="stylesheet" href="style.css?v=64.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
+  <style>
+    .paper-wrap { max-width: 880px; margin: 0 auto 3.5rem auto; line-height: 1.76; color: #27272a; font-size: 0.96rem; }
+    .paper-wrap h1 { font-size: 2.05rem; line-height: 1.22; letter-spacing: -0.025em; color: var(--text-primary); font-weight: 800; margin: 0.6rem 0 0.75rem 0; }
+    .paper-authors { font-family: var(--font-mono); font-size: 0.8rem; color: #52525b; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #e2e8f0; }
+    .abstract-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem 1.45rem; margin: 1.4rem 0 2rem 0; font-size: 0.92rem; }
+    .paper-wrap h2 { font-size: 1.32rem; font-weight: 800; color: var(--text-primary); margin-top: 2.25rem; margin-bottom: 0.65rem; letter-spacing: -0.015em; }
+    .paper-wrap h3 { font-size: 1.04rem; font-weight: 700; color: var(--text-primary); margin-top: 1.35rem; margin-bottom: 0.4rem; }
+    .paper-wrap p { margin-bottom: 0.95rem; }
+    .paper-wrap pre { background: #0a0e17; color: #e2e8f0; border-radius: 8px; padding: 1.05rem 1.25rem; overflow-x: auto; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.62; margin: 1.15rem 0; }
+    .eq-block { background: #fafafa; border-left: 3px solid #09090b; padding: 0.85rem 1.15rem; margin: 1rem 0; font-family: var(--font-mono); font-size: 0.82rem; overflow-x: auto; }
+    .alg-box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 1rem 1.25rem; margin: 1.25rem 0; font-size: 0.88rem; }
+    .paper-wrap table { width: 100%; border-collapse: collapse; margin: 1.3rem 0; font-size: 0.82rem; }
+    .paper-wrap th { border-bottom: 2px solid #09090b; padding: 0.6rem 0.55rem; text-align: left; font-family: var(--font-mono); font-size: 0.69rem; text-transform: uppercase; color: #475569; }
+    .paper-wrap td { border-bottom: 1px solid #f1f5f9; padding: 0.6rem 0.55rem; vertical-align: top; }
+    .ref-list { font-size: 0.83rem; line-height: 1.58; color: #3f3f46; padding-left: 1.35rem; }
+    .ref-list li { margin-bottom: 0.45rem; }
+  </style>
+</head>
+<body>
+
+  <header class="site-top-header web-only-nav">
+    <div class="container nav-container">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Sidebar">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <a href="index.html" class="logo">
+          <div class="logo-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <span>SLMAgents</span>
+        </a>
+      </div>
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="release_v2_1.html">v2.1 Release</a></li>
+          <li><a href="sentence_pointer.html">HSPNet Live</a></li>
+          <li><a href="blogs.html">Blogs</a></li>
+          <li><a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" class="btn-github-nav">Hugging Face</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-group">
+        <div class="sidebar-group-title">Documentation</div>
+        <ul class="sidebar-list" id="sidebar-active-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="paper-wrap">
+        <div class="eng-eyebrow">
+          <span class="eng-eyebrow-dot"></span>
+          <span>TECHNICAL PAPER · DECEMBER 2026</span>
+        </div>
+
+        <h1>Hierarchical Sentence and Word-Offset Pointer Networks for Extractive Retrieval-Augmented Question Answering</h1>
+
+        <div class="paper-authors">
+          Suryaprakash C V &middot; Independent Researcher, Bengaluru, India &middot; ORCID: <a href="https://orcid.org/0009-0004-3816-4286" target="_blank">0009-0004-3816-4286</a><br>
+          Open-Source Reference Implementation: <code>SLMAgents</code> (<a href="https://github.com/t00114218-stack/SLMAgents" target="_blank">github.com/t00114218-stack/SLMAgents</a>) &middot; INT8 ONNX Artifacts: <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank">huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx</a>
+        </div>
+
+        <div class="abstract-box">
+          <strong>Abstract.</strong> In enterprise and regulated question answering over policy manuals, tariff schedules, clinical protocols, and statutory disclosures, the retrieved passages constitute a closed evidentiary record in which every required threshold, condition, checklist item, and qualifying exception already appears verbatim. Standard post-retrieval pipelines nevertheless process this candidate text through two computationally expensive stages: a pairwise cross-encoder reranker that scores passages independently, repeating query encoding across candidates while severing list headers, anaphoric continuations, and contrastive exception clauses; and an open-vocabulary causal language model that projects hidden states over tens of thousands of tokens at each decoding step solely to reproduce text already present in the input buffer. We introduce the Hierarchical Sentence-Pointer Network (HSPNet), a four-level pointer-offset architecture decoupled from upstream retrieval that replaces both pairwise reranking and open-vocabulary generation. HSPNet packs the query and multiple candidate sentences into shared cross-attention windows with masked span-attention pooling and a focal recall gate (Level&nbsp;1); models cross-document dependencies without chunk-order positional encodings via an intra-document cohesion graph and a six-class answerability head (Level&nbsp;2); autoregressively decodes an ordered sequence of sentence indices under lower-bounded log-odds calibration and bidirectional discourse closure (Level&nbsp;3); and predicts sub-sentence word-offset boundaries and inter-span discourse joiners for either verbatim sentence assembly or closed-lexicon grammatical realization (Level&nbsp;4). We establish formal guarantees on closed-world literal grounding, document-permutation equivariance, and finite termination of discourse closure, and detail HSPNet's hard-negative sequence-corruption curriculum objective and four-graph dynamic-axis INT8 ONNX compilation for multi-core CPU execution.
+        </div>
+
+        <h2>1. Introduction</h2>
+        <p>
+          Retrieval-Augmented Generation (RAG) was originally introduced for open-domain knowledge-intensive tasks in which a parametric sequence-to-sequence model blends retrieved text with internal world knowledge to compose free-form answers [5]. Production deployments in regulated sectors such as retail banking, insurance underwriting, taxation, healthcare administration, and statutory compliance operate under a stricter evidentiary constraint. In these settings, the retrieved document pool is the sole authoritative specification of domain rules. Substituting a rate from an adjacent account tier, fabricating a grace period when a queried product does not exist, or omitting a qualifying exception sentence is a factual and regulatory error [2].
+        </p>
+        <p>
+          When the ground-truth answer is wholly determined by spans already present in a retrieved candidate sentence pool <em>S = {s<sub>0</sub>, s<sub>1</sub>, ..., s<sub>K-1</sub>}</em>, the standard two-stage post-retrieval stack (a pairwise cross-encoder reranker [8] followed by an autoregressive causal language model) introduces three structural mismatches between task structure and model parameterization.
+        </p>
+        <p>
+          First, open-vocabulary autoregressive decoding parameterizes output generation over an unconstrained token vocabulary <em>V</em> (<em>|V| &approx; 3.2&times;10<sup>4</sup></em> to <em>1.3&times;10<sup>5</sup></em>). At every decoding step, non-zero probability mass is assigned across the entire vocabulary rather than restricted to tokens attested in <em>S</em>. Whenever pretraining priors conflict with an unusual institutional threshold, a newly amended effective date, or a query referencing a non-existent product tier, the decoder can emit unattested numerals or interpolate values across neighboring rows. At the same time, generating <em>T<sub>out</sub></em> tokens sequentially requires <em>T<sub>out</sub></em> memory-bandwidth-bound sweeps through billions of weights simply to transcribe and connect phrases already resident in the input context, while paraphrasing destroys exact character-offset provenance back to the governing clause.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Role <em>r<sub>i</sub></em></th>
+              <th>Candidate Sentence in Fixed-Deposit Policy Schedule</th>
+              <th>Discourse Edge</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>s_14</code></td>
+              <td><code>HEADER</code></td>
+              <td>Higher tax deduction at a penal rate of 20% applies in the following scenarios for interest paid or credited:</td>
+              <td>&empty;</td>
+            </tr>
+            <tr>
+              <td><code>s_15</code></td>
+              <td><code>BULLET</code></td>
+              <td>(a) Absence of a valid Permanent Account Number (PAN) on the customer profile.</td>
+              <td><code>hdr(s_15) = 14</code></td>
+            </tr>
+            <tr>
+              <td><code>s_16</code></td>
+              <td><code>BULLET</code></td>
+              <td>(b) An inoperative PAN that has not been linked with Aadhaar within the statutory deadline.</td>
+              <td><code>hdr(s_16) = 14</code></td>
+            </tr>
+            <tr>
+              <td><code>s_29</code></td>
+              <td><code>NORMAL</code></td>
+              <td>Premature liquidation of a domestic term deposit attracts a penal interest reduction of 1.00% below the contracted card rate.</td>
+              <td>&empty;</td>
+            </tr>
+            <tr>
+              <td><code>s_30</code></td>
+              <td><code>EXCEPTION</code></td>
+              <td>However, senior citizen deposits closed prematurely for documented medical emergencies carry nil premature withdrawal penalty.</td>
+              <td><code>mod(s_30) = 29</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>
+          Second, pairwise cross-encoder rerankers score each candidate <em>s<sub>i</sub> &isin; S</em> via an isolated forward pass over <code>[CLS] q [SEP] s_i [SEP]</code>. Computationally, this re-encodes the query tokens <em>K</em> separate times across <em>K</em> unshared invocations. Structurally, scoring sentences in isolation severs local discourse relations that carry legal meaning. As illustrated in the policy excerpt above, regulatory prose frequently expresses rules across coupled sentence groups: a colon-terminated list header (<code>s_14</code>) introduces child items (<code>s_15</code>, <code>s_16</code>) that share almost no lexical tokens with a query asking when 20% penal deduction applies; and a base penalty clause (<code>s_29</code>) is immediately qualified by a contrastive exception (<code>s_30</code>). Pairwise scoring retains <code>s_14</code> while dropping <code>s_15</code> and <code>s_16</code>, or retains <code>s_29</code> while truncating <code>s_30</code>.
+        </p>
+        <p>
+          Third, classical single-span reading comprehension [9] and unordered top-<em>k</em> sentence extraction are inadequate replacements. Real enterprise questions routinely require multi-sentence composition across distinct sections and tables, coherent logical or procedural ordering, explicit abstention when a queried statutory form or product tier is absent, and sub-sentence cleanup of linearized table wrappers, echoed Q&amp;A prompts, and administrative boilerplate.
+        </p>
+        <p>
+          We formulate post-retrieval grounded answering as hierarchical pointer-offset prediction rather than open-vocabulary token generation. To address these structural limitations, we propose <strong>HSPNet</strong>, a four-level architecture decoupled from upstream indexing that maps a query and <em>K</em> candidate sentences directly to an answerability verdict, an ordered sequence of sentence identifiers, and exact sub-sentence word-offset spans.
+        </p>
+
+        <h2>2. Related Work</h2>
+        <p>
+          <strong>Pointer Networks and Copy Mechanisms.</strong> Pointer Networks [12] introduced content-based attention as a variable-size output dictionary over input elements. Pointer-Generator Networks [11] interpolated between copying input words and generating from a fixed vocabulary. Rather than mixing open-vocabulary token probabilities with per-word copy gates, HSPNet disables open-vocabulary token generation altogether, operating hierarchically over sentence indices (Level&nbsp;3) and sub-sentence token boundaries (Level&nbsp;4).
+        </p>
+        <p>
+          <strong>Extractive Question Answering and Sentence Selection.</strong> SQuAD&nbsp;2.0 [9] established single-span token boundary prediction with unanswerable abstention, while HotpotQA [13] highlighted multi-hop supporting-sentence selection across multiple documents and BertSum [7] modeled sentence-level transformer representations for document extraction. Unlike binary supporting-fact classifiers paired with short entity spans, HSPNet orders variable-length multi-sentence trajectories across scattered tables and sections and stitches extracted sub-sentence spans into standalone prose.
+        </p>
+        <p>
+          <strong>Passage Reranking and Long-Context Positional Bias in RAG.</strong> Standard pipelines pair BM25 [10] and dense bi-encoders [3] with cross-encoder rerankers [8] and generative readers such as RAG [5] or Fusion-in-Decoder [1]. Long-context concatenation into causal decoders exhibits non-uniform positional sensitivity that degrades middle-context utilization [6]. HSPNet avoids both <em>O(K)</em> isolated query re-encoding and chunk-order positional decay by combining packed local windows with a permutation-equivariant cross-document graph.
+        </p>
+
+        <h2>3. Problem Formulation and Dual-Mode Output Contract</h2>
+        <p>
+          Upstream retrieval remains decoupled and supplies <em>K</em> candidate sentences <em>S = {s<sub>0</sub>, ..., s<sub>K-1</sub>}</em> across <em>P</em> passages, each annotated with parent passage ID <em>p<sub>i</sub></em> and intra-passage index <em>d<sub>i</sub></em>. Given query <em>q</em>, optional conversation history <em>C</em>, and optional operational directives <em>&psi;</em>, HSPNet outputs <em>O = (v, &pi;, &Omega;, A)</em>:
+        </p>
+        <ul>
+          <li><strong>Six-Class Answerability Verdict:</strong> <em>v &isin; {DIRECT, YES, NO, CONDITIONAL, PARTIAL, UNANSWERABLE}</em>.</li>
+          <li><strong>Ordered Non-Repeating Sentence Sequence:</strong> <em>&pi; = (y<sub>1</sub>, ..., y<sub>m</sub>)</em> with <em>y<sub>a</sub> &ne; y<sub>b</sub></em> and <em>m = 0 &hArr; v = UNANSWERABLE</em>.</li>
+          <li><strong>Sub-Sentence Offset and Joiner Sequence:</strong> <em>&Omega; = {(c<sub>t</sub><sup>start</sup>, c<sub>t</sub><sup>end</sup>, w<sub>t</sub><sup>start</sup>, w<sub>t</sub><sup>end</sup>, j<sub>t</sub>)}</em> with joiners <em>j<sub>t</sub> &isin; {". ", ": ", ", ", "; ", ", and "}</em>.</li>
+          <li><strong>Dual-Mode Realized Answer <em>A</em>:</strong> <em>Sentence Mode</em> (<code>mode="sentence"</code>) assembles ordered verbatim sentences from <em>&pi;</em>; <em>Offset Mode</em> (<code>mode="offset"</code>) extracts <code>s_{y_t}[c_start : c_end)</code>, prunes cross-chunk duplicates, and connects spans via <em>j<sub>t</sub></em> and a finite closed function-word lexicon <em>L<sub>gram</sub></em>.</li>
+        </ul>
+
+        <h2>4. Pre-Neural Discourse Graph and Candidate Pre-Selection</h2>
+        <p>
+          <strong>Schema-Preserving Table Linearization and Abbreviation-Safe Splitting.</strong> Multi-column tabular schedules are linearized row-by-row before sentence splitting by binding section caption <em>C</em>, column headers <em>H</em>, and row key <em>v<sub>0</sub></em> to each cell (<em>"Under C, for H<sub>0</sub> 'v<sub>0</sub>', the H<sub>1</sub> is v<sub>1</sub>; ..."</em>). Boundary detection protects domain abbreviations (<code>Rs.</code>, <code>Sr.No.</code>, <code>w.e.f.</code>, <code>p.a.</code>, <code>u/s.</code>, <code>Sec.</code>, <code>i.e.</code>, <code>e.g.</code>), decimals, and inline worked-example sub-labels.
+        </p>
+        <p>
+          <strong>Five-Role Local Discourse Graph <em>G<sub>disc</sub> = (S, E<sub>hdr</sub>, E<sub>mod</sub>)</em>.</strong> Each sentence receives structural role <em>r<sub>i</sub> &isin; {NORMAL, HEADER, BULLET, EXCEPTION, PRONOUN}</em>, intra-passage header edges <code>hdr(s_j) = i</code> linking bullet/enumerated items to colon-terminated or list-introducing headers, and rule-qualifier edges <code>mod(s_j) = j - 1</code> linking contrastive legal qualifiers (<em>However, Provided that, Subject to, Except, Unless, Notwithstanding</em>) to their preceding clause.
+        </p>
+        <p>
+          <strong>Unit-Typed Numeric Interval Alignment &amp; Stage-0 Sub-Query Pre-Selection.</strong> Localized quantities (<code>2,00,000</code>, <code>lakh</code>, <code>crore</code>, percentages, tenures, ages) are parsed into unit-typed scalars and evaluated against interval bounds in <em>s<sub>i</sub></em> to assign <em>n<sub>i</sub> &isin; {NONE, IN_RANGE, BELOW_MIN, ABOVE_MAX}</em>. When <em>K &gt; K<sub>neural</sub></em>, Stage&nbsp;0 first checks explicit quoted identifiers and numbered statutory forms/sections (<code>Form &lt;ID&gt;</code>, <code>Section &lt;ID&gt;</code>, including slash-grouped forms), returning <code>UNANSWERABLE</code> immediately if an explicitly queried identifier is absent from <em>S</em>. Compound queries are split across interrogative conjunctions into sub-queries <em>{q<sup>(1)</sup>, ..., q<sup>(S)</sup>}</em>, scored via table-unwrapped, synonym-expanded BM25F [10] plus numeric-interval bonuses, and round-robin interleaved while retaining normalized lexical scores <em>b&#771;<sub>k</sub> &isin; [0,1]</em> and top-hit flags <em>&tau;<sub>k</sub> &isin; {0,1}</em>.
+        </p>
+
+        <h2>5. Four-Level Pointer-Offset Architecture</h2>
+        <pre>Inputs: Query q, History C, Directives psi, Candidate Sentence Pool S = {s_0, ..., s_{K-1}}
+  │
+  ▼  Pre-Neural Stage 0: Schema-Preserving Table Linearization · 5-Role Graph G_disc = (S, E_hdr, E_mod)
+  │                      Unit-Typed Interval State n_i · Identifier Precondition · Sub-Query BM25F
+  ▼  Level 1 (Multi-Sentence Window Encoder): Packed Windows [W x L_max] ──► Bidirectional Transformer
+  │                      ──► Masked Span Pooling + (E_role, E_pos, E_num) ──► Focal Recall Gate g_k
+  ▼  Level 2 (Order-Invariant Sentence Graph): [q_glob, e_STOP, h_{k_1}^(1), ..., h_{k_M}^(1)]
+  │                      ──► 4-Layer Graph Transformer with Intra-Doc Bias beta_h * S (No Chunk Pos Bias)
+  │                      ──► Pointer Memory M [M+1, D] &amp; 6-Class Verdict Head z^verd
+  ▼  Level 3 (Causal Pointer-Set Decoder): 2-Layer Causal + Cross-Attention Decoder over M
+  │                      ──► Lower-Bounded Log-Odds Sub-Query Calibration + Fixed-Point Closure Close(pi)
+  ▼  Level 4 (Sub-Sentence Offset Pointer): Multiplicative Query-Token Fusion [U_t ; 1 q^T ; U_t * 1 q^T]
+                         ──► Joint Upper-Triangular Span (u_t*, v_t*) &amp; 5-Class Joiner j_t
+                         ──► Sentence Mode (Skips Level 4)  |  Offset Mode (Closed Lexicon L_gram)</pre>
+
+        <div class="eq-block">
+          <strong>Level 1 Span Pooling &amp; Recall Gate:</strong><br>
+          &alpha;<sub>k,l</sub> = M<sub>k,l</sub> exp(w<sub>s</sub><sup>T</sup> T<sub>k,l</sub>) / &Sigma;<sub>l'</sub> M<sub>k,l'</sub> exp(w<sub>s</sub><sup>T</sup> T<sub>k,l'</sub>), &nbsp; h<sub>k</sub><sup>(1)</sup> = LayerNorm(&Sigma;<sub>l</sub> &alpha;<sub>k,l</sub> T<sub>k,l</sub> + E<sub>role</sub>(r<sub>k</sub>) + E<sub>pos</sub>(d<sub>k</sub>) + E<sub>num</sub>(n<sub>k</sub>))<br><br>
+          <strong>Level 2 Permutation-Equivariant Graph Attention:</strong><br>
+          Attn<sub>h</sub>(Q<sub>h</sub>, K<sub>h</sub>, V<sub>h</sub>) = Softmax( Q<sub>h</sub> K<sub>h</sub><sup>T</sup> / &radic;d<sub>h</sub> + &beta;<sub>h</sub> S ) V<sub>h</sub>, &nbsp; where S<sub>2+a, 2+b</sub> = I[p<sub>k_a</sub> = p<sub>k_b</sub>]<br><br>
+          <strong>Level 3 Calibrated Step Score (t &ge; 1):</strong><br>
+          s<sub>t,j</sub> = &lambda;<sub>ptr</sub> z<sub>t,j</sub><sup>ptr</sup> + &lambda;<sub>gate</sub> max(z<sub>k_j</sub><sup>gate</sup>, -2.2) + I[&Delta;<sub>t,j</sub> &gt; 0](&lambda;<sub>bm25</sub> b&#771;<sub>k_j</sub> + &omega;<sub>t,j</sub> min(8, &Delta;<sub>t,j</sub>))<br><br>
+          <strong>Level 4 Joint Upper-Triangular Boundary Decoding:</strong><br>
+          (u<sub>t</sub>*, v<sub>t</sub>*) = argmax<sub>0 &le; u &le; v &lt; L_t</sub> Softmax(z<sub>t</sub><sup>start</sup>)<sub>u</sub> &middot; Softmax(z<sub>t</sub><sup>end</sup>)<sub>v</sub>
+        </div>
+
+        <div class="alg-box">
+          <strong>Algorithm 1: HSPNet Post-Retrieval Pointer-Offset Inference</strong>
+          <ol style="margin: 0.5rem 0 0 1.2rem; padding: 0;">
+            <li>Construct 5-role discourse graph <em>G<sub>disc</sub> = (S, E<sub>hdr</sub>, E<sub>mod</sub>)</em> and unit-typed numeric interval states <em>{n<sub>i</sub>}</em>.</li>
+            <li>If explicit quoted identifier or statutory <code>Form/Section</code> in <em>q</em> is absent from <em>S</em>, return <code>(UNANSWERABLE, &empty;, &empty;, "")</code>.</li>
+            <li>Pre-select active set <em>S<sub>act</sub></em> (<em>K' &le; K<sub>neural</sub></em>) via decomposed sub-query BM25F with lexical scores <em>{b&#771;<sub>k</sub>, &tau;<sub>k</sub>}</em>.</li>
+            <li>Pack <em>(q, C, &psi;, S<sub>act</sub>)</em> into <em>W</em> windows; execute <strong>Level-1 ONNX</strong> for <em>{h<sub>k</sub><sup>(1)</sup>, z<sub>k</sub><sup>gate</sup>, g<sub>k</sub>, U<sub>k</sub>}</em> and <em>q<sub>glob</sub></em>.</li>
+            <li>Retain top-<em>M</em> gated and discourse-coupled candidates; construct intra-document matrix <em>S</em>; execute <strong>Level-2 ONNX</strong> for memory <em>M</em>, <em>u<sub>0</sub></em>, and verdict <em>v</em>.</li>
+            <li>If <em>v = UNANSWERABLE</em> or grounding floor check fails, return <code>(UNANSWERABLE, &empty;, &empty;, "")</code>.</li>
+            <li>Decode ordered trajectory <em>&pi;</em> step-by-step via <strong>Level-3 ONNX</strong> using bounded log-odds calibration, masking picked and lexically/numerically subsumed slots until <code>[STOP]</code>.</li>
+            <li>Apply two-pass fixed-point discourse closure <em>&pi; &larr; Close<sub>G_disc</sub>(&pi;)</em> (upward headers, downward list items, backward anaphora, forward exceptions).</li>
+            <li>If <code>mode == "sentence"</code>, assemble verbatim sentences from <em>&pi;</em>; otherwise execute <strong>Level-4 ONNX</strong> for spans <em>(u<sub>t</sub>*, v<sub>t</sub>*)</em> and joiners <em>j<sub>t</sub></em>, realizing <em>A</em> via closed lexicon <em>L<sub>gram</sub></em>.</li>
+          </ol>
+        </div>
+
+        <h2>6. Formal Properties and Asymptotic Complexity</h2>
+        <div class="eq-block">
+          <strong>Proposition 1 (Closed-World Literal Grounding).</strong> Let <em>F(x)</em> denote all numerical literals, monetary thresholds, percentages, dates, statutory identifiers, and proper named entities in string <em>x</em>. Because every content slice in <em>A</em> is an exact substring <code>s_{y_t}[c_start : c_end)</code> and <em>L<sub>gram</sub></em> contains only closed-class English function words satisfying <em>F(L<sub>gram</sub>) = &empty;</em>, <em>F(A) &sube; &bigcup;<sub>t=1..m</sub> F(s<sub>y_t</sub>) &sube; &bigcup;<sub>s &isin; S</sub> F(s)</em> holds deterministically.<br><br>
+          <strong>Proposition 2 (Document-Permutation Equivariance).</strong> Because Level&nbsp;2 applies no cross-chunk positional encodings and <em>S(&Pi;<sub>&sigma;</sub> C) = &Pi;&#771;<sub>&sigma;</sub> S(C) &Pi;&#771;<sub>&sigma;</sub><sup>T</sup></em> for any passage bijection <em>&sigma;</em>, Level-2 candidate states satisfy <em>C<sub>out</sub>(&Pi;<sub>&sigma;</sub> C) = &Pi;<sub>&sigma;</sub> C<sub>out</sub>(C)</em>, and both <em>q<sub>out</sub></em> and verdict logits <em>z<sup>verd</sup></em> are invariant to passage retrieval order.<br><br>
+          <strong>Proposition 3 (Finite Termination and Idempotence of Discourse Closure).</strong> Because <em>E<sub>hdr</sub></em> and <em>E<sub>mod</sub></em> form passage-disjoint DAGs of depth &le; 2 with bounded fan-out, <em>Close<sub>G_disc</sub></em> terminates in linear steps and satisfies <em>Close(Close(&pi;)) = Close(&pi;)</em> modulo explicit budget <em>T<sub>max</sub></em>.
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Cross-Encoder + LLM</th>
+              <th>Long-Context LLM</th>
+              <th>HSPNet</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Separate Reranker Pass</td>
+              <td>Yes (<em>K</em> isolated passes)</td>
+              <td>No</td>
+              <td><strong>No</strong></td>
+            </tr>
+            <tr>
+              <td>Open-Vocabulary Decoding</td>
+              <td>Yes (<em>T<sub>out</sub></em> steps over <em>|V|</em>)</td>
+              <td>Yes (<em>T<sub>out</sub></em> steps over <em>|V|</em>)</td>
+              <td><strong>No (<em>m</em> steps over <em>M+1</em>)</strong></td>
+            </tr>
+            <tr>
+              <td>Encoder Attention Scaling</td>
+              <td><em>O(K(l<sub>q</sub> + l&#772;)<sup>2</sup>)</em></td>
+              <td><em>O((l<sub>q</sub> + K l&#772;)<sup>2</sup>)</em></td>
+              <td><strong><em>O(W L<sub>max</sub><sup>2</sup> + M<sup>2</sup>)</em></strong></td>
+            </tr>
+            <tr>
+              <td>Cross-Sentence Discourse</td>
+              <td>Severed during rerank</td>
+              <td>Implicit attention only</td>
+              <td><strong>Explicit <em>G<sub>disc</sub></em> + Level-2 <em>S</em></strong></td>
+            </tr>
+            <tr>
+              <td>Document-Order Invariance</td>
+              <td>Rerank: Yes / Reader: No</td>
+              <td>No (positional decay)</td>
+              <td><strong>Exact (Proposition 2)</strong></td>
+            </tr>
+            <tr>
+              <td>Extrinsic Literal Emission</td>
+              <td>Possible (<em>|V|</em> unconstrained)</td>
+              <td>Possible (<em>|V|</em> unconstrained)</td>
+              <td><strong>Zero (Proposition 1)</strong></td>
+            </tr>
+            <tr>
+              <td>Character/Word Provenance</td>
+              <td>Lost under paraphrasing</td>
+              <td>Lost under paraphrasing</td>
+              <td><strong>Exact <code>[c_start, c_end)</code>, <code>[w_start, w_end)</code></strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>7. Hard-Negative Packing and Three-Stage Curriculum Training</h2>
+        <p>
+          Supervised training instances combine multi-hop and extractive reading comprehension datasets [9, 13] (projected onto ordered sentence pointers, six-class verdicts, and sub-sentence word-offset targets) with structured regulatory and tabular schedules. Each query is packed against 3 to 80 BM25 [10] hard-negative distractor passages, with random passage-order permutation on every epoch. For each gold sequence <em>&pi;*</em>, up to four sequence corruptions <em>N(&pi;*)</em> are synthesized (procedural order swap, dropped <code>EXCEPTION</code> clause, orphaned <code>HEADER</code>, and twin-tier distractor insertion).
+        </p>
+        <p>
+          Stage&nbsp;1 optimizes self-supervised <code>L_MLM + 0.5 * L_SOP</code> [4]; Stage&nbsp;2 aligns multi-turn coreference and six-class abstention verdicts; Stage&nbsp;3 optimizes <code>L_total = L_ptr + 0.40 * L_gate + 0.30 * L_verd + 0.25 * L_margin + 0.35 * L_span</code>.
+        </p>
+
+        <h2>8. Dynamic-Shape Four-Graph INT8 Compilation for CPU Execution</h2>
+        <p>
+          Standard PyTorch <code>nn.MultiheadAttention</code> modules frequently inline sequence dimensions as static constants during ONNX tracing. Levels&nbsp;2&ndash;4 use explicit dynamic-shape projection blocks and export into four decoupled per-channel symmetric INT8 ONNX graphs totaling 353.7&nbsp;MB:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>ONNX Graph Artifact</th>
+              <th>Internal Modules</th>
+              <th>Dynamic Runtime Axes</th>
+              <th>INT8 Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>level1_window_encoder_int8.onnx</code></td>
+              <td>24-L Backbone + Span Pool + Gate</td>
+              <td>Windows <em>W</em>, Seq <em>L</em>, Active <em>K'</em></td>
+              <td>321.0 MB</td>
+            </tr>
+            <tr>
+              <td><code>level2_global_graph_int8.onnx</code></td>
+              <td>4-L Cohesion Graph (<em>H=8</em>) + Verdict</td>
+              <td>Candidate Count <em>M</em></td>
+              <td>13.0 MB</td>
+            </tr>
+            <tr>
+              <td><code>level3_pointer_decoder_int8.onnx</code></td>
+              <td>2-L Causal Pointer Decoder (<em>H=8</em>)</td>
+              <td>Step <em>t</em>, Memory Size <em>M+1</em></td>
+              <td>8.7 MB</td>
+            </tr>
+            <tr>
+              <td><code>level4_word_offset_span_int8.onnx</code></td>
+              <td>2-L Fusion Span + Joiner Transformer</td>
+              <td>Selected Count <em>m</em>, Sent Len <em>L<sub>t</sub></em></td>
+              <td>11.0 MB</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>9. Scope, Limitations, and Applicability Boundaries</h2>
+        <ul>
+          <li><strong>Non-Extractive Computation and Generative Synthesis:</strong> HSPNet targets closed-corpus factual and procedural queries whose predicates exist in <em>S</em>. Queries requiring arithmetic aggregation across rows, counterfactual reasoning, code generation, or free-form abstractive rewriting should be routed to symbolic tools or a generative model.</li>
+          <li><strong>Upstream Retrieval Recall Ceiling:</strong> Because HSPNet operates downstream of retrieval, documents omitted from <em>S</em> cannot be recovered (only signaled via <code>UNANSWERABLE</code> or <code>PARTIAL</code> verdicts).</li>
+          <li><strong>Locale Conventions in Deterministic Pre-Processors:</strong> While Levels&nbsp;1&ndash;4 are backbone-general, Stage-0 English exception cues, unit-typed interval patterns, and the function-word lexicon <em>L<sub>gram</sub></em> encode English regulatory conventions and require locale adaptation for morphologically rich or head-final languages.</li>
+        </ul>
+
+        <h2>10. Conclusion</h2>
+        <p>
+          In closed-corpus enterprise question answering, neither pairwise cross-encoder reranking nor open-vocabulary causal token generation is structurally necessary. By combining schema-preserving table linearization and five-role local discourse graphs with packed multi-sentence windows, a document-order-invariant sentence graph, bounded log-odds causal pointer decoding with fixed-point discourse closure, and sub-sentence word-offset extraction under a closed function-word lexicon, HSPNet provides provable closed-world literal grounding, exact offset provenance, and compact four-graph INT8 CPU execution.
+        </p>
+
+        <h2>References</h2>
+        <ol class="ref-list">
+          <li>G. Izacard and E. Grave. Leveraging passage retrieval with generative models for open domain question answering. <em>Proceedings of EACL</em>, pp. 874&ndash;880, 2021.</li>
+          <li>Z. Ji, N. Lee, R. Frieske, T. Yu, D. Su, Y. Xu, E. Ishii, Y. J. Bang, A. Madotto, and P. Fung. Survey of hallucination in natural language generation. <em>ACM Computing Surveys</em>, 55(12):1&ndash;38, 2023.</li>
+          <li>V. Karpukhin, B. O&#287;uz, S. Min, P. Lewis, L. Wu, S. Edunov, D. Chen, and W.-t. Yih. Dense passage retrieval for open-domain question answering. <em>Proceedings of EMNLP</em>, pp. 6769&ndash;6781, 2020.</li>
+          <li>Z. Lan, M. Chen, S. Goodman, K. Gimpel, P. Sharma, and R. Soricut. ALBERT: A lite BERT for self-supervised learning of language representations. <em>ICLR</em>, 2020.</li>
+          <li>P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. K&uuml;ttler, M. Lewis, W.-t. Yih, T. Rockt&auml;schel, S. Riedel, and D. Kiela. Retrieval-augmented generation for knowledge-intensive NLP tasks. <em>NeurIPS</em>, vol. 33, pp. 9459&ndash;9474, 2020.</li>
+          <li>N. F. Liu, K. Lin, J. Hewitt, A. Paranjape, M. Bevilacqua, F. Petroni, and P. Liang. Lost in the middle: How language models use long contexts. <em>TACL</em>, 12:157&ndash;173, 2024.</li>
+          <li>Y. Liu and M. Lapata. Text summarization with pretrained encoders. <em>Proceedings of EMNLP</em>, pp. 3730&ndash;3740, 2019.</li>
+          <li>R. Nogueira and K. Cho. Passage re-ranking with BERT. <em>arXiv:1901.04085</em>, 2019.</li>
+          <li>P. Rajpurkar, R. Jia, and P. Liang. Know what you don't know: Unanswerable questions for SQuAD. <em>Proceedings of ACL</em>, pp. 784&ndash;789, 2018.</li>
+          <li>S. Robertson and H. Zaragoza. The probabilistic relevance framework: BM25 and beyond. <em>Foundations and Trends in Information Retrieval</em>, 3(4):333&ndash;389, 2009.</li>
+          <li>A. See, P. J. Liu, and C. D. Manning. Get to the point: Summarization with pointer-generator networks. <em>Proceedings of ACL</em>, pp. 1073&ndash;1083, 2017.</li>
+          <li>O. Vinyals, M. Fortunato, and N. Jaitly. Pointer networks. <em>NeurIPS</em>, vol. 28, pp. 2692&ndash;2700, 2015.</li>
+          <li>Z. Yang, P. Qi, S. Zhang, Y. Bengio, W. W. Cohen, R. Salakhutdinov, and C. D. Manning. HotpotQA: A dataset for diverse, explainable multi-hop question answering. <em>Proceedings of EMNLP</em>, pp. 2369&ndash;2380, 2018.</li>
+        </ol>
+
+        <footer>
+          <div class="footer-row">
+            <div><strong style="color: var(--text-primary);">Suryaprakash C V</strong> · Independent Researcher · Open-Source Project: SLMAgents (MIT License)</div>
+            <div class="footer-links">
+              <a href="release_v2_1.html">v2.1 Release Note</a>
+              <a href="sentence_pointer.html">Live HSPNet Tester</a>
+              <a href="blogs.html">All Articles</a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=104.0"></script>
+</body>
+</html>

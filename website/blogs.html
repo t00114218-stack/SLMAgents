@@ -164,8 +164,7 @@
       <nav>
         <ul class="nav-links">
           <li><a href="index.html" id="topnav-home">Home</a></li>
-          <li><a href="chat.html" id="topnav-chat">Chat Studio</a></li>
-          <li><a href="playground.html" id="topnav-playground">Playground</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
           <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
           <li>
             <button type="button" onclick="openDownloadModal()" class="btn-nav-download">
@@ -206,6 +205,72 @@
             Controlled ablation studies, CPU quantization benchmarks, and architectural deep-dives on running 0.8B–8B Small Language Model agents deterministically on commodity hardware.
           </p>
         </div>
+
+        <!-- Article -1: SLMAgents v2.1 HSPNet Release Note & Paper ($0 Token Cost, No Reranker, No Generation) -->
+        <article class="blog-card">
+          <div class="blog-meta-row">
+            <div class="blog-tags">
+              <span class="blog-tag">v2.1 Release &amp; Research Paper</span>
+              <span class="blog-tag">HSPNet · $0 Token Cost</span>
+              <span class="blog-tag">No Reranker · No Generation</span>
+            </div>
+            <div style="font-size: 0.76rem; color: var(--text-muted); font-family: var(--font-mono);">
+              December 2026 · 12 min read
+            </div>
+          </div>
+
+          <h2 class="blog-title">
+            <a href="hspnet_paper.html">
+              HSPNet: RAG Without Token Cost, Without a Reranker, and Without LLM Generation — Beating GPT-6 Luna &amp; GPT-6.2 Sol on Pure CPU
+            </a>
+          </h2>
+
+          <p class="blog-excerpt">
+            Why pay for a Cross-Encoder Reranker and an Autoregressive Generative LLM to re-predict words that already exist in your retrieved documents? Introducing <code>HSPNet</code> (<code>SLMSentencePointer</code>)—a 353 MB 4-level INT8 ONNX pointer-offset network that achieves <strong>100.0% accuracy in 326.7 ms</strong> across 629 real crawled sentences and <strong>98.6% accuracy in 698.6 ms across 1,887 multi-bank sentences (34.1K tokens)</strong> on 4 CPU cores—beating <code>OpenAI GPT-6 Luna</code> (91.0%, 2,916 ms), <code>OpenAI GPT-6.2 Sol</code> (97.8%, 2,714 ms), and every local Pure-CPU open-source LLM at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.
+          </p>
+
+          <div class="metrics-bar">
+            <div>
+              <div class="metric-val" style="color: var(--accent-emerald);">$0.00</div>
+              <div class="metric-lbl">Token &amp; Reranker Cost / 1M</div>
+            </div>
+            <div>
+              <div class="metric-val">326.7 ms</div>
+              <div class="metric-lbl">100% Acc (629-Sent CPU)</div>
+            </div>
+            <div>
+              <div class="metric-val" style="color: var(--accent-emerald);">98.6%</div>
+              <div class="metric-lbl">#1 on 1,887 Sents (vs Luna 91.0%)</div>
+            </div>
+            <div>
+              <div class="metric-val">353 MB</div>
+              <div class="metric-lbl">4-Level INT8 ONNX Bundle</div>
+            </div>
+          </div>
+
+          <div class="blog-author-row">
+            <div class="author-info">
+              <div class="author-avatar">SP</div>
+              <div>
+                <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">Suryaprakash C V</div>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">Independent Researcher · Creator, SLMAgents</div>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <a href="release_v2_1.html" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">
+                v2.1 Release Note
+              </a>
+              <a href="sentence_pointer.html" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">
+                Try Live (&lt;1s CPU)
+              </a>
+              <a href="hspnet_paper.html" class="btn btn-primary" style="padding: 0.45rem 0.95rem; font-size: 0.8rem;">
+                <span>Read HSPNet Paper</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"></path><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </a>
+            </div>
+          </div>
+        </article>
 
         <!-- Article 0: 10-Plane Local CPU Agent Harness ($0 Cost) -->
         <article class="blog-card">
@@ -253,7 +318,7 @@
             <div class="author-info">
               <div class="author-avatar">SP</div>
               <div>
-                <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">Suryaprakash C V</div>
+                <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">SLMAgents Core Team</div>
                 <div style="font-size: 0.74rem; color: var(--text-muted);">Creator, SLMAgents · Pure-CPU Systems Engineering</div>
               </div>
             </div>
@@ -284,7 +349,7 @@
           </div>
 
           <h2 class="blog-title">
-            <a href="https://medium.com/@cvsuryaprakash/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank">
+            <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank">
               Context Distillation for CPU RAG: A Controlled Study on Sub-3B Models
             </a>
           </h2>
@@ -316,7 +381,7 @@
             <div class="author-info">
               <div class="author-avatar">SP</div>
               <div>
-                <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">Suryaprakash C V</div>
+                <div style="font-weight: 600; font-size: 0.85rem; color: var(--text-primary);">SLMAgents Core Team</div>
                 <div style="font-size: 0.74rem; color: var(--text-muted);">Creator, SLMAgents · Published on Medium</div>
               </div>
             </div>
@@ -325,7 +390,7 @@
               <a href="https://github.com/t00114218-stack/SLMAgents/blob/main/benchmark/run_rag_ablation.py" target="_blank" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">
                 Inspect Benchmark
               </a>
-              <a href="https://medium.com/@cvsuryaprakash/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" class="btn btn-primary" style="padding: 0.45rem 0.95rem; font-size: 0.8rem;">
+              <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" class="btn btn-primary" style="padding: 0.45rem 0.95rem; font-size: 0.8rem;">
                 <span>Read on Medium</span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
               </a>
@@ -339,8 +404,7 @@
             <div class="footer-links">
               <a href="index.html">Overview</a>
               <a href="index.html#os-installers">OS Installers</a>
-              <a href="chat.html">Chat Studio</a>
-              <a href="playground.html">API Sandbox</a>
+              <a href="chat.html">Chat</a>
             </div>
           </div>
         </footer>
