@@ -1,0 +1,131 @@
+{
+  "repo": "t00114218-stack/SLMAgents",
+  "tracking_since": "2026-12-06",
+  "updated_at": "2026-12-21T07:14:57Z",
+  "daily_clones": {
+    "2026-12-06": {
+      "count": 1,
+      "uniques": 1
+    },
+    "2026-12-07": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-08": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-09": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-10": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-11": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-12": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-13": {
+      "count": 3,
+      "uniques": 3
+    },
+    "2026-12-14": {
+      "count": 2,
+      "uniques": 2
+    },
+    "2026-12-15": {
+      "count": 2,
+      "uniques": 2
+    },
+    "2026-12-16": {
+      "count": 1,
+      "uniques": 1
+    },
+    "2026-12-17": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-18": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-19": {
+      "count": 2,
+      "uniques": 2
+    }
+  },
+  "daily_views": {
+    "2026-12-06": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-07": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-08": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-09": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-10": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-11": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-12": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-13": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-14": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-15": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-16": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-17": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-18": {
+      "count": 0,
+      "uniques": 0
+    },
+    "2026-12-19": {
+      "count": 0,
+      "uniques": 0
+    }
+  },
+  "totals": {
+    "total_clones": 11,
+    "total_unique_cloners_sum": 11,
+    "total_views": 0,
+    "total_unique_visitors_sum": 0,
+    "release_downloads": 0,
+    "stars": 5,
+    "forks": 2,
+    "watchers": 4
+  }
+}
