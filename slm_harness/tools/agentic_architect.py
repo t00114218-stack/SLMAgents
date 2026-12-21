@@ -59,6 +59,7 @@ from ..governance.policy import (
 )
 from ..kernel.checkpoints import get_shadow_vfs
 from ..kernel.events import EventType, get_event_bus
+from ..kernel.session_workspace import get_session_workspace_manager
 from ..runtime import get_runtime
 from ..runtime.arena import CancellationToken
 from ..runtime.constrained import extract_and_repair_json, strip_thinking_blocks
@@ -411,13 +412,22 @@ def resolve_active_project_for_query(
     proj_state: Any = None,
     default_projects_root: str = "",
     fallback_latest_dir: str = "",
+    session_id: str = "",
 ) -> Tuple[str, Dict[str, Any]]:
     """
     Finds the best external project directory referenced by `user_query` (explicit active workspace,
-    conversation state, or fuzzy/token match against registered built apps like `personal_finance_optimizer_app`).
+    session ephemeral workspace, conversation state, or fuzzy/token match against registered built apps).
     """
     candidates: List[str] = []
     seen: set = set()
+    sess_latest_real = ""
+    if session_id:
+        try:
+            sess_hit = get_session_workspace_manager().get_session_latest_project_dir(session_id)
+            if sess_hit and os.path.isdir(sess_hit):
+                sess_latest_real = os.path.realpath(sess_hit)
+        except Exception:
+            pass
 
     def _add_candidate(p: str) -> None:
         if not p:
@@ -441,6 +451,8 @@ def resolve_active_project_for_query(
 
     if active_project_dir:
         _add_candidate(active_project_dir)
+    if sess_latest_real:
+        _add_candidate(sess_latest_real)
     if isinstance(proj_state, dict) and proj_state.get("project_dir"):
         _add_candidate(str(proj_state.get("project_dir")))
     if fallback_latest_dir:
@@ -524,8 +536,8 @@ def resolve_active_project_for_query(
         has_spec = os.path.isfile(os.path.join(norm_c, ".slm_project_spec.json"))
         both_web_and_srv = 1 if (has_html and has_srv) else 0
         any_app_marker = 1 if (has_html or has_srv or has_spec) else 0
-        is_explicit_match = 1 if norm_c in (explicit_real, state_real, active_folder) and any_app_marker else 0
-        non_tmp_bonus = 1 if (not norm_c.startswith(tmp_prefix) or norm_c.startswith(ext_root)) else 0
+        is_explicit_match = 1 if norm_c in (explicit_real, sess_latest_real, state_real, active_folder) and any_app_marker else 0
+        non_tmp_bonus = 1 if (norm_c == sess_latest_real or not norm_c.startswith(tmp_prefix) or norm_c.startswith(ext_root)) else 0
         mtime = 0.0
         try:
             mtime = os.path.getmtime(norm_c)
@@ -2000,7 +2012,8 @@ class AgenticSoftwareArchitect:
         ui_contract = curated_json.get("ui_contract") if isinstance(curated_json.get("ui_contract"), dict) else {}
         curated_json["ui_contract"] = ui_contract
 
-        resolved_preview_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder)
+        resolved_preview_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder, session_id=session_id)
+        is_ephemeral_preview = get_session_workspace_manager().is_ephemeral_path(resolved_preview_dir)
 
         _emit(
             "slm_task_planner",
@@ -2037,7 +2050,12 @@ class AgenticSoftwareArchitect:
             md.append(
                 f"- **Workspace Isolation Guard:** Rejected `{rejected_engine_folder}` (inside `SLMAgents`); using external workspace `{resolved_preview_dir}`"
             )
-        md.append(f"- **External Target Workspace Directory:** `{resolved_preview_dir}` *(strictly outside `SLMAgents`)*")
+        if is_ephemeral_preview:
+            md.append(
+                "- **Workspace Storage:** Ephemeral Session Workspace *(temporary — automatically deleted when this session ends; use the Folder picker or say `use folder ~/path` to save permanently)*"
+            )
+        else:
+            md.append(f"- **External Target Workspace Directory:** `{resolved_preview_dir}` *(strictly outside `SLMAgents`)*")
         md.append("")
 
         md.append(f"### 🚀 Phased Development Execution Plan (`{len(phases)} Phases`)")
@@ -2058,7 +2076,11 @@ class AgenticSoftwareArchitect:
         md.extend([
             "---",
             "### 🔒 Development Permission Request",
-            f"Do I have your permission to create `{resolved_preview_dir}` (granting `create`, `edit`, `delete`, `run`, and `execute` access inside that project folder) and start developing **Phase 1**?",
+            (
+                "Do I have your permission to build this inside an ephemeral **Session Workspace** (automatically cleaned when the session ends) and start developing **Phase 1**?"
+                if is_ephemeral_preview
+                else f"Do I have your permission to create `{resolved_preview_dir}` (granting `create`, `edit`, `delete`, `run`, and `execute` access inside that project folder) and start developing **Phase 1**?"
+            ),
         ])
 
         first_phase_label = phases[0].get("title", "Core Engine")
@@ -2117,9 +2139,9 @@ class AgenticSoftwareArchitect:
     # Stage 3: Phased From-Scratch SLM Development & Verification
     # ------------------------------------------------------------------
 
-    def _resolve_project_dir_preview(self, project_slug: str, chosen_folder: str) -> str:
+    def _resolve_project_dir_preview(self, project_slug: str, chosen_folder: str, session_id: str = "") -> str:
         perm_mgr = get_folder_permission_manager()
-        ext_default = os.path.join(get_default_external_projects_root(), project_slug)
+        swm = get_session_workspace_manager()
         if chosen_folder and not is_inside_slm_engine_folder(chosen_folder):
             norm_base = perm_mgr.normalize_folder_path(chosen_folder)
             if not is_inside_slm_engine_folder(norm_base):
@@ -2132,7 +2154,7 @@ class AgenticSoftwareArchitect:
                 if not is_inside_slm_engine_folder(cand):
                     return cand
         active_base = perm_mgr.get_active_folder()
-        if active_base and not is_inside_slm_engine_folder(active_base):
+        if active_base and not is_inside_slm_engine_folder(active_base) and not swm.is_ephemeral_path(active_base):
             cand_active = (
                 active_base
                 if os.path.basename(active_base).lower() == project_slug.lower()
@@ -2140,7 +2162,8 @@ class AgenticSoftwareArchitect:
             )
             if not is_inside_slm_engine_folder(cand_active):
                 return cand_active
-        return ext_default
+        # Default: ephemeral per-session workspace (auto-cleaned when the session ends)
+        return swm.preview_project_dir(session_id or "default", project_slug)
 
     def _write_file_tracked(
         self,
@@ -2492,6 +2515,7 @@ class AgenticSoftwareArchitect:
         final_disk_files: Dict[str, str],
         edited_paths: Optional[List[str]] = None,
         create_zip: bool = True,
+        session_id: str = "",
     ) -> Tuple[List[Dict[str, Any]], str, str, str, float]:
         """Builds sorted workspace file manifest entries, HTML preview URL, and optional ZIP archive."""
         edited_set = set(edited_paths or [])
@@ -2532,6 +2556,13 @@ class AgenticSoftwareArchitect:
                         zf.write(abs_src, arcname=os.path.join(proj_slug, me["rel_path"]))
             zip_size_kb = round(os.path.getsize(zip_path) / 1024.0, 1)
             zip_download_url = f"/api/harness/download/{dl_id}/{zip_filename}"
+            if session_id:
+                try:
+                    swm = get_session_workspace_manager()
+                    if swm.is_ephemeral_path(project_dir):
+                        swm.register_session_artifact_dir(session_id, dl_dir)
+                except Exception:
+                    pass
 
         return manifest_entries, html_entry, live_url, zip_download_url, zip_size_kb
 
@@ -3912,6 +3943,7 @@ class AgenticSoftwareArchitect:
                 step_callback(agent, msg)
 
         perm_mgr = get_folder_permission_manager()
+        swm = get_session_workspace_manager()
         curated_spec = state.get("curated_spec") or {}
         proj_name = str(curated_spec.get("project_name") or state.get("project_name") or "Custom App")
         proj_slug = str(curated_spec.get("project_slug") or state.get("project_slug") or "custom_app")
@@ -3919,33 +3951,57 @@ class AgenticSoftwareArchitect:
         if chosen_folder and is_inside_slm_engine_folder(chosen_folder):
             chosen_folder = ""
         raw_pdir = str(state.get("project_dir") or "")
-        if not raw_pdir or is_inside_slm_engine_folder(raw_pdir):
-            project_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder)
-        else:
-            project_dir = raw_pdir
-        if is_inside_slm_engine_folder(project_dir):
-            raise SecurityViolationError(
-                f"Projects and builds must be created outside the SLMAgents folder (rejected '{project_dir}')."
-            )
-
-        # Grant folder permission now that user explicitly granted Development Permission
-        perm_mgr.grant_permission(
-            folder_path=project_dir,
-            permissions={
-                "create": True,
-                "edit": True,
-                "delete": True,
-                "run": True,
-                "execute": True,
-                "full_access": True,
-            },
-            project_name=proj_name,
-            project_slug=proj_slug,
-            set_active=True,
-            create_if_missing=True,
+        persistent_active = perm_mgr.get_active_folder() or ""
+        has_explicit_persistent = bool(
+            chosen_folder
+            or (persistent_active and not swm.is_ephemeral_path(persistent_active))
+            or (raw_pdir and not is_inside_slm_engine_folder(raw_pdir) and not swm.is_ephemeral_path(raw_pdir))
         )
-        os.makedirs(project_dir, exist_ok=True)
-        perm_mgr.register_project_location(project_slug=proj_slug, project_dir=project_dir, project_name=proj_name)
+
+        if not has_explicit_persistent:
+            # Default: store strictly inside ephemeral per-session workspace (auto-cleaned when session ends!)
+            project_dir, proj_slug = swm.allocate_project_dir(
+                session_id=session_id,
+                project_slug=proj_slug,
+                project_name=proj_name,
+            )
+            curated_spec["project_slug"] = proj_slug
+            state["project_slug"] = proj_slug
+            state["project_dir"] = project_dir
+            is_ephemeral_ws = True
+        else:
+            if not raw_pdir or is_inside_slm_engine_folder(raw_pdir):
+                project_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder, session_id=session_id)
+            else:
+                project_dir = raw_pdir
+            if is_inside_slm_engine_folder(project_dir):
+                raise SecurityViolationError(
+                    f"Projects and builds must be created outside the SLMAgents folder (rejected '{project_dir}')."
+                )
+            is_ephemeral_ws = swm.is_ephemeral_path(project_dir)
+            perm_mgr.grant_permission(
+                folder_path=project_dir,
+                permissions={
+                    "create": True,
+                    "edit": True,
+                    "delete": True,
+                    "run": True,
+                    "execute": True,
+                    "full_access": True,
+                },
+                project_name=proj_name,
+                project_slug=proj_slug,
+                set_active=not is_ephemeral_ws,
+                create_if_missing=True,
+                ephemeral=is_ephemeral_ws,
+            )
+            os.makedirs(project_dir, exist_ok=True)
+            perm_mgr.register_project_location(
+                project_slug=proj_slug,
+                project_dir=project_dir,
+                project_name=proj_name,
+                ephemeral=is_ephemeral_ws,
+            )
 
         phases: List[Dict[str, Any]] = list(curated_spec.get("phases") or [])
         total_phases = len(phases)
@@ -4280,6 +4336,7 @@ class AgenticSoftwareArchitect:
                 final_disk_files=phase_disk_files,
                 edited_paths=phase_changed_files,
                 create_zip=bool(p_num >= total_phases or find_html_entry_rel(phase_disk_files)),
+                session_id=session_id,
             )
             phase_canvas_tab = "preview" if phase_html and latest_test_passed else ("terminal" if not latest_test_passed else "code")
             self._emit_project_canvas_artifact(
@@ -4321,6 +4378,7 @@ class AgenticSoftwareArchitect:
             final_disk_files=final_disk_files,
             edited_paths=all_changed_files,
             create_zip=bool(completed_now >= total_phases or has_index_html),
+            session_id=session_id,
         )
 
         files_rows = "\n".join(
@@ -4330,6 +4388,12 @@ class AgenticSoftwareArchitect:
 
         updated_state = dict(state)
         updated_state["project_dir"] = project_dir
+        updated_state["project_slug"] = proj_slug
+        ws_storage_desc = (
+            "Session Workspace *(ephemeral — automatically deleted when this session ends; download ZIP to keep)*"
+            if is_ephemeral_ws
+            else f"`{project_dir}`"
+        )
 
         # Case A: More phases remain -> report verified Phase progress and ask to proceed to next phase!
         if completed_now < total_phases:
@@ -4343,7 +4407,7 @@ class AgenticSoftwareArchitect:
             md = [
                 f"## ✅ Phase {completed_now} of {total_phases} Built & Verified: **{last_ph_built['title']}**",
                 "",
-                f"Synthesized from scratch by `{last_model_id}` inside `{project_dir}` and verified with `unittest` (`{latest_tests_run}` tests in `{latest_test_ms:.1f} ms`). You can inspect the generated code and test output right now in the **Code & Terminal Canvas**.",
+                f"Synthesized from scratch by `{last_model_id}` in {ws_storage_desc} and verified with `unittest` (`{latest_tests_run}` tests in `{latest_test_ms:.1f} ms`). You can inspect the generated code and test output right now in the **Code & Terminal Canvas**.",
                 "",
                 f"### 📁 Workspace Files After Phase {completed_now}/{total_phases}",
                 "| File | Lines | Size | SHA-256 |",
@@ -4384,6 +4448,7 @@ class AgenticSoftwareArchitect:
                     "project_name": proj_name,
                     "project_slug": proj_slug,
                     "project_dir": project_dir,
+                    "ephemeral_session": is_ephemeral_ws,
                     "live_url": live_url,
                     "zip_download_url": zip_download_url,
                     "files": manifest_entries,
@@ -4414,7 +4479,7 @@ class AgenticSoftwareArchitect:
         md_done = [
             f"## 🚀 All {total_phases} Phases Completed & Verified: **{proj_name}**",
             "",
-            f"Every component of **{proj_name}** was synthesized from scratch according to our curated plan, verified phase-by-phase on disk at `{project_dir}`, and opened in the **Split-Screen Canvas**.",
+            f"Every component of **{proj_name}** was synthesized from scratch according to our curated plan, verified phase-by-phase inside {ws_storage_desc}, and opened in the **Split-Screen Canvas**.",
             "",
             "### 🌐 Live Application & Workspace Summary",
             "| Resource | Details |",
@@ -4423,7 +4488,7 @@ class AgenticSoftwareArchitect:
         if live_url:
             md_done.append(f"| 🌐 **Live Web App** | [**{live_url}**]({live_url}) *(Open in Split-Screen Preview Canvas)* |")
         md_done.extend([
-            f"| 📂 **Workspace Folder** | `{project_dir}` |",
+            f"| 📂 **Workspace Storage** | {ws_storage_desc} |",
             f"| 🧩 **Phases Completed** | **{total_phases} / {total_phases} Phases Verified** |",
             f"| 🧪 **Automated Tests** | **{'✅ ALL ' + str(latest_tests_run) + ' TESTS PASSED' if latest_test_passed else '⚠️ Review test log'}** ({latest_test_ms:.1f} ms) |",
         ])
@@ -4460,6 +4525,7 @@ class AgenticSoftwareArchitect:
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": project_dir,
+                "ephemeral_session": is_ephemeral_ws,
                 "live_url": live_url,
                 "zip_download_url": zip_download_url,
                 "files": manifest_entries,
@@ -4510,23 +4576,43 @@ class AgenticSoftwareArchitect:
             inline_folder = extract_inline_folder_path(q_clean)
             chosen_folder = inline_folder or ("" if is_inside_slm_engine_folder(active_folder) else active_folder)
             proj_name, proj_slug = _slugify_project_name("", q_clean)
-            project_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder)
-            if is_inside_slm_engine_folder(project_dir):
-                raise SecurityViolationError(
-                    f"Projects and builds must be created outside the SLMAgents folder (rejected '{project_dir}')."
-                )
-
             perm_mgr = get_folder_permission_manager()
-            perm_mgr.grant_permission(
-                folder_path=project_dir,
-                permissions={"create": True, "edit": True, "delete": True, "run": True, "execute": True, "full_access": True},
-                project_name=proj_name,
-                project_slug=proj_slug,
-                set_active=True,
-                create_if_missing=True,
+            swm = get_session_workspace_manager()
+            persistent_active = perm_mgr.get_active_folder() or ""
+            has_explicit_persistent = bool(
+                chosen_folder or (persistent_active and not swm.is_ephemeral_path(persistent_active))
             )
-            os.makedirs(project_dir, exist_ok=True)
-            perm_mgr.register_project_location(project_slug=proj_slug, project_dir=project_dir, project_name=proj_name)
+            if not has_explicit_persistent:
+                # Default: ephemeral per-session workspace (auto-cleaned when session ends — never fills disk)
+                project_dir, proj_slug = swm.allocate_project_dir(
+                    session_id=session_id,
+                    project_slug=proj_slug,
+                    project_name=proj_name,
+                )
+                is_ephemeral_ws = True
+            else:
+                project_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder, session_id=session_id)
+                if is_inside_slm_engine_folder(project_dir):
+                    raise SecurityViolationError(
+                        f"Projects and builds must be created outside the SLMAgents folder (rejected '{project_dir}')."
+                    )
+                is_ephemeral_ws = swm.is_ephemeral_path(project_dir)
+                perm_mgr.grant_permission(
+                    folder_path=project_dir,
+                    permissions={"create": True, "edit": True, "delete": True, "run": True, "execute": True, "full_access": True},
+                    project_name=proj_name,
+                    project_slug=proj_slug,
+                    set_active=not is_ephemeral_ws,
+                    create_if_missing=True,
+                    ephemeral=is_ephemeral_ws,
+                )
+                os.makedirs(project_dir, exist_ok=True)
+                perm_mgr.register_project_location(
+                    project_slug=proj_slug,
+                    project_dir=project_dir,
+                    project_name=proj_name,
+                    ephemeral=is_ephemeral_ws,
+                )
 
             _emit(
                 "slm_code_interpreter",
@@ -4658,6 +4744,7 @@ class AgenticSoftwareArchitect:
                 final_disk_files=final_disk_files,
                 edited_paths=["index.html", "README.md"],
                 create_zip=True,
+                session_id=session_id,
             )
 
             self._emit_project_canvas_artifact(
@@ -4688,13 +4775,18 @@ class AgenticSoftwareArchitect:
                 f"| `{m['rel_path']}` | {m['lines']:,} lines | {m['size_bytes']:,} B | `{m['sha256']}` |"
                 for m in manifest_entries
             )
+            ws_storage_desc = (
+                "Session Workspace *(ephemeral — automatically deleted when this session ends; download ZIP to keep)*"
+                if is_ephemeral_ws
+                else f"`{project_dir}`"
+            )
             md_done = [
                 f"## ✅ Built & Verified: **{proj_name}**",
                 "",
-                f"Synthesized directly as a fast, self-contained interactive Web UI (`index.html`) by `{model_id or 'local SLM'}` inside `{project_dir}`.",
+                f"Synthesized directly as a fast, self-contained interactive Web UI (`index.html`) by `{model_id or 'local SLM'}` in {ws_storage_desc}.",
                 "",
                 f"- **Live Interactive Preview:** `{live_url}` *(open in Split-Screen Canvas)*",
-                f"- **Workspace Folder:** `{project_dir}`",
+                f"- **Workspace Storage:** {ws_storage_desc}",
                 f"- **Verification:** {'HTML structure & JS syntax check PASSED ✅' if test_passed else '; '.join(diag_errors)}",
             ]
             if zip_download_url:
@@ -4731,6 +4823,7 @@ class AgenticSoftwareArchitect:
                     "completed_phase": 1,
                     "total_phases": 1,
                     "fast_web_ui": True,
+                    "ephemeral_session": is_ephemeral_ws,
                     "project_name": proj_name,
                     "project_slug": proj_slug,
                     "project_dir": project_dir,
@@ -5808,6 +5901,7 @@ class AgenticSoftwareArchitect:
                     "project_name": proj_name,
                     "project_slug": proj_slug,
                     "project_dir": project_dir,
+                    "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                     "live_url": live_url,
                     "files": manifest_entries,
                     "restored_files": [],
@@ -5827,6 +5921,7 @@ class AgenticSoftwareArchitect:
             final_disk_files=all_now,
             edited_paths=restored_rel,
             create_zip=True,
+            session_id=session_id,
         )
         smart_tab = "preview" if (html_entry and ok_diag) else ("terminal" if not ok_diag else "code")
         self._emit_project_canvas_artifact(
@@ -5869,6 +5964,7 @@ class AgenticSoftwareArchitect:
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": project_dir,
+                "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                 "live_url": live_url,
                 "zip_download_url": zip_download_url,
                 "files": manifest_entries,
@@ -6203,6 +6299,7 @@ class AgenticSoftwareArchitect:
                     "project_name": proj_name,
                     "project_slug": proj_slug,
                     "project_dir": project_dir,
+                    "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                     "live_url": live_url,
                     "zip_download_url": zip_download_url,
                     "files": manifest_entries,
@@ -6331,6 +6428,7 @@ class AgenticSoftwareArchitect:
             final_disk_files=all_now,
             edited_paths=changed_files,
             create_zip=True,
+            session_id=session_id,
         )
 
         # Persist updated metadata + modification history in `.slm_project_spec.json`
@@ -6505,6 +6603,7 @@ class AgenticSoftwareArchitect:
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": project_dir,
+                "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                 "live_url": live_url,
                 "zip_download_url": zip_download_url,
                 "files": manifest_entries,
@@ -6546,7 +6645,10 @@ class AgenticSoftwareArchitect:
         """
         spec_path, saved_spec, curated_spec, proj_slug, proj_name = self._load_project_spec_context(project_dir, state)
         get_folder_permission_manager().register_project_location(
-            project_slug=proj_slug, project_dir=project_dir, project_name=proj_name
+            project_slug=proj_slug,
+            project_dir=project_dir,
+            project_name=proj_name,
+            ephemeral=get_session_workspace_manager().is_ephemeral_path(project_dir),
         )
 
         def _emit(agent: str, msg: str) -> None:
@@ -6652,6 +6754,7 @@ class AgenticSoftwareArchitect:
             final_disk_files=all_now,
             edited_paths=changed_files,
             create_zip=True,
+            session_id=session_id,
         )
 
         saved_spec.update({
@@ -6721,6 +6824,7 @@ class AgenticSoftwareArchitect:
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": project_dir,
+                "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                 "live_url": live_url,
                 "zip_download_url": zip_download_url,
                 "files": manifest_entries,
@@ -6758,7 +6862,10 @@ class AgenticSoftwareArchitect:
         """
         _, saved_spec, _, proj_slug, proj_name = self._load_project_spec_context(project_dir, state)
         get_folder_permission_manager().register_project_location(
-            project_slug=proj_slug, project_dir=project_dir, project_name=proj_name
+            project_slug=proj_slug,
+            project_dir=project_dir,
+            project_name=proj_name,
+            ephemeral=get_session_workspace_manager().is_ephemeral_path(project_dir),
         )
 
         def _emit(agent: str, msg: str) -> None:
@@ -6785,6 +6892,7 @@ class AgenticSoftwareArchitect:
             final_disk_files=all_now,
             edited_paths=[],
             create_zip=bool(all_now),
+            session_id=session_id,
         )
 
         runner = get_app_runner()
@@ -6830,6 +6938,7 @@ class AgenticSoftwareArchitect:
                     "project_name": proj_name,
                     "project_slug": proj_slug,
                     "project_dir": project_dir,
+                    "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                     "live_url": live_url,
                     "app_running": False,
                     "app_port": None,
@@ -6870,6 +6979,7 @@ class AgenticSoftwareArchitect:
                     final_disk_files=all_now,
                     edited_paths=healed_on_run,
                     create_zip=bool(all_now),
+                    session_id=session_id,
                 )
         rt_status = runner.start_app(project_dir, proj_slug, restart=True)
         app_running = bool(rt_status.get("running"))
@@ -6966,6 +7076,7 @@ class AgenticSoftwareArchitect:
                 "project_name": proj_name,
                 "project_slug": proj_slug,
                 "project_dir": project_dir,
+                "ephemeral_session": get_session_workspace_manager().is_ephemeral_path(project_dir),
                 "live_url": live_url,
                 "zip_download_url": zip_download_url,
                 "files": manifest_entries,

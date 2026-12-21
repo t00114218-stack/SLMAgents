@@ -646,6 +646,12 @@ class TurnStateMachine:
         rid = run_id or f"run_{uuid.uuid4().hex[:10]}"
         cancels = get_cancellation_registry()
         ctok = cancel_token or cancels.create(rid)
+        try:
+            from .session_workspace import get_session_workspace_manager
+
+            get_session_workspace_manager().touch(session_id)
+        except Exception:
+            pass
 
         # Parse inline Harness interaction mode overrides (/ask, /plan, /agent)
         raw_q = (user_query or "").strip()
@@ -2447,10 +2453,10 @@ class TurnStateMachine:
         auto_build: bool = False,
     ) -> tuple[str, str, str, float, float, Optional[Dict[str, Any]]]:
         from ..governance.policy import (
-            get_default_external_projects_root,
             get_folder_permission_manager,
             is_inside_slm_engine_folder,
         )
+        from .session_workspace import get_session_workspace_manager
 
         rt = get_runtime()
         tracer = get_trace_store()
@@ -2458,12 +2464,14 @@ class TurnStateMachine:
         reg = get_tool_registry()
         bb = get_blackboard()
         perm_mgr = get_folder_permission_manager()
+        swm = get_session_workspace_manager()
 
         read_only = (interaction_mode or "agent").strip().lower() in ("ask", "plan")
         requested_write_file = self._extract_requested_write_filename(user_query)
 
-        # Resolve effective working directory with strict external workspace isolation for new user files
+        # Resolve effective working directory with strict per-session ephemeral workspace isolation
         proj_state = bb.get(session_id, "project_lifecycle_state")
+        sess_latest_ws = swm.get_session_latest_project_dir(session_id) or ""
         eff_workspace = ""
         if active_project_dir and os.path.isdir(active_project_dir):
             eff_workspace = os.path.realpath(active_project_dir)
@@ -2471,28 +2479,21 @@ class TurnStateMachine:
             eff_workspace = os.path.realpath(str(perm_mgr.get_active_folder()))
         elif isinstance(proj_state, dict) and proj_state.get("project_dir") and os.path.isdir(str(proj_state["project_dir"])):
             eff_workspace = os.path.realpath(str(proj_state["project_dir"]))
+        elif sess_latest_ws and os.path.isdir(sess_latest_ws):
+            eff_workspace = os.path.realpath(sess_latest_ws)
         else:
             eff_workspace = os.path.realpath(self.config.workspace_dir)
 
-        # If the user asks to create/write a new file in Agent mode with no external folder selected yet,
-        # and the default workspace is the SLMAgents engine repo itself, isolate writes in an external coding workspace!
+        # If the user asks to create/write a new file in Agent mode with no explicit folder selected,
+        # isolate writes in an ephemeral session coding workspace (auto-cleaned when the session ends!)
         if (
             not read_only
             and requested_write_file
             and is_inside_slm_engine_folder(eff_workspace)
             and not os.path.isfile(os.path.join(eff_workspace, requested_write_file))
         ):
-            ext_coding_dir = os.path.join(get_default_external_projects_root(), "coding_workspace")
             try:
-                os.makedirs(ext_coding_dir, exist_ok=True)
-                if auto_build and not perm_mgr.check_permission(ext_coding_dir, operation="create").get("permitted"):
-                    perm_mgr.grant_permission(
-                        folder_path=ext_coding_dir,
-                        project_name="Coding Workspace",
-                        project_slug="coding_workspace",
-                        set_active=True,
-                    )
-                eff_workspace = os.path.realpath(ext_coding_dir)
+                eff_workspace = os.path.realpath(swm.get_session_coding_dir(session_id))
             except Exception:
                 pass
 
@@ -3762,6 +3763,10 @@ class TurnStateMachine:
 
         # 2. Contextual Active-App Routing (Run/Launch/Verify, UI Self-Improve, Iterative SLM Refactor)
         from ..governance.policy import get_default_external_projects_root, is_inside_slm_engine_folder
+        from .session_workspace import get_session_workspace_manager
+
+        swm = get_session_workspace_manager()
+        sess_latest_dir = swm.get_session_latest_project_dir(session_id) or ""
 
         explicit_active_dir = ""
         if active_project_dir:
@@ -3780,16 +3785,23 @@ class TurnStateMachine:
             and os.path.isdir(str(proj_state.get("project_dir")))
         ):
             explicit_active_dir = str(proj_state["project_dir"])
+        if not explicit_active_dir and sess_latest_dir and os.path.isdir(sess_latest_dir):
+            explicit_active_dir = sess_latest_dir
 
         resolve_query_txt = f"{q}\n{img_ocr}".strip() if img_ocr else q
-        fallback_latest, _, _ = LocalProjectBuilder(workspace_dir=self.config.workspace_dir)._find_latest_existing_project(perm_mgr)
+        fallback_latest = ""
+        if active_folder:
+            fallback_latest, _, _ = LocalProjectBuilder(workspace_dir=self.config.workspace_dir)._find_latest_existing_project(perm_mgr)
+            if is_inside_slm_engine_folder(fallback_latest):
+                fallback_latest = ""
         target_dir, proj_ctx = resolve_active_project_for_query(
             user_query=resolve_query_txt,
             active_project_dir=explicit_active_dir or active_folder,
             perm_mgr=perm_mgr,
             proj_state=proj_state if isinstance(proj_state, dict) else None,
-            default_projects_root=get_default_external_projects_root(),
-            fallback_latest_dir="" if is_inside_slm_engine_folder(fallback_latest) else fallback_latest,
+            default_projects_root=get_default_external_projects_root() if active_folder else "",
+            fallback_latest_dir=sess_latest_dir or fallback_latest,
+            session_id=session_id,
         )
         if is_app_img and (not target_dir or not os.path.isdir(target_dir)):
             return None

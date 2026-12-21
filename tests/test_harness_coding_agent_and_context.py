@@ -660,6 +660,190 @@ class TestHarnessCodingAgentAndContext(unittest.TestCase):
                 perm_mgr.revoke_permission(tmp_ws)
                 perm_mgr.set_active_folder(None)
 
+    def test_10_ephemeral_session_workspace_lifecycle_isolation_and_cleanup(self):
+        """
+        Verifies the full ephemeral session-scoped workspace architecture:
+          1. Default builds (with no explicit folder selected) store code strictly under
+             `<tempdir>/slm_session_workspaces/<safe_sid>/` — NEVER in `SLMAgents_Projects`
+             and NEVER persisted in `project_permissions.json` or global `active_folder`.
+          2. Concurrent sessions building the same app get isolated dirs & non-colliding slugs;
+             live preview `GET /projects/{slug}/index.html` returns 200 OK while active.
+          3. Refresh-safe grace unload (`/api/harness/session/end` with `grace_seconds=90`) can be
+             cancelled by `/api/harness/session/touch`; immediate end (`grace_seconds=0`) purges
+             both workspace files AND tracked ZIP downloads, returning 404 on `/projects/{slug}`
+             without affecting other sessions.
+          4. Idle TTL expiration & disk/count LRU eviction automatically reclaim space while
+             ironclad `is_ephemeral_path()` NEVER touches user-owned persistent folders.
+          5. ReAct coding-agent single-file creation without an explicit folder uses the session
+             coding workspace and disappears when the session ends.
+        """
+        import time
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from slm_harness.governance.policy import (
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+        )
+        from slm_harness.kernel.session_workspace import (
+            SessionWorkspaceManager,
+            get_session_workspace_manager,
+        )
+        from slm_harness.surfaces.api_server import mount_harness_routes
+        from slm_harness.tools.agentic_architect import AgenticSoftwareArchitect
+        from slm_harness.tools.file_exporter import _downloads_root
+
+        sample_html = (
+            "<!DOCTYPE html><html><head><title>Loan Calc</title></head>"
+            "<body><h1>Loan Calculator</h1><input id='p' value=''><script>"
+            "function calc(p){return p*1.05;}</script></body></html>"
+        )
+
+        def _fake_slm(self_arch, system_prompt, user_prompt, **kwargs):
+            return f"```html\n{sample_html}\n```", "qwen2.5-coder-1.5b-onnx", "onnx"
+
+        perm_mgr = get_folder_permission_manager()
+        swm = get_session_workspace_manager()
+        perm_mgr.set_active_folder(None)
+        ext_projects_root = os.path.realpath(get_default_external_projects_root())
+
+        app = FastAPI()
+        mount_harness_routes(app)
+        client = TestClient(app)
+
+        sid_a = f"sess_ephem_a_{uuid.uuid4().hex[:6]}"
+        sid_b = f"sess_ephem_b_{uuid.uuid4().hex[:6]}"
+        sid_code = f"sess_ephem_code_{uuid.uuid4().hex[:6]}"
+        try:
+            kernel = get_kernel()
+            with patch.object(AgenticSoftwareArchitect, "_call_slm_text", new=_fake_slm):
+                out_a = kernel.run_turn(
+                    user_query="build a loan calculator web ui",
+                    session_id=sid_a,
+                    interaction_mode="agent",
+                    auto_build=True,
+                    active_project_dir="",
+                )
+                out_b = kernel.run_turn(
+                    user_query="build a loan calculator web ui",
+                    session_id=sid_b,
+                    interaction_mode="agent",
+                    auto_build=True,
+                    active_project_dir="",
+                )
+
+            so_a = out_a.structured_output or {}
+            so_b = out_b.structured_output or {}
+            dir_a = so_a.get("project_dir", "")
+            dir_b = so_b.get("project_dir", "")
+            slug_a = so_a.get("project_slug", "")
+            slug_b = so_b.get("project_slug", "")
+            zip_url_a = so_a.get("zip_download_url", "")
+
+            # 1. Strictly ephemeral, NOT in SLMAgents_Projects, NOT persisted, NOT global active_folder
+            self.assertTrue(so_a.get("ephemeral_session"))
+            self.assertTrue(so_b.get("ephemeral_session"))
+            self.assertTrue(swm.is_ephemeral_path(dir_a), f"Expected ephemeral path, got: {dir_a}")
+            self.assertTrue(swm.is_ephemeral_path(dir_b), f"Expected ephemeral path, got: {dir_b}")
+            self.assertFalse(os.path.realpath(dir_a).startswith(ext_projects_root + os.sep))
+            self.assertIsNone(perm_mgr.get_active_folder())
+            if os.path.isfile(perm_mgr.store_path):
+                with open(perm_mgr.store_path, "r", encoding="utf-8") as sf:
+                    persisted_txt = sf.read()
+                self.assertNotIn(dir_a, persisted_txt)
+                self.assertNotIn(dir_b, persisted_txt)
+
+            # 2. Cross-session isolation & live preview serving
+            self.assertNotEqual(dir_a, dir_b)
+            self.assertNotEqual(slug_a, slug_b)
+            r_prev_a = client.get(f"/projects/{slug_a}/index.html")
+            r_prev_b = client.get(f"/projects/{slug_b}/index.html")
+            self.assertEqual(r_prev_a.status_code, 200)
+            self.assertEqual(r_prev_b.status_code, 200)
+            self.assertIn("Loan Calculator", r_prev_a.text)
+
+            # Verify ZIP file exists on disk before cleanup
+            dl_id_a = zip_url_a.split("/api/harness/download/")[1].split("/")[0] if "/api/harness/download/" in zip_url_a else ""
+            zip_dir_a = os.path.join(_downloads_root(), dl_id_a) if dl_id_a else ""
+            self.assertTrue(zip_dir_a and os.path.isdir(zip_dir_a))
+
+            # 3. Graceful unload -> touch cancels -> immediate end deletes dir + ZIP (leaving Session B intact!)
+            r_sched = client.post("/api/harness/session/end", json={"session_id": sid_a, "grace_seconds": 90})
+            self.assertEqual(r_sched.status_code, 200)
+            self.assertEqual(r_sched.json().get("status"), "scheduled")
+            self.assertTrue(os.path.isdir(dir_a))
+
+            r_touch = client.post("/api/harness/session/touch", json={"session_id": sid_a})
+            self.assertEqual(r_touch.status_code, 200)
+            r_stats = client.get("/api/harness/session/workspaces")
+            self.assertEqual(r_stats.status_code, 200)
+            sess_a_info = [s for s in r_stats.json().get("sessions", []) if s["session_id"] == sid_a]
+            self.assertTrue(sess_a_info and not sess_a_info[0]["ending_scheduled"])
+
+            r_end_a = client.post("/api/harness/session/end", json={"session_id": sid_a, "grace_seconds": 0})
+            self.assertEqual(r_end_a.status_code, 200)
+            self.assertEqual(r_end_a.json().get("status"), "cleaned")
+            self.assertFalse(os.path.exists(dir_a), "Session A directory should be deleted on end")
+            self.assertFalse(os.path.exists(zip_dir_a), "Session A ZIP directory should be deleted on end")
+            self.assertEqual(client.get(f"/projects/{slug_a}/index.html").status_code, 404)
+
+            # Session B must remain completely intact!
+            self.assertTrue(os.path.isdir(dir_b))
+            self.assertEqual(client.get(f"/projects/{slug_b}/index.html").status_code, 200)
+
+            # 4. Isolated TTL reaper + max-session LRU quota + ironclad persistent-folder protection
+            with tempfile.TemporaryDirectory() as iso_root, tempfile.TemporaryDirectory() as user_persistent_dir:
+                sentinel = os.path.join(user_persistent_dir, "keep_me.txt")
+                with open(sentinel, "w", encoding="utf-8") as f:
+                    f.write("important user file")
+
+                iso_mgr = SessionWorkspaceManager(
+                    root_dir=iso_root,
+                    ttl_seconds=10.0,
+                    max_disk_mb=50.0,
+                    max_sessions=2,
+                    start_reaper=False,
+                )
+                self.assertFalse(iso_mgr.is_ephemeral_path(user_persistent_dir))
+                d1, _ = iso_mgr.allocate_project_dir("s1", "app_one")
+                time.sleep(0.02)
+                d2, _ = iso_mgr.allocate_project_dir("s2", "app_two")
+                time.sleep(0.02)
+                d3, _ = iso_mgr.allocate_project_dir("s3", "app_three")
+                # max_sessions=2 should have evicted oldest session s1 immediately!
+                self.assertFalse(os.path.exists(d1), "Oldest session s1 should be LRU-evicted by max_sessions=2")
+                self.assertTrue(os.path.isdir(d2))
+                self.assertTrue(os.path.isdir(d3))
+
+                # Expire s2 via idle TTL
+                iso_mgr._sessions["s2"].last_touched_at -= 60.0
+                reaped = iso_mgr.reap_expired_and_enforce_quota()
+                self.assertIn("s2", reaped["reaped_sessions"])
+                self.assertFalse(os.path.exists(d2))
+                self.assertTrue(os.path.isdir(d3))
+
+                # User persistent folder must NEVER be touched
+                iso_mgr.cleanup_all()
+                self.assertFalse(os.path.exists(d3))
+                self.assertTrue(os.path.isfile(sentinel))
+
+            # 5. ReAct coding-agent single-file creation without explicit folder uses ephemeral session dir
+            code_dir = swm.get_session_coding_dir(sid_code)
+            self.assertTrue(swm.is_ephemeral_path(code_dir))
+            self.assertTrue(perm_mgr.check_permission(code_dir, operation="create").get("permitted"))
+            helper_file = os.path.join(code_dir, "helper.py")
+            with open(helper_file, "w", encoding="utf-8") as hf:
+                hf.write("def add(a, b): return a + b\n")
+            self.assertTrue(os.path.isfile(helper_file))
+            swm.cleanup_session(sid_code)
+            self.assertFalse(os.path.exists(code_dir))
+            self.assertFalse(perm_mgr.check_permission(code_dir, operation="create").get("permitted"))
+        finally:
+            swm.cleanup_session(sid_a)
+            swm.cleanup_session(sid_b)
+            swm.cleanup_session(sid_code)
+            perm_mgr.set_active_folder(None)
+
 
 if __name__ == "__main__":
     unittest.main()

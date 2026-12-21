@@ -14,6 +14,7 @@ from .checkpoints import (
     get_steer_queue,
 )
 from .events import EventBus, EventType, HarnessEvent, get_event_bus
+from .session_workspace import SessionWorkspaceManager, get_session_workspace_manager
 
 if TYPE_CHECKING:
     from .state_machine import TurnOutcome, TurnStateMachine, get_kernel
@@ -31,6 +32,7 @@ __all__ = [
     "EventBus",
     "EventType",
     "HarnessEvent",
+    "SessionWorkspaceManager",
     "ShadowSnapshotVFS",
     "SteerQueue",
     "TurnNode",
@@ -39,6 +41,7 @@ __all__ = [
     "get_checkpoint_store",
     "get_event_bus",
     "get_kernel",
+    "get_session_workspace_manager",
     "get_shadow_vfs",
     "get_steer_queue",
 ]

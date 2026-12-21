@@ -2052,6 +2052,66 @@ if (window.speechSynthesis) {
   window.speechSynthesis.cancel();
 }
 
+function _touchBackendSessionWorkspace(sid) {
+  if (!sid) return;
+  try {
+    const endpoint = typeof getApiEndpoint === "function" ? getApiEndpoint("/api/harness/session/touch") : "/api/harness/session/touch";
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sid })
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function _syncCanvasToSession(sess) {
+  if (!window._canvasState) return;
+  const meta = sess && sess._projectMeta;
+  if (meta && meta.projectDir) {
+    window._canvasState.projectDir = meta.projectDir;
+    window._canvasState.projectSlug = meta.projectSlug || "";
+    window._canvasState.projectName = meta.projectName || "Workspace Project";
+    window._canvasState.liveUrl = meta.liveUrl || "";
+    window._canvasState.ephemeralSession = Boolean(meta.ephemeralSession);
+  } else {
+    window._canvasState.projectDir = "";
+    window._canvasState.projectSlug = "";
+    window._canvasState.projectName = "Workspace Project";
+    window._canvasState.liveUrl = "";
+    window._canvasState.ephemeralSession = false;
+    if (typeof window.closeAgenticCodeCanvas === "function") {
+      window.closeAgenticCodeCanvas();
+    }
+  }
+}
+
+function _registerSessionUnloadCleanup() {
+  if (window._slmSessionUnloadBound) return;
+  window._slmSessionUnloadBound = true;
+  const _notifySessionUnload = () => {
+    try {
+      if (!currentSessionId) return;
+      const endpoint = typeof getApiEndpoint === "function" ? getApiEndpoint("/api/harness/session/end") : "/api/harness/session/end";
+      const payload = JSON.stringify({
+        session_id: currentSessionId,
+        grace_seconds: 90,
+        reason: "page_unload"
+      });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(endpoint, new Blob([payload], { type: "application/json" }));
+      } else {
+        fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  };
+  window.addEventListener("pagehide", _notifySessionUnload);
+}
+
 function initChatPage() {
   loadChatSessionsFromStorage();
   if (chatSessions.length === 0) {
@@ -2059,6 +2119,9 @@ function initChatPage() {
   } else if (!currentSessionId || !chatSessions.find(s => s.id === currentSessionId)) {
     currentSessionId = chatSessions[0].id;
   }
+  window.currentSessionId = currentSessionId;
+  _touchBackendSessionWorkspace(currentSessionId);
+  _registerSessionUnloadCleanup();
   renderChatSessionList();
   renderCurrentSessionMessages();
   startLiveRAMMonitor();
@@ -2200,6 +2263,8 @@ function createNewChatSession(render = true) {
   };
   chatSessions.unshift(newSession);
   currentSessionId = newId;
+  window.currentSessionId = newId;
+  _syncCanvasToSession(newSession);
   saveChatSessionsToStorage();
   
   // Clear any uploaded attachments from active tray
@@ -2265,12 +2330,15 @@ function renderChatSessionList() {
 
 function switchChatSession(id) {
   currentSessionId = id;
+  window.currentSessionId = id;
+  const activeSess = getCurrentSession();
+  _syncCanvasToSession(activeSess);
+  _touchBackendSessionWorkspace(id);
   renderChatSessionList();
   renderCurrentSessionMessages();
   if (typeof renderHeldInputsDock === "function") {
     renderHeldInputsDock();
   }
-  const activeSess = getCurrentSession();
   if (typeof setHarnessStopButtonVisible === "function") {
     setHarnessStopButtonVisible(Boolean(activeSess && activeSess.isGenerating));
   }
@@ -2290,6 +2358,9 @@ function deleteChatSession(id, e) {
   }
   if (!currentSessionId) {
     createNewChatSession(false);
+  } else {
+    window.currentSessionId = currentSessionId;
+    _syncCanvasToSession(getCurrentSession());
   }
   saveChatSessionsToStorage();
   renderChatSessionList();
@@ -4835,6 +4906,15 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         activeTargetSession.isGenerating = false;
       }
 
+      if (turnMeta.structured_output && turnMeta.structured_output.project_dir) {
+        activeTargetSession._projectMeta = {
+          projectDir: turnMeta.structured_output.project_dir,
+          projectSlug: turnMeta.structured_output.project_slug || "",
+          projectName: turnMeta.structured_output.project_name || "Workspace Project",
+          liveUrl: turnMeta.structured_output.live_url || "",
+          ephemeralSession: Boolean(turnMeta.structured_output.ephemeral_session)
+        };
+      }
       saveChatSessionsToStorage();
       renderChatSessionList();
       

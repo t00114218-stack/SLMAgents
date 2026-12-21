@@ -1625,6 +1625,70 @@ def mount_harness_routes(app: FastAPI) -> None:
             return JSONResponse(content=json.loads(content))
         return PlainTextResponse(content=content, media_type="text/markdown; charset=utf-8")
 
+    @app.post("/api/harness/session/end")
+    async def end_session_workspace_endpoint(request: Request) -> Dict[str, Any]:
+        """Ends a session and cleans up its ephemeral workspace & ZIPs (supports `navigator.sendBeacon`)."""
+        from ..kernel.session_workspace import get_session_workspace_manager
+        from ..memory import get_blackboard
+
+        body: Dict[str, Any] = {}
+        try:
+            raw_bytes = await request.body()
+            if raw_bytes:
+                body = json.loads(raw_bytes.decode("utf-8", errors="ignore"))
+        except Exception:
+            body = {}
+
+        swm = get_session_workspace_manager()
+        clear_all = bool(body.get("clear_all", False))
+        session_id = str(body.get("session_id") or "").strip()
+        try:
+            grace_seconds = float(body.get("grace_seconds", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            grace_seconds = 0.0
+
+        if clear_all:
+            res = swm.cleanup_all()
+            return {"ok": True, **res}
+        if not session_id:
+            return {"ok": True, "status": "ignored", "session_id": ""}
+
+        if grace_seconds > 0:
+            res = swm.mark_session_ending(session_id, grace_seconds=grace_seconds)
+            return {"ok": True, **res}
+
+        res = swm.cleanup_session(session_id)
+        try:
+            get_checkpoint_store().clear_session(session_id)
+            get_blackboard().clear_session(session_id)
+        except Exception:
+            pass
+        return {"ok": True, **res}
+
+    @app.post("/api/harness/session/touch")
+    async def touch_session_workspace_endpoint(request: Request) -> Dict[str, Any]:
+        """Refreshes a session's TTL and cancels any pending unload grace-period cleanup (refresh-safe)."""
+        from ..kernel.session_workspace import get_session_workspace_manager
+
+        body: Dict[str, Any] = {}
+        try:
+            raw_bytes = await request.body()
+            if raw_bytes:
+                body = json.loads(raw_bytes.decode("utf-8", errors="ignore"))
+        except Exception:
+            body = {}
+        session_id = str(body.get("session_id") or "").strip()
+        if session_id:
+            get_session_workspace_manager().touch(session_id)
+        return {"ok": True, "session_id": session_id}
+
+    @app.get("/api/harness/session/workspaces")
+    async def list_session_workspaces_endpoint() -> Dict[str, Any]:
+        """Returns live telemetry for ephemeral per-session workspaces (count, disk usage, quotas)."""
+        from ..kernel.session_workspace import get_session_workspace_manager
+
+        return {"ok": True, **get_session_workspace_manager().stats()}
+
     @app.get("/api/harness/memory")
     async def list_memory_facts() -> Dict[str, Any]:
         cfg = get_config()
@@ -2032,34 +2096,54 @@ def mount_harness_routes(app: FastAPI) -> None:
     # --- On-Demand Project Workspace Path & Permission API ---
 
     @app.get("/api/projects/builder/state")
-    async def get_project_builder_state() -> Dict[str, Any]:
+    async def get_project_builder_state(session_id: str = "") -> Dict[str, Any]:
         from ..governance.policy import (
             get_default_external_projects_root,
             get_folder_permission_manager,
             is_inside_slm_engine_folder,
         )
+        from ..kernel.session_workspace import get_session_workspace_manager
         from ..tools.project_builder import LocalProjectBuilder
 
         from ..tools.app_runner import get_app_runner
 
         runner = get_app_runner()
         perm_mgr = get_folder_permission_manager()
+        swm = get_session_workspace_manager()
         active_folder = perm_mgr.get_active_folder() or ""
         active_perm = perm_mgr.check_permission(active_folder, operation="all") if active_folder else {"permitted": False}
-        builder = LocalProjectBuilder(workspace_dir=os.path.abspath(get_config().workspace_dir))
-        proj_dir, proj_slug, proj_name = builder._find_latest_existing_project(perm_mgr)
         latest_project = None
-        if proj_dir and proj_slug and not is_inside_slm_engine_folder(proj_dir):
-            perm_mgr.register_project_location(proj_slug, proj_dir, proj_name)
-            html_rel, _ = _find_project_html_entry(proj_dir)
+
+        # 1. Prefer the caller's own ephemeral session workspace when active
+        sess_dir = swm.get_session_latest_project_dir(session_id) if session_id else None
+        if sess_dir and os.path.isdir(sess_dir) and not is_inside_slm_engine_folder(sess_dir):
+            sess_slug = _slugify_folder_name(sess_dir)
+            sess_name = os.path.basename(os.path.normpath(sess_dir)).replace("_", " ").title() or "Session App"
+            html_rel, _ = _find_project_html_entry(sess_dir)
             latest_project = {
-                "project_name": proj_name,
-                "project_slug": proj_slug,
-                "project_dir": proj_dir,
-                "live_url": f"/projects/{proj_slug}/{html_rel or 'index.html'}",
+                "project_name": sess_name,
+                "project_slug": sess_slug,
+                "project_dir": sess_dir,
+                "live_url": f"/projects/{sess_slug}/{html_rel or 'index.html'}",
                 "has_html": bool(html_rel),
-                "runtime_status": runner.get_status(proj_dir),
+                "ephemeral_session": True,
+                "runtime_status": runner.get_status(sess_dir),
             }
+        elif active_folder:
+            builder = LocalProjectBuilder(workspace_dir=os.path.abspath(get_config().workspace_dir))
+            proj_dir, proj_slug, proj_name = builder._find_latest_existing_project(perm_mgr)
+            if proj_dir and proj_slug and not is_inside_slm_engine_folder(proj_dir):
+                perm_mgr.register_project_location(proj_slug, proj_dir, proj_name)
+                html_rel, _ = _find_project_html_entry(proj_dir)
+                latest_project = {
+                    "project_name": proj_name,
+                    "project_slug": proj_slug,
+                    "project_dir": proj_dir,
+                    "live_url": f"/projects/{proj_slug}/{html_rel or 'index.html'}",
+                    "has_html": bool(html_rel),
+                    "ephemeral_session": False,
+                    "runtime_status": runner.get_status(proj_dir),
+                }
         active_live_url = latest_project["live_url"] if latest_project else ""
         active_runtime_status = latest_project.get("runtime_status") if latest_project else None
         if active_folder and os.path.isdir(active_folder) and not is_inside_slm_engine_folder(active_folder):

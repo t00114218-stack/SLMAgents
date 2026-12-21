@@ -144,6 +144,7 @@ class FolderPermissionManager:
             "folders": {},
             "project_slug_map": {},
         }
+        self._ephemeral_slug_map: Dict[str, str] = {}
         self._load()
         self._migrate_legacy_repo_projects_outside()
 
@@ -263,9 +264,22 @@ class FolderPermissionManager:
         with self._lock:
             try:
                 os.makedirs(os.path.dirname(self.store_path), exist_ok=True)
+                persist_folders = {
+                    k: v
+                    for k, v in (self._state.get("folders") or {}).items()
+                    if isinstance(v, dict) and not v.get("ephemeral")
+                }
+                af = self._state.get("active_folder")
+                if af and isinstance((self._state.get("folders") or {}).get(af), dict) and self._state["folders"][af].get("ephemeral"):
+                    af = None
+                persist_state = {
+                    "active_folder": af,
+                    "folders": persist_folders,
+                    "project_slug_map": dict(self._state.get("project_slug_map") or {}),
+                }
                 tmp = self.store_path + ".tmp"
                 with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(self._state, f, indent=2)
+                    json.dump(persist_state, f, indent=2)
                 os.replace(tmp, self.store_path)
             except Exception:
                 pass
@@ -387,6 +401,7 @@ class FolderPermissionManager:
         project_slug: str = "",
         set_active: bool = True,
         create_if_missing: bool = True,
+        ephemeral: bool = False,
     ) -> Dict[str, Any]:
         norm_path = self.normalize_folder_path(folder_path)
         for forbidden_dir in ("/.ssh", "/.aws", "/.gnupg"):
@@ -410,6 +425,18 @@ class FolderPermissionManager:
             os.makedirs(norm_path, exist_ok=True)
             norm_path = os.path.realpath(norm_path)
 
+        # Defense-in-depth: any path under SessionWorkspaceManager is ALWAYS ephemeral
+        # (never persisted to project_permissions.json and never promoted to global active_folder).
+        if not ephemeral:
+            try:
+                from ..kernel.session_workspace import get_session_workspace_manager
+
+                if get_session_workspace_manager().is_ephemeral_path(norm_path):
+                    ephemeral = True
+                    set_active = False
+            except Exception:
+                pass
+
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         entry = {
             "folder_path": norm_path,
@@ -425,15 +452,40 @@ class FolderPermissionManager:
             },
             "granted_by_user": True,
             "granted_at": now_iso,
+            "ephemeral": bool(ephemeral),
         }
         with self._lock:
             self._state.setdefault("folders", {})[norm_path] = entry
-            if set_active:
+            if set_active and not ephemeral:
                 self._state["active_folder"] = norm_path
             if project_slug:
-                self._state.setdefault("project_slug_map", {})[project_slug] = norm_path
-            self._save()
+                if ephemeral:
+                    self._ephemeral_slug_map[project_slug] = norm_path
+                else:
+                    self._state.setdefault("project_slug_map", {})[project_slug] = norm_path
+            if not ephemeral:
+                self._save()
         return self.check_permission(norm_path, operation="all")
+
+    def unregister_ephemeral_folder(self, folder_path: str) -> None:
+        if not folder_path:
+            return
+        norm_path = self.normalize_folder_path(folder_path)
+        with self._lock:
+            folders = self._state.get("folders", {})
+            ent = folders.get(norm_path)
+            if isinstance(ent, dict) and ent.get("ephemeral"):
+                folders.pop(norm_path, None)
+            for sl, p in list(self._ephemeral_slug_map.items()):
+                if p == norm_path:
+                    self._ephemeral_slug_map.pop(sl, None)
+
+    def unregister_ephemeral_slug(self, project_slug: str) -> None:
+        clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
+        if not clean_slug:
+            return
+        with self._lock:
+            self._ephemeral_slug_map.pop(clean_slug, None)
 
     def revoke_permission(self, folder_path: str) -> Dict[str, Any]:
         norm_path = self.normalize_folder_path(folder_path)
@@ -445,7 +497,7 @@ class FolderPermissionManager:
                     if self.normalize_folder_path(k) == norm_path:
                         removed = folders.pop(k, None)
             if self._state.get("active_folder") == norm_path:
-                remaining = list(folders.keys())
+                remaining = [k for k, v in folders.items() if not (isinstance(v, dict) and v.get("ephemeral"))]
                 self._state["active_folder"] = remaining[-1] if remaining else None
             self._save()
         return {
@@ -454,7 +506,13 @@ class FolderPermissionManager:
             "active_folder": self._state.get("active_folder"),
         }
 
-    def register_project_location(self, project_slug: str, project_dir: str, project_name: str = "") -> None:
+    def register_project_location(
+        self,
+        project_slug: str,
+        project_dir: str,
+        project_name: str = "",
+        ephemeral: bool = False,
+    ) -> None:
         clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
         if not clean_slug or not project_dir:
             return
@@ -463,18 +521,38 @@ class FolderPermissionManager:
             raise SecurityViolationError(
                 f"Refusing to register project '{clean_slug}' inside the SLMAgents folder ('{norm_dir}')."
             )
+        if not ephemeral:
+            try:
+                from ..kernel.session_workspace import get_session_workspace_manager
+
+                if get_session_workspace_manager().is_ephemeral_path(norm_dir):
+                    ephemeral = True
+            except Exception:
+                pass
         with self._lock:
-            self._state.setdefault("project_slug_map", {})[clean_slug] = norm_dir
+            if ephemeral:
+                self._ephemeral_slug_map[clean_slug] = norm_dir
+            else:
+                self._state.setdefault("project_slug_map", {})[clean_slug] = norm_dir
             if norm_dir in self._state.get("folders", {}):
                 self._state["folders"][norm_dir]["project_slug"] = clean_slug
                 if project_name:
                     self._state["folders"][norm_dir]["project_name"] = project_name
-            self._save()
+            if not ephemeral:
+                self._save()
 
     def resolve_project_dir(self, project_slug: str, default_ws_dir: Optional[str] = None) -> str:
         clean_slug = re.sub(r"[^A-Za-z0-9_.\-]", "", project_slug or "")
+        try:
+            from ..kernel.session_workspace import get_session_workspace_manager
+
+            sess_hit = get_session_workspace_manager().resolve_slug(clean_slug)
+            if sess_hit and os.path.isdir(sess_hit) and not is_inside_slm_engine_folder(sess_hit):
+                return os.path.abspath(sess_hit)
+        except Exception:
+            pass
         with self._lock:
-            mapped = (self._state.get("project_slug_map") or {}).get(clean_slug)
+            mapped = self._ephemeral_slug_map.get(clean_slug) or (self._state.get("project_slug_map") or {}).get(clean_slug)
         if mapped and os.path.isdir(mapped) and not is_inside_slm_engine_folder(mapped):
             return os.path.abspath(mapped)
         ext_root = get_default_external_projects_root()
@@ -486,6 +564,7 @@ class FolderPermissionManager:
                 v
                 for v in (self._state.get("folders") or {}).values()
                 if isinstance(v, dict)
+                and not v.get("ephemeral")
                 and not is_inside_slm_engine_folder(str(v.get("folder_path") or ""))
                 and os.path.isdir(str(v.get("folder_path") or ""))
             ]
@@ -495,6 +574,10 @@ class FolderPermissionManager:
     def get_active_folder(self) -> Optional[str]:
         with self._lock:
             af = self._state.get("active_folder")
+            if af:
+                ent = (self._state.get("folders") or {}).get(af)
+                if isinstance(ent, dict) and ent.get("ephemeral"):
+                    return None
             if (
                 af
                 and not is_inside_slm_engine_folder(str(af))

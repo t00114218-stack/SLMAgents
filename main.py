@@ -3463,11 +3463,18 @@ async def clear_session_endpoint(request: Request = None):
             except Exception:
                 pass
         session_id = req_data.get("session_id")
-        clear_all = req_data.get("clear_all", False)
+        clear_all = bool(req_data.get("clear_all", False))
+        is_new = bool(req_data.get("is_new", False))
         from slm_memory import SLMMemoryManager
         mm = SLMMemoryManager()
+        ws_cleanup = {}
         if clear_all or not session_id:
             mm.clear_all()
+            try:
+                from slm_harness.kernel.session_workspace import get_session_workspace_manager
+                ws_cleanup = get_session_workspace_manager().cleanup_all()
+            except Exception:
+                pass
         else:
             mm.clear_session(session_id)
             try:
@@ -3477,7 +3484,13 @@ async def clear_session_endpoint(request: Request = None):
                 get_blackboard().clear_session(session_id)
             except Exception:
                 pass
-        return {"status": "success", "cleared": True}
+            if not is_new:
+                try:
+                    from slm_harness.kernel.session_workspace import get_session_workspace_manager
+                    ws_cleanup = get_session_workspace_manager().cleanup_session(session_id)
+                except Exception:
+                    pass
+        return {"status": "success", "cleared": True, "workspace_cleanup": ws_cleanup}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 

@@ -2319,7 +2319,17 @@
       var iframe = document.getElementById('canvas-live-preview-iframe');
 
       if (titleEl) titleEl.textContent = window._canvasState.projectName;
-      if (dirEl) dirEl.textContent = window._canvasState.projectDir || 'Select a workspace folder';
+      var _isEphemeralCanvasDir = Boolean(
+        (projectData && projectData.ephemeral_session) ||
+        window._canvasState.ephemeralSession ||
+        (window._canvasState.projectDir && window._canvasState.projectDir.indexOf('slm_session_workspaces') !== -1)
+      );
+      window._canvasState.ephemeralSession = _isEphemeralCanvasDir;
+      if (dirEl) {
+        dirEl.textContent = _isEphemeralCanvasDir
+          ? 'Session Workspace (temporary · auto-cleaned on session end)'
+          : (window._canvasState.projectDir || 'Select a workspace folder');
+      }
       if (urlBar) urlBar.textContent = window._canvasState.liveUrl ? (window.location.origin + window._canvasState.liveUrl) : 'Select a Project Folder to mount live preview';
       if (extLink) extLink.href = window._canvasState.liveUrl || '#';
       if (iframe && window._canvasState.liveUrl) {
@@ -2396,8 +2406,14 @@
       }
     });
 
-    // Load active workspace on page load if user previously set one
-    fetch('/api/projects/builder/state').then(function(r) { return r.json(); }).then(function(d) {
+    // Load active workspace on page load if user previously set an explicit persistent folder or active session workspace
+    var _initSidParam = '';
+    try {
+      var _savedSessions = JSON.parse(localStorage.getItem('slm_chat_sessions') || '[]');
+      var _activeSid = window.currentSessionId || (_savedSessions[0] && _savedSessions[0].id) || '';
+      if (_activeSid) _initSidParam = '?session_id=' + encodeURIComponent(_activeSid);
+    } catch (e) {}
+    fetch('/api/projects/builder/state' + _initSidParam).then(function(r) { return r.json(); }).then(function(d) {
       if (d && d.active_folder && d.active_permission && d.active_permission.permitted) {
         _updateSimpleWorkspaceBar(d.active_folder);
       }
