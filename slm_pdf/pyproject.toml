@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = ["slm_pdf"]
 
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.yml", "*.json"]
+
 [project]
 name = "slm-pdf"
-version = "0.1.0"
+version = "0.2.0"
 description = "Secure local CPU-optimized PDF Chat agent reusing slm_document_parser and slm_rag"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -30,3 +33,8 @@ dependencies = [
 [[project.authors]]
 name = "SLMAgents Core Team"
 email = "maintainers@slmagents.org"
+
+[project.urls]
+Homepage = "https://www.slmagents.ai"
+Repository = "https://github.com/t00114218-stack/SLMAgents"
+"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"

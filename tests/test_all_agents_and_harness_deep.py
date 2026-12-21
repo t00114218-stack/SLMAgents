@@ -529,7 +529,7 @@ class TestHarnessAll10PlanesDeep(unittest.TestCase):
             r_stats = client.get("/api/stats/downloads")
             self.assertEqual(r_stats.status_code, 200)
             st = r_stats.json()
-            self.assertEqual(st["pypi"]["published_count"], 7)
+            self.assertGreaterEqual(st["pypi"]["published_count"], 11)
             self.assertGreater(st["ecosystem_total_with_mirrors"], 0)
 
 

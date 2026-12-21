@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="slm-sentence-pointer",
-    version="0.1.0",
+    version="0.2.0",
     packages=find_packages(),
     include_package_data=True,
     package_data={"slm_sentence_pointer": ["config.yaml"]},

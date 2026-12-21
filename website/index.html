@@ -245,7 +245,7 @@
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
                 <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+202 last 30d &middot; +85 last 7d</div>
-                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">7 PyPI packages &middot; 5 HF models (With Mirrors)</div>
+                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">11 PyPI packages &middot; 5 HF models (With Mirrors)</div>
               </div>
             </div>
 
@@ -298,7 +298,7 @@
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-pypi-count">11</span> published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
                   </div>
                   <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
                 </div>
@@ -1604,7 +1604,11 @@ print(answer)</code></pre>
         { name: 'slm-cli-agent', day: 2, week: 11, month: 37, with_mirrors: 855, without_mirrors: 271 },
         { name: 'slm-document-parser', day: 1, week: 10, month: 24, with_mirrors: 779, without_mirrors: 213 },
         { name: 'slm-code-interpreter', day: 1, week: 6, month: 17, with_mirrors: 752, without_mirrors: 195 },
-        { name: 'slm-db-migration', day: 0, week: 6, month: 18, with_mirrors: 728, without_mirrors: 189 }
+        { name: 'slm-db-migration', day: 0, week: 6, month: 18, with_mirrors: 728, without_mirrors: 189 },
+        { name: 'slm-sentence-pointer', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
+        { name: 'slm-text-to-sql', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
+        { name: 'slm-embeddings', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
+        { name: 'slm-math', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 }
       ],
       hf: [
         { id: 'slmagents/slm-hspnet-sentence-pointer-onnx', downloads: 0 },
@@ -1665,11 +1669,13 @@ print(answer)</code></pre>
       var kpiStats = document.getElementById('eco-kpi-stats');
       var kpiTotalSub = document.getElementById('eco-kpi-total-sub');
       var modeLabel = document.getElementById('eco-pypi-mode-label');
+      var pypiCountEl = document.getElementById('eco-pypi-count');
       var badge = document.getElementById('eco-live-badge');
 
       if (kpiTotal) kpiTotal.textContent = fmtNum(pypiTotal + hfTotal);
       if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth) + ' last 30d · +' + fmtNum(pypiWeek) + ' last 7d';
       if (kpiTotalSub) kpiTotalSub.textContent = pypiSorted.length + ' PyPI packages · ' + ECO_STATE.hf.length + ' HF models (' + (useWith ? 'With Mirrors' : 'Direct / No Mirrors') + ')';
+      if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
       if (modeLabel) modeLabel.textContent = useWith ? 'With Mirrors' : 'Direct (No Mirrors)';
 
       if (badge) {

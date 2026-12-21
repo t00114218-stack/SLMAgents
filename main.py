@@ -3536,6 +3536,10 @@ _PYPI_PUBLISHED_PACKAGES = [
     "slm-document-parser",
     "slm-code-interpreter",
     "slm-db-migration",
+    "slm-sentence-pointer",
+    "slm-text-to-sql",
+    "slm-embeddings",
+    "slm-math",
 ]
 _PYPI_FALLBACK_BASELINE = {
     "slm-orchestrator": {"day": 3, "week": 21, "month": 34, "with_mirrors": 2466, "without_mirrors": 604},
@@ -3545,6 +3549,10 @@ _PYPI_FALLBACK_BASELINE = {
     "slm-document-parser": {"day": 1, "week": 10, "month": 24, "with_mirrors": 779, "without_mirrors": 213},
     "slm-code-interpreter": {"day": 1, "week": 6, "month": 17, "with_mirrors": 752, "without_mirrors": 195},
     "slm-db-migration": {"day": 0, "week": 6, "month": 18, "with_mirrors": 728, "without_mirrors": 189},
+    "slm-sentence-pointer": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
+    "slm-text-to-sql": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
+    "slm-embeddings": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
+    "slm-math": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
 }
 
 

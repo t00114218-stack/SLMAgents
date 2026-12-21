@@ -2,9 +2,15 @@
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+packages = ["slm_sentence_pointer"]
+
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.yml", "*.json"]
+
 [project]
 name = "slm-sentence-pointer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Hierarchical Sentence-Pointer Network (HSPNet): Single-model Pure-CPU replacement for RAG, Embeddings & Rerankers"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -25,3 +31,12 @@ train = [
     "datasets>=2.18.0",
     "onnx>=1.15.0",
 ]
+
+[[project.authors]]
+name = "SLMAgents Core Team"
+email = "maintainers@slmagents.org"
+
+[project.urls]
+Homepage = "https://www.slmagents.ai"
+Repository = "https://github.com/t00114218-stack/SLMAgents"
+"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"

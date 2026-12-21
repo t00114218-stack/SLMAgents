@@ -1,14 +1,17 @@
+import glob
 import os
 import subprocess
+import sys
 import urllib.request
 
 AGENTS = [
-    "slm-cli-agent", "slm-code-interpreter", "slm-data", "slm-db-migration",
-    "slm-document-parser", "slm-email", "slm-embeddings", "slm-git-repo-manager",
-    "slm-json-cleaner", "slm-math", "slm-meeting", "slm-memory", "slm-orchestrator",
-    "slm-pdf", "slm-pkb", "slm-rag", "slm-search-orchestrator", "slm-security",
-    "slm-summarizer", "slm-task-planner", "slm-text-to-sql", "slm-translation",
-    "slm-vision-parser", "slm-voice", "slm-web-agent", "slm-web-scraper"
+    "slm-sentence-pointer", "slm-text-to-sql", "slm-embeddings", "slm-math",
+    "slm-security", "slm-json-cleaner", "slm-data", "slm-pdf", "slm-memory",
+    "slm-task-planner", "slm-git-repo-manager", "slm-vision-parser",
+    "slm-email", "slm-meeting", "slm-pkb", "slm-web-scraper", "slm-web-agent",
+    "slm-search-orchestrator", "slm-translation", "slm-voice",
+    "slm-cli-agent", "slm-code-interpreter", "slm-db-migration",
+    "slm-document-parser", "slm-orchestrator", "slm-rag", "slm-summarizer",
 ]
 
 DIR_MAP = {
@@ -35,8 +38,8 @@ def main():
     remaining = [name for name in AGENTS if name not in published]
     
     print(f"\nStatus:")
-    print(f"  Published: {len(published)}/26")
-    print(f"  Remaining: {len(remaining)}/26")
+    print(f"  Published: {len(published)}/{len(AGENTS)}")
+    print(f"  Remaining: {len(remaining)}/{len(AGENTS)}")
     
     if not remaining:
         print("\nAll packages are already published! 🎉")
@@ -59,11 +62,14 @@ def main():
     print("\nStarting upload...")
     for name in remaining:
         dir_name = DIR_MAP[name]
-        dist_path = f"{dir_name}/dist/*"
+        dist_files = sorted(glob.glob(f"{dir_name}/dist/*"))
+        if not dist_files:
+            print(f"Skipping {name}: no dist files found in {dir_name}/dist/")
+            continue
         print(f"\nUploading {name}...")
         try:
             subprocess.run(
-                ["python3", "-m", "twine", "upload", "--skip-existing", dist_path],
+                [sys.executable, "-m", "twine", "upload", "--non-interactive", "--skip-existing"] + dist_files,
                 check=True
             )
             print(f"Successfully uploaded {name}!")

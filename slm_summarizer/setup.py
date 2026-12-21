@@ -2,13 +2,13 @@ from setuptools import setup
 
 setup(
     name="slm-summarizer",
-    version="0.1.3",
+    version="0.2.0",
     description="A lightweight, CPU-optimized text summarizer powered by a local Small Language Model (SLM)",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",
     author="SLMAgents Core Team",
     author_email="maintainers@slmagents.org",
-    url="https://github.com/SLMAgents TeamCV/SLM-Summarizer",
+    url="https://github.com/t00114218-stack/SLMAgents",
     packages=["slm_summarizer"],
     include_package_data=True,
     install_requires=[

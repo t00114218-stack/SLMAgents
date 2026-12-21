@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = ["slm_memory"]
 
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.yml", "*.json"]
+
 [project]
 name = "slm-memory"
-version = "0.1.0"
+version = "0.2.0"
 description = "CPU-optimized Memory Manager agent building local user preference graphs and persistent context state"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -28,3 +31,8 @@ dependencies = [
 [[project.authors]]
 name = "SLMAgents Core Team"
 email = "maintainers@slmagents.org"
+
+[project.urls]
+Homepage = "https://www.slmagents.ai"
+Repository = "https://github.com/t00114218-stack/SLMAgents"
+"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"

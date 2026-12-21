@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = ["slm_json_cleaner"]
 
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.yml", "*.json"]
+
 [project]
 name = "slm-json-cleaner"
-version = "0.1.0"
+version = "0.2.0"
 description = "A lightweight local CPU-optimized JSON text sanitizer and schema enforcer agent via ONNX Runtime"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -29,3 +32,8 @@ dependencies = [
 [[project.authors]]
 name = "SLMAgents Core Team"
 email = "maintainers@slmagents.org"
+
+[project.urls]
+Homepage = "https://www.slmagents.ai"
+Repository = "https://github.com/t00114218-stack/SLMAgents"
+"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"

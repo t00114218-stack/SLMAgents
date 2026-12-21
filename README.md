@@ -30,9 +30,9 @@ github_repo: t00114218-stack/SLMAgents
 ### Option 1: One-Click Native OS Installers *(No Python Setup Required)*
 Download the standalone app + `./slm` CLI for **macOS (`.dmg`)**, **Windows (`.exe`)**, or **Linux (`.AppImage`)** from [www.slmagents.ai/#os-installers](https://www.slmagents.ai/#os-installers) or the [GitHub Releases](https://github.com/t00114218-stack/SLMAgents/releases) page.
 
-### Option 2: Install Individual Agents from PyPI
+### Option 2: Install Individual Agents from PyPI (`v0.2.0`)
 ```bash
-pip install slm-orchestrator slm-rag slm-summarizer slm-cli-agent slm-code-interpreter slm-document-parser slm-db-migration
+pip install slm-sentence-pointer slm-text-to-sql slm-orchestrator slm-rag slm-summarizer slm-cli-agent slm-code-interpreter slm-document-parser slm-db-migration slm-embeddings slm-math
 ```
 
 ### Option 3: Clone & Run the Full 27-Agent Harness (`./slm`)
@@ -143,10 +143,10 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 | Package | Specialty | Install / Usage |
 | :--- | :--- | :--- |
 | [**`slm_harness`**](./slm_harness) | **10-Plane Pure-CPU Agent Harness (`./slm`)**: Cascade Router, GBNF grammars, `MemoryArena`, Verifiers, MCP & OpenAI `/v1` server | `pip install -e ./slm_harness` |
-| [**`slm_sentence_pointer`**](./slm_sentence_pointer) | **NEW v2.1 · HSPNet Pointer-Offset RAG**: 353 MB INT8 ONNX generation-free CPU RAG with exact verbatim span grounding | [`HF INT8 ONNX`](https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx) |
+| [**`slm_sentence_pointer`**](./slm_sentence_pointer) | **NEW v2.1 · HSPNet Pointer-Offset RAG**: 353 MB INT8 ONNX generation-free CPU RAG with exact verbatim span grounding | `pip install slm-sentence-pointer` |
 | [**`slm_orchestrator`**](./slm_orchestrator) | Autonomous multi-agent router & topological DAG workflow engine | `pip install slm-orchestrator` |
 | [**`slm_rag`**](./slm_rag) | Local CPU RAG engine with hybrid BM25 + dense vectors, context distillation & `[1]` citation grounding | `pip install slm-rag` |
-| [**`slm_text_to_sql`**](./slm_text_to_sql) | Reasoning Text-to-SQL powered by [**`SLMAgents-Text2SQL-R1-1.5B`**](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B) ([GGUF](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF) · [MLX](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit) · [ONNX](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX)) | `pip install -e ./slm_text_to_sql` |
+| [**`slm_text_to_sql`**](./slm_text_to_sql) | Reasoning Text-to-SQL powered by [**`SLMAgents-Text2SQL-R1-1.5B`**](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B) ([GGUF](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF) · [MLX](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit) · [ONNX](https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX)) | `pip install slm-text-to-sql` |
 | [**`slm_summarizer`**](./slm_summarizer) | Single-pass & Map-Reduce hierarchical document summarization | `pip install slm-summarizer` |
 | [**`slm_cli_agent`**](./slm_cli_agent) | Natural-language to safe shell command translator with destructive-command blocklist | `pip install slm-cli-agent` |
 | [**`slm_code_interpreter`**](./slm_code_interpreter) | Sandboxed Python code generation, execution & traceback self-repair | `pip install slm-code-interpreter` |
@@ -156,9 +156,9 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 | [**`slm_json_cleaner`**](./slm_json_cleaner) | Quote-aware malformed JSON & LLM output repair to strict schemas | `pip install -e ./slm_json_cleaner` |
 | [**`slm_vision_parser`**](./slm_vision_parser) | Local OCR (RapidOCR) & vision analysis for screenshots, receipts & diagrams | `pip install -e ./slm_vision_parser` |
 | [**`slm_data`**](./slm_data) | Multi-format CSV/TSV/Excel/Parquet/JSON statistical analyst & query runner | `pip install -e ./slm_data` |
-| [**`slm_math`**](./slm_math) | Exact symbolic algebra, calculus & arithmetic verification via SymPy | `pip install -e ./slm_math` |
+| [**`slm_math`**](./slm_math) | Exact symbolic algebra, calculus & arithmetic verification via SymPy | `pip install slm-math` |
 | [**`slm_security`**](./slm_security) | PII/secret redactor (Luhn cards, API/HF/PyPI/AWS keys) & injection auditor | `pip install -e ./slm_security` |
-| [**`slm_embeddings`**](./slm_embeddings) | Fast batched 384-d quantized ONNX embeddings & cosine similarity server | `pip install -e ./slm_embeddings` |
+| [**`slm_embeddings`**](./slm_embeddings) | Fast batched 384-d quantized ONNX embeddings & cosine similarity server | `pip install slm-embeddings` |
 | [**`slm_pdf`**](./slm_pdf) | Local PDF extraction & grounded document Q&A | `pip install -e ./slm_pdf` |
 | [**`slm_pkb`**](./slm_pkb) | Obsidian/Markdown vault indexer with neural semantic backlink discovery | `pip install -e ./slm_pkb` |
 | [**`slm_memory`**](./slm_memory) | Isolated SQLite WAL entity, preference & multi-turn session memory store | `pip install -e ./slm_memory` |
