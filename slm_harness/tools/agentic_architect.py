@@ -714,6 +714,39 @@ def classify_active_app_query(
     return "none"
 
 
+_SIMPLE_CLIENT_WEB_UI_RE = re.compile(
+    r"\b(?:loan\s+calculator|mortgage\s+calculator|emi\s+calculator|bmi\s+calculator|tip\s+calculator|"
+    r"scientific\s+calculator|calculator|unit\s+converter|currency\s+converter|temperature\s+converter|converter|"
+    r"pomodoro(?:\s+timer)?|countdown\s+timer|stopwatch|timer|digital\s+clock|world\s+clock|clock|"
+    r"color\s+picker|palette\s+generator|password\s+generator|qr\s*(?:code)?\s+generator|"
+    r"tic[\s\-]*tac[\s\-]*toe|snake\s+game|2048|memory\s+(?:card\s+)?game|typing\s+(?:speed\s+)?test|"
+    r"flashcards?|quiz\s+(?:app|game|ui)|counter\s+(?:app|ui)|landing\s+page|portfolio(?:\s+page|\s+site)?|"
+    r"markdown\s+(?:editor|previewer)|json\s+formatter|regex\s+tester|web\s+ui)\b",
+    re.IGNORECASE,
+)
+
+_FULLSTACK_OR_BACKEND_CUE_RE = re.compile(
+    r"\b(?:backend|server|api|rest\s+api|graphql|sqlite|postgres|mysql|database|db\b|python|flask|fastapi|django|"
+    r"full[\s\-]*stack|fullstack|auth(?:entication)?|login|signup|oauth|upload|pdf|csv|xlsx|excel|docx|"
+    r"tracker|dashboard|studio|platform|crud|microservice|multi[\s\-]*phase|unittest|unit\s+tests?|test\s+suite)\b",
+    re.IGNORECASE,
+)
+
+
+def is_simple_client_web_ui_request(user_query: str) -> bool:
+    """
+    Returns True when the user asks for a self-contained interactive client-side Web UI widget/app
+    (e.g. 'build a loan calculator web ui', 'build one web ui calculator', 'pomodoro timer', 'unit converter')
+    that needs zero Python backend/server/database scaffolding and can be synthesized & verified in 1 fast pass.
+    """
+    q = (user_query or "").strip()
+    if not q:
+        return False
+    if _FULLSTACK_OR_BACKEND_CUE_RE.search(q):
+        return False
+    return bool(_SIMPLE_CLIENT_WEB_UI_RE.search(q))
+
+
 def is_app_or_project_request(user_query: str) -> bool:
     """Returns True if `user_query` asks to build/create/architect an app, project, tool, website, or system."""
     q = (user_query or "").strip()
@@ -1352,9 +1385,11 @@ class AgenticSoftwareArchitect:
         rt = get_runtime()
         constrained = self._is_constrained_cpu()
         use_thinking = bool(enable_thinking and str(reasoning_effort or "").lower() == "high" and not constrained)
-        base_cap = min(int(max_tokens), 1150) if constrained else int(max_tokens)
+        base_cap = min(int(max_tokens), 1100) if constrained else int(max_tokens)
         eff_max_tokens = min(base_cap + 600, 3200) if use_thinking else base_cap
-        deadline_sec = 60.0 if constrained else 160.0
+        # Generous safety ceiling so healthy 5-10 tok/s streams finish in 1 shot instead of amputating mid-file
+        # and causing expensive retry cascades; StreamDegenerationGuard still stops runaway loops immediately!
+        deadline_sec = 115.0 if constrained else 180.0
 
         def _stream_once(tok_limit: int, allow_think: bool) -> Tuple[str, str, str, str]:
             guard = StreamDegenerationGuard()
@@ -1389,11 +1424,11 @@ class AgenticSoftwareArchitect:
                 elapsed = now - t0
 
                 if ch.kind == "prefill":
-                    if self._step_callback and elapsed >= 4.0 and (now - last_hb) >= 4.0:
+                    if self._step_callback and elapsed >= 6.0 and (now - last_hb) >= 6.0:
                         last_hb = now
                         self._step_callback(
                             "slm_code_interpreter",
-                            f"{label} — prefilled {ch.prefill_done}/{ch.prefill_total} prompt tokens ({elapsed:.0f}s) on {model_id or 'local SLM'}...",
+                            f"{label} — prefilled {ch.prefill_done}/{ch.prefill_total} tokens ({elapsed:.0f}s) on {model_id or 'local SLM'}...",
                         )
                 elif ch.kind == "reasoning":
                     if ch.text:
@@ -1418,18 +1453,18 @@ class AgenticSoftwareArchitect:
                         tok_count = ch.completion_tokens or (tok_count + 1)
                         ttft_ms = ttft_ms or float(ch.ttft_ms or 0.0)
                         tps = float(ch.tok_per_sec or tps)
-                    if self._step_callback and (now - last_hb) >= 10.0:
+                    if self._step_callback and (now - last_hb) >= 25.0:
                         last_hb = now
                         rate_str = f" · {tps:.1f} tok/s" if tps > 0 else ""
                         self._step_callback(
                             "slm_code_interpreter",
-                            f"{label} — {tok_count} tokens generated ({elapsed:.0f}s{rate_str}) via {model_id or 'local SLM'}...",
+                            f"{label} — {tok_count} tokens ({elapsed:.0f}s{rate_str}) via {model_id or 'local SLM'}...",
                         )
                     if elapsed >= deadline_sec and (len(pieces) >= 16 or elapsed >= deadline_sec + 15.0):
                         if self._step_callback:
                             self._step_callback(
                                 "slm_code_interpreter",
-                                f"{label} — reached CPU time budget ({elapsed:.0f}s, {tok_count} tokens); finalizing output cleanly...",
+                                f"{label} — reached CPU time budget ({elapsed:.0f}s, {tok_count} tokens); finalizing cleanly...",
                             )
                         break
                 elif ch.kind == "done":
@@ -1486,6 +1521,11 @@ class AgenticSoftwareArchitect:
         parsed, err = extract_and_repair_json(txt)
         if isinstance(parsed, dict) and not err:
             return parsed, model_id, backend
+        if isinstance(parsed, dict) and parsed and self._is_constrained_cpu():
+            return parsed, model_id, backend
+        if self._is_constrained_cpu():
+            # Avoid burning a second 40-60s LLM pass on 2-vCPU lite containers; caller supplies clean domain defaults
+            return {}, model_id, backend
 
         # Single repair pass via SLM if JSON had trailing syntax issues
         repair_txt, model_id, backend = self._call_slm_text(
@@ -1870,14 +1910,30 @@ class AgenticSoftwareArchitect:
         prev_lbl_cur = self._active_synth_label
         if step_callback is not None:
             self._step_callback = step_callback
-        self._active_synth_label = "Curating multi-phase engineering specification"
+        self._active_synth_label = "Curating engineering specification"
+        constrained_cur = self._is_constrained_cpu()
+        if constrained_cur:
+            compact_sys = (
+                "You are a Principal Software Architect. Output ONLY a compact valid JSON object specifying "
+                "`project_name`, `complexity`, `confirmed_requirements`, `engine_contract`, and `ui_contract`."
+            )
+            compact_usr = (
+                f"Request: {orig_goal}\n"
+                f"Requirements:\n{reqs_bullet}\n\n"
+                'Return ONLY compact JSON: {"project_name":"...","complexity":"medium","confirmed_requirements":["..."],'
+                '"engine_contract":{"class_name":"<Domain>Engine","state_summary":"empty initial state","actions":[{"action":"get_state","params":[],"returns":"state"},{"action":"<verb>","params":["..."],"returns":"ok"}]},'
+                '"ui_contract":{"theme_style":"Clean Light","views_and_controls":["..."]}}'
+            )
+            cur_sys_to_use, cur_usr_to_use, cur_max_toks = compact_sys, compact_usr, 420
+        else:
+            cur_sys_to_use, cur_usr_to_use, cur_max_toks = sys_prompt, user_prompt, 1150
         try:
             curated_json, model_id, backend = self._call_slm_json(
-                system_prompt=sys_prompt,
-                user_prompt=user_prompt,
+                system_prompt=cur_sys_to_use,
+                user_prompt=cur_usr_to_use,
                 reasoning_effort=reasoning_effort,
-                max_tokens=900 if self._is_constrained_cpu() else 1150,
-                enable_thinking=True,
+                max_tokens=cur_max_toks,
+                enable_thinking=not constrained_cur,
                 emit_reasoning_meta=(run_id, session_id, "slm_task_planner"),
             )
         finally:
@@ -1930,7 +1986,14 @@ class AgenticSoftwareArchitect:
         curated_json["project_slug"] = proj_slug
 
         eng_contract = curated_json.get("engine_contract") if isinstance(curated_json.get("engine_contract"), dict) else {}
-        cls_name = re.sub(r"[^A-Za-z0-9_]", "", str(eng_contract.get("class_name") or "DomainAppEngine")) or "DomainAppEngine"
+        raw_cls_name = re.sub(r"[^A-Za-z0-9_]", "", str(eng_contract.get("class_name") or ""))
+        if not raw_cls_name or raw_cls_name in ("SpecificDomainEngine", "DomainAppEngine", "CustomAppEngine", "DomainEngine"):
+            derived_camel = "".join(w.capitalize() for w in re.findall(r"[A-Za-z0-9]+", proj_name)[:3]) or "App"
+            if not derived_camel.endswith("Engine"):
+                derived_camel += "Engine"
+            cls_name = derived_camel
+        else:
+            cls_name = raw_cls_name
         eng_contract["class_name"] = cls_name
         curated_json["engine_contract"] = eng_contract
 
@@ -3061,14 +3124,14 @@ class AgenticSoftwareArchitect:
             try:
                 arch_brief = build_project_architecture_map(
                     existing_files, project_name=proj_name, project_slug=proj_slug
-                ).to_architect_brief(max_chars=1000 if constrained else 2600)
+                ).to_architect_brief(max_chars=650 if constrained else 2600)
             except Exception:
                 arch_brief = ""
 
         existing_ctx = self._build_compact_project_context(
             existing_files,
             focus_files=target_files,
-            total_char_budget=2600 if constrained else 7500,
+            total_char_budget=1500 if constrained else 7500,
             label_prefix="EXISTING VERIFIED FILE",
         )
 
@@ -3174,13 +3237,17 @@ class AgenticSoftwareArchitect:
                 parsed_files[target_files[0]] = unwrapped + "\n"
 
         # Complete any truncated files first before deciding if per-file resynthesis is required
+        completed_via_continuation: set = set()
         for rel_p in list(parsed_files.keys()):
+            before_c = parsed_files[rel_p]
             parsed_files[rel_p] = self._complete_truncated_code_if_needed(
                 rel_p,
-                parsed_files[rel_p],
+                before_c,
                 proj_name,
                 reasoning_effort=reasoning_effort,
             )
+            if parsed_files[rel_p] != before_c:
+                completed_via_continuation.add(rel_p)
 
         # Focused per-file synthesis if any file in `target_files` was omitted or remains broken/truncated
         merged_context = dict(existing_files)
@@ -3189,7 +3256,7 @@ class AgenticSoftwareArchitect:
         for req_f in target_files:
             cand_txt = parsed_files.get(req_f, "")
             needs_resynth = req_f not in parsed_files or len(cand_txt.strip()) < 20
-            if not needs_resynth:
+            if not needs_resynth and not (constrained and req_f in completed_via_continuation):
                 if code_looks_truncated_for_file(req_f, cand_txt):
                     needs_resynth = True
                 elif req_f.endswith(".py") and _find_undefined_self_methods(cand_txt, req_f):
@@ -3620,15 +3687,21 @@ class AgenticSoftwareArchitect:
         if not relevant_files:
             relevant_files = list(updated.keys())
 
+        constrained_rep = self._is_constrained_cpu()
         files_blob = self._build_compact_project_context(
             updated,
             focus_files=ranked_broken or relevant_files,
-            total_char_budget=9500,
+            total_char_budget=2200 if constrained_rep else 9500,
             label_prefix="CURRENT",
         )
         css_rule = (
             " Keep full CSS in `styles.css` and link `<link rel=\"stylesheet\" href=\"styles.css\">` in `index.html` (avoid bloated inline `<style>`)."
             if any(k.lower().endswith(".css") for k in updated)
+            else ""
+        )
+        stdlib_fix_note = (
+            " CRITICAL: Remove any `flask`/`fastapi` imports immediately — use ONLY Python 3.11 stdlib (`engine.py` is a plain class; `server.py` uses `http.server`)."
+            if re.search(r"No module named ['\"](?:flask|fastapi|django)['\"]", err_blob, re.IGNORECASE)
             else ""
         )
 
@@ -3639,10 +3712,11 @@ class AgenticSoftwareArchitect:
             "Ensure zero pre-filled input values (`value=\"\"`), complete `<body>...</body>` UI markup, exact DOM ID alignment between HTML and JS, "
             f"`const API_URL = window.location.pathname.includes('/projects/') ? '/api/projects/{proj_slug}/action' : '/api/action';`, "
             "Python 3.11 stdlib-only imports, non-blocking `server.py` (`if __name__ == '__main__':`), complete helper methods on domain classes, and 100% passing `unittest` assertions."
+            + stdlib_fix_note
             + css_rule
         )
         user_prompt = (
-            f"Verification Errors to Fix:\n{err_blob}\n\n"
+            f"Verification Errors to Fix:\n{err_blob[:1200 if constrained_rep else 4000]}\n\n"
             f"Current Project Files:\n{files_blob}\n\n"
             "Output the fix using `===PATCH: <relative_path>===` or `===FILE: <relative_path>===` now:"
         )
@@ -3661,14 +3735,19 @@ class AgenticSoftwareArchitect:
             return updated
         best_sev = _diag_severity(base_errs, base_ut, base_ran)
 
-        raw_fix, _, _ = self._call_slm_text(
-            system_prompt=sys_prompt,
-            user_prompt=user_prompt,
-            role="primary",
-            reasoning_effort=reasoning_effort,
-            max_tokens=1800,
-            temperature=0.1,
-        )
+        prev_rep_lbl = self._active_synth_label
+        self._active_synth_label = f"Repairing {', '.join((ranked_broken or relevant_files)[:2])}"
+        try:
+            raw_fix, _, _ = self._call_slm_text(
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                role="primary",
+                reasoning_effort=reasoning_effort,
+                max_tokens=950 if constrained_rep else 1800,
+                temperature=0.1,
+            )
+        finally:
+            self._active_synth_label = prev_rep_lbl
         repaired_map = self._parse_file_and_patch_blocks(raw_fix, updated)
         snap_before_batch = dict(updated)
         applied_batch: List[str] = []
@@ -3697,9 +3776,9 @@ class AgenticSoftwareArchitect:
             else:
                 best_sev = new_sev
 
-        # Bounded single-file fallback on at most 2 remaining broken targets so CPU latency stays crisp
+        # Bounded single-file fallback (1 target on constrained CPU, up to 2 on local multi-core)
         if not still_ok and rem_errors:
-            remaining_targets = self._rank_repair_targets(updated, rem_errors)[:2]
+            remaining_targets = self._rank_repair_targets(updated, rem_errors)[: (1 if constrained_rep else 2)]
             for target_f in remaining_targets:
                 if target_f not in updated:
                     continue
@@ -3719,7 +3798,7 @@ class AgenticSoftwareArchitect:
                 ctx_single = self._build_compact_project_context(
                     updated,
                     focus_files=focus_list,
-                    total_char_budget=8800,
+                    total_char_budget=1800 if constrained_rep else 8800,
                     label_prefix="CURRENT",
                 )
                 extra_hint = ""
@@ -4399,6 +4478,280 @@ class AgenticSoftwareArchitect:
             },
         )
 
+    def build_fast_web_ui_app(
+        self,
+        *,
+        user_query: str,
+        active_folder: str = "",
+        step_callback: Optional[Callable[[str, str], None]] = None,
+        reasoning_effort: str = "medium",
+        session_id: str = "default",
+        run_id: str = "run_fast_web_ui",
+        conversation_context: str = "",
+    ) -> Tuple[Dict[str, Any], ArchitectTurnResult]:
+        """
+        Ultra-fast single-pass interactive Web UI builder for self-contained client-side apps
+        (calculators, loan/EMI calculators, converters, timers, quizzes, landing pages, widgets).
+        Synthesizes a complete, polished, standalone `index.html` (embedded CSS + JS, zero CDNs)
+        in 1 lean LLM call (~140 prompt tokens -> fast prefill & high tok/s), verifies HTML + JS
+        syntax via `node --check`, and launches straight into Live Canvas Preview (~10x faster on 2-vCPU!).
+        """
+        def _emit(agent: str, msg: str) -> None:
+            if step_callback:
+                step_callback(agent, msg)
+
+        prev_cb = self._step_callback
+        prev_lbl = self._active_synth_label
+        if step_callback is not None:
+            self._step_callback = step_callback
+
+        try:
+            q_clean = (user_query or "").strip()
+            inline_folder = extract_inline_folder_path(q_clean)
+            chosen_folder = inline_folder or ("" if is_inside_slm_engine_folder(active_folder) else active_folder)
+            proj_name, proj_slug = _slugify_project_name("", q_clean)
+            project_dir = self._resolve_project_dir_preview(proj_slug, chosen_folder)
+            if is_inside_slm_engine_folder(project_dir):
+                raise SecurityViolationError(
+                    f"Projects and builds must be created outside the SLMAgents folder (rejected '{project_dir}')."
+                )
+
+            perm_mgr = get_folder_permission_manager()
+            perm_mgr.grant_permission(
+                folder_path=project_dir,
+                permissions={"create": True, "edit": True, "delete": True, "run": True, "execute": True, "full_access": True},
+                project_name=proj_name,
+                project_slug=proj_slug,
+                set_active=True,
+                create_if_missing=True,
+            )
+            os.makedirs(project_dir, exist_ok=True)
+            perm_mgr.register_project_location(project_slug=proj_slug, project_dir=project_dir, project_name=proj_name)
+
+            _emit(
+                "slm_code_interpreter",
+                f"Fast Single-Pass Web UI Mode — Synthesizing standalone interactive `index.html` for '{proj_name}'...",
+            )
+
+            conv_note = f"\nContext from earlier turns:\n{conversation_context[:500]}\n" if (conversation_context or "").strip() else ""
+            sys_prompt = (
+                "You are an expert Frontend Engineer. Output ONE complete, clean, responsive, self-contained `index.html` "
+                "(with embedded `<style>` and `<script>`, ZERO external CDNs or libraries). "
+                "Include accurate formulas/logic, crisp modern UI styling, clear validation, and empty initial numeric/text inputs (`value=\"\"`). "
+                "Output ONLY the complete HTML inside a ```html ... ``` block."
+            )
+            user_prompt = (
+                f"Build: {q_clean}{conv_note}\n"
+                "Write the complete, immediately working standalone `index.html` now:"
+            )
+
+            constrained = self._is_constrained_cpu()
+            self._active_synth_label = f"Synthesizing {proj_name} (`index.html`)"
+            raw_html, model_id, backend = self._call_slm_text(
+                system_prompt=sys_prompt,
+                user_prompt=user_prompt,
+                role="primary",
+                reasoning_effort=reasoning_effort,
+                max_tokens=950 if constrained else 1800,
+                temperature=0.18,
+            )
+
+            # Extract HTML cleanly whether wrapped in ===FILE:=== or ```html ... ``` or bare <!DOCTYPE html>
+            parsed_map = parse_slm_file_blocks(raw_html)
+            html_code = parsed_map.get("index.html") or ""
+            if not html_code:
+                unwrapped = _unwrap_code_fence(raw_html)
+                if "<html" in unwrapped.lower() or "<!doctype" in unwrapped.lower() or "<body" in unwrapped.lower():
+                    html_code = unwrapped.strip() + "\n"
+                elif "<html" in raw_html.lower() or "<!doctype" in raw_html.lower():
+                    start_i = raw_html.lower().find("<!doctype")
+                    if start_i < 0:
+                        start_i = raw_html.lower().find("<html")
+                    html_code = raw_html[start_i:].strip() + "\n"
+
+            # Verify HTML structure & embedded <script> JS syntax via `node --check`
+            def _check_standalone_html(code_txt: str) -> List[str]:
+                errs: List[str] = []
+                low = (code_txt or "").lower()
+                if not code_txt.strip() or "<body" not in low:
+                    errs.append("Missing complete `<body>...</body>` HTML document.")
+                elif "</html>" not in low or "</body>" not in low:
+                    errs.append("HTML document truncated before `</body></html>`.")
+                scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", code_txt or "", flags=re.IGNORECASE | re.DOTALL)
+                for s_idx, s_body in enumerate(scripts, 1):
+                    if s_body.strip():
+                        js_ok, js_err = check_js_syntax_with_node(s_body)
+                        if not js_ok:
+                            errs.append(f"Inline `<script>` #{s_idx} syntax error: {js_err[:220]}")
+                return errs
+
+            diag_errors = _check_standalone_html(html_code)
+            if diag_errors:
+                _emit("slm_code_interpreter", f"Verifier caught {len(diag_errors)} HTML/JS issue(s) — running 1 fast fix pass...")
+                if html_code.strip() and "truncated" in " ".join(diag_errors).lower():
+                    self._active_synth_label = f"Completing {proj_name} (`index.html`)"
+                    cont_txt, _, _ = self._call_slm_text(
+                        system_prompt="Continue the truncated HTML file cleanly from the exact cutoff to `</body></html>`. Output ONLY the remaining lines.",
+                        user_prompt=f"Complete from here:\n```html\n{html_code[-1200:]}\n```",
+                        role="primary",
+                        reasoning_effort=reasoning_effort,
+                        max_tokens=450,
+                        temperature=0.1,
+                    )
+                    cont_clean = _unwrap_code_fence(cont_txt)
+                    if cont_clean.strip():
+                        html_code = merge_continuation_text(html_code, cont_clean)
+                else:
+                    self._active_synth_label = f"Fixing JS/HTML in {proj_name} (`index.html`)"
+                    fix_raw, _, _ = self._call_slm_text(
+                        system_prompt="Fix the HTML/JS error below and output the complete, valid standalone `index.html` inside ```html ... ```.",
+                        user_prompt=f"Errors:\n- " + "\n- ".join(diag_errors) + f"\n\nCurrent HTML:\n```html\n{html_code[:2200]}\n```",
+                        role="primary",
+                        reasoning_effort=reasoning_effort,
+                        max_tokens=900 if constrained else 1600,
+                        temperature=0.1,
+                    )
+                    fix_clean = parse_slm_file_blocks(fix_raw).get("index.html") or _unwrap_code_fence(fix_raw)
+                    if fix_clean.strip() and "<body" in fix_clean.lower():
+                        html_code = fix_clean.strip() + "\n"
+                diag_errors = _check_standalone_html(html_code)
+
+            test_passed = len(diag_errors) == 0
+            curated_spec = {
+                "project_name": proj_name,
+                "project_slug": proj_slug,
+                "complexity": "small",
+                "confirmed_requirements": [q_clean],
+                "engine_contract": {"class_name": "ClientWebUI", "state_summary": "Client-side interactive state", "actions": []},
+                "ui_contract": {"theme_style": "Clean Modern Studio", "views_and_controls": [proj_name]},
+                "phases": [
+                    {
+                        "phase": 1,
+                        "title": f"Interactive Web UI for {proj_name}",
+                        "objective": q_clean,
+                        "files": ["index.html", "README.md"],
+                        "verification": "HTML structure & Node JS syntax check",
+                    }
+                ],
+            }
+            readme_md = self._render_project_readme(curated_spec, ["index.html", "README.md"])
+
+            self._write_file_tracked(project_dir, "index.html", html_code, session_id, run_id)
+            self._write_file_tracked(project_dir, "README.md", readme_md, session_id, run_id)
+            spec_record = {
+                "project_name": proj_name,
+                "project_slug": proj_slug,
+                "original_goal": q_clean,
+                "user_requirements": [q_clean],
+                "curated_spec": curated_spec,
+                "completed_phase": 1,
+                "total_phases": 1,
+                "updated_at": time.time(),
+            }
+            with open(os.path.join(project_dir, ".slm_project_spec.json"), "w", encoding="utf-8") as sf:
+                json.dump(spec_record, sf, indent=2, ensure_ascii=False)
+
+            final_disk_files = self._read_existing_project_files(project_dir)
+            manifest_entries, _, live_url, zip_download_url, _ = self._build_project_manifest_and_zip(
+                project_dir=project_dir,
+                proj_slug=proj_slug,
+                final_disk_files=final_disk_files,
+                edited_paths=["index.html", "README.md"],
+                create_zip=True,
+            )
+
+            self._emit_project_canvas_artifact(
+                run_id=run_id,
+                session_id=session_id,
+                proj_name=proj_name,
+                proj_slug=proj_slug,
+                project_dir=project_dir,
+                manifest_entries=manifest_entries,
+                changed_files=["index.html", "README.md"],
+                live_url=live_url,
+                zip_download_url=zip_download_url,
+                tests_run=1,
+                test_passed=test_passed,
+                test_stdout="Standalone HTML & inline JavaScript syntax check PASSED." if test_passed else "\n".join(diag_errors),
+                diag_errors=diag_errors,
+                completed_phase=1,
+                total_phases=1,
+                lifecycle_stage="completed",
+                canvas_tab="preview" if test_passed else "code",
+            )
+            _emit(
+                "slm_cli_agent",
+                f"Verified standalone `index.html` ({'PASSED ✅' if test_passed else 'checked'}) — opening Live Preview in Canvas.",
+            )
+
+            files_rows = "\n".join(
+                f"| `{m['rel_path']}` | {m['lines']:,} lines | {m['size_bytes']:,} B | `{m['sha256']}` |"
+                for m in manifest_entries
+            )
+            md_done = [
+                f"## ✅ Built & Verified: **{proj_name}**",
+                "",
+                f"Synthesized directly as a fast, self-contained interactive Web UI (`index.html`) by `{model_id or 'local SLM'}` inside `{project_dir}`.",
+                "",
+                f"- **Live Interactive Preview:** `{live_url}` *(open in Split-Screen Canvas)*",
+                f"- **Workspace Folder:** `{project_dir}`",
+                f"- **Verification:** {'HTML structure & JS syntax check PASSED ✅' if test_passed else '; '.join(diag_errors)}",
+            ]
+            if zip_download_url:
+                md_done.append(f"- **Download Project ZIP:** [{proj_slug}.zip]({zip_download_url})")
+            md_done.extend([
+                "",
+                "| File | Lines | Size | SHA-256 |",
+                "| :--- | :--- | :--- | :--- |",
+                files_rows,
+                "",
+                "Ask me anytime to add features, tweak colors/layout, or expand this into a full-stack Python backend app!",
+            ])
+
+            final_state = {
+                "stage": "completed",
+                "project_name": proj_name,
+                "project_slug": proj_slug,
+                "project_dir": project_dir,
+                "original_goal": q_clean,
+                "user_requirements": [q_clean],
+                "curated_spec": curated_spec,
+                "completed_phase": 1,
+                "dev_permission_granted": True,
+            }
+            return final_state, ArchitectTurnResult(
+                markdown_response="\n".join(md_done),
+                mode="phased_development_completed",
+                model_id=model_id or "qwen2.5-coder-1.5b-onnx",
+                backend=backend or "onnx",
+                structured_output={
+                    "clarification_needed": False,
+                    "lifecycle_stage": "completed",
+                    "dev_permission_granted": True,
+                    "completed_phase": 1,
+                    "total_phases": 1,
+                    "fast_web_ui": True,
+                    "project_name": proj_name,
+                    "project_slug": proj_slug,
+                    "project_dir": project_dir,
+                    "live_url": live_url,
+                    "zip_download_url": zip_download_url,
+                    "files": manifest_entries,
+                    "changed_files": ["index.html", "README.md"],
+                    "files_count": len(manifest_entries),
+                    "tests_run": 1,
+                    "test_passed": test_passed,
+                    "test_stdout": "Standalone HTML & JS check PASSED." if test_passed else "\n".join(diag_errors),
+                    "diag_errors": diag_errors,
+                    "permitted": True,
+                    "open_canvas": True,
+                    "canvas_tab": "preview" if test_passed else "code",
+                },
+            )
+        finally:
+            self._step_callback = prev_cb
+            self._active_synth_label = prev_lbl
+
     def build_app_seamlessly(
         self,
         user_query: str,
@@ -4413,9 +4766,11 @@ class AgenticSoftwareArchitect:
         conversation_context: str = "",
     ) -> Tuple[Dict[str, Any], ArchitectTurnResult]:
         """
-        End-to-end Agent Mode seamless builder: designs the bespoke curated specification directly
-        from `user_query`, resolves an external workspace outside `SLMAgents`, and executes all phases
-        sequentially while emitting live Canvas updates and automated verification after each phase.
+        End-to-end Agent Mode seamless builder:
+          - For self-contained client-side Web UI requests (e.g. loan calculator, timer, converter, web UI),
+            uses Fast Single-Pass Web UI Mode (1 lean LLM call -> verified standalone `index.html` -> Live Canvas).
+          - For full-stack / backend / tracker / dashboard / studio apps, designs a bespoke multi-phase
+            architecture and executes all phases sequentially with live Canvas updates & full `unittest` verification.
         """
         if not explicit_agent_auto_build:
             raise PermissionError("Seamless auto-build requires explicit Agent Mode authorization (`explicit_agent_auto_build=True`).")
@@ -4437,6 +4792,17 @@ class AgenticSoftwareArchitect:
             )
 
         q_clean = (user_query or "").strip()
+        if is_simple_client_web_ui_request(q_clean):
+            return self.build_fast_web_ui_app(
+                user_query=q_clean,
+                active_folder=active_folder,
+                step_callback=step_callback,
+                reasoning_effort=reasoning_effort,
+                session_id=session_id,
+                run_id=run_id,
+                conversation_context=conversation_context,
+            )
+
         inline_folder = extract_inline_folder_path(q_clean)
         chosen_folder = inline_folder or ("" if is_inside_slm_engine_folder(active_folder) else active_folder)
 

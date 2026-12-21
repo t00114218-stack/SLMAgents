@@ -570,6 +570,96 @@ class TestHarnessCodingAgentAndContext(unittest.TestCase):
         self.assertIn("evaluate_expression", readme)
         self.assertIn("python3 server.py", readme)
 
+    def test_09_fast_single_pass_web_ui_for_loan_calculator(self) -> None:
+        """
+        Verifies simple client-side Web UI requests ('build a loan calculator web ui') execute in
+        1 single lean LLM call -> verified standalone index.html -> Live Canvas Preview, while
+        full-stack/tracker/backend requests still use the multi-phase architecture.
+        """
+        from slm_harness.tools.agentic_architect import (
+            AgenticSoftwareArchitect,
+            is_simple_client_web_ui_request,
+        )
+
+        # Classification check
+        for fast_q in (
+            "build a loan calculator web ui",
+            "build one web ui calculator",
+            "build a pomodoro timer",
+            "create a unit converter web ui",
+        ):
+            self.assertTrue(is_simple_client_web_ui_request(fast_q), f"Expected fast Web UI for: {fast_q!r}")
+
+        for fullstack_q in (
+            "build a macro calorie tracker web app",
+            "create a sprint task tracker web app with priority and status",
+            "build a loan calculator with Python backend API and SQLite database",
+            "create an automation test studio web app",
+        ):
+            self.assertFalse(is_simple_client_web_ui_request(fullstack_q), f"Expected full-stack for: {fullstack_q!r}")
+
+        # End-to-end 1-call execution check
+        sample_loan_html = """<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Loan Calculator</title><style>body{font-family:sans-serif;}</style></head>
+<body>
+  <main>
+    <h1>Loan Calculator</h1>
+    <input id="amount" type="number" value="" placeholder="Loan Amount">
+    <input id="rate" type="number" value="" placeholder="Annual Rate (%)">
+    <input id="years" type="number" value="" placeholder="Years">
+    <button id="calc-btn" type="button">Calculate</button>
+    <div id="result"></div>
+  </main>
+  <script>
+    document.getElementById('calc-btn').addEventListener('click', function () {
+      const p = parseFloat(document.getElementById('amount').value || '0');
+      const r = parseFloat(document.getElementById('rate').value || '0') / 100 / 12;
+      const n = parseFloat(document.getElementById('years').value || '0') * 12;
+      const out = document.getElementById('result');
+      if (p <= 0 || n <= 0) { out.textContent = 'Enter positive values.'; return; }
+      const m = r > 0 ? (p * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : (p / n);
+      out.textContent = 'Monthly Payment: $' + m.toFixed(2);
+    });
+  </script>
+</body>
+</html>"""
+
+        call_count = {"n": 0}
+        prompt_lens = []
+
+        def _one_shot_slm(self_arch, system_prompt, user_prompt, **kwargs):
+            call_count["n"] += 1
+            prompt_lens.append(len(system_prompt) + len(user_prompt))
+            return f"```html\n{sample_loan_html}\n```", "qwen2.5-coder-1.5b-onnx", "onnx"
+
+        perm_mgr = get_folder_permission_manager()
+        with tempfile.TemporaryDirectory() as tmp_ws:
+            try:
+                perm_mgr.grant_permission(tmp_ws, set_active=True)
+                kernel = get_kernel()
+                with patch.object(AgenticSoftwareArchitect, "_call_slm_text", new=_one_shot_slm):
+                    out = kernel.run_turn(
+                        user_query="build a loan calculator web ui",
+                        session_id=f"sess_loan_{uuid.uuid4().hex[:6]}",
+                        interaction_mode="agent",
+                        auto_build=True,
+                        active_project_dir=tmp_ws,
+                    )
+                self.assertEqual(call_count["n"], 1, f"Expected exactly 1 LLM call, got {call_count['n']}")
+                self.assertLess(prompt_lens[0], 900, f"Prompt should be ultra-lean (<900 chars), got {prompt_lens[0]}")
+                so = out.structured_output or {}
+                self.assertTrue(so.get("fast_web_ui"))
+                self.assertTrue(so.get("test_passed"))
+                self.assertEqual(so.get("canvas_tab"), "preview")
+                self.assertTrue(os.path.isfile(os.path.join(so["project_dir"], "index.html")))
+                self.assertFalse(os.path.exists(os.path.join(so["project_dir"], "engine.py")))
+            finally:
+                if "so" in locals() and so.get("project_dir"):
+                    perm_mgr.revoke_permission(so["project_dir"])
+                perm_mgr.revoke_permission(tmp_ws)
+                perm_mgr.set_active_folder(None)
+
 
 if __name__ == "__main__":
     unittest.main()
