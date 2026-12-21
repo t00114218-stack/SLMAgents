@@ -95,8 +95,28 @@ _APP_OR_PROJECT_BUILD_RE = re.compile(
     r".*\b(?:website|web\s*app|webapp|web\s+application|application|app|platform|dashboard|portal|"
     r"test\s+suite|testing\s+studio|test\s+studio|autotest|studio|workbench|playground|microservice|"
     r"service|backend|frontend|fullstack|full[\s\-]*stack|system|project|tool|cli|tracker|calculator|"
-    r"manager|organizer|board|kanban|game|editor|analyzer|scanner|inspector|monitor|scheduler|bot|api)\b",
+    r"manager|organizer|board|kanban|game|editor|analyzer|scanner|inspector|monitor|scheduler|bot|api|"
+    r"timer|stopwatch|pomodoro|converter|generator|planner|notes|notepad|notebook|journal|todo|"
+    r"checklist|calendar|portfolio|blog|store|shop|ecommerce|crm|chat|messenger|viewer|quiz|flashcards|"
+    r"habit|workout|fitness|budget|expense|invoice|booking|weather|recipe|gallery|landing\s+page|wiki|clone)\b"
+    r"|\b(?:build|create|make)\s+(?:me\s+)?something\s+(?:that|to|for)\b",
     re.IGNORECASE | re.DOTALL,
+)
+
+_SINGLE_FILE_OPERATION_RE = re.compile(
+    r"^\s*(?:/(?:agent|low|medium|high|fast|deep)\s+)*"
+    r"(?:(?:please|can\s+you|could\s+you|help\s+me|i\s+want\s+(?:you\s+)?to|just)\s+)*"
+    r"(?:create|write|make|save|add|generate|touch|edit|modify|update|patch|delete|remove)\s+"
+    r"(?:a\s+|an\s+|the\s+|new\s+)?(?:(?:python|js|javascript|ts|typescript|html|css|json|yaml|bash|shell|markdown|text|config|test|source)\s+)?"
+    r"(?:file|script|module)?\s*"
+    r"[`'\"]?(?:[A-Za-z0-9_.\-/]+\.(?:py|js|jsx|ts|tsx|mjs|cjs|html|htm|css|scss|json|yaml|yml|toml|ini|cfg|md|txt|sql|sh|bash|go|rs|java|c|cpp|h|hpp|rb|php|xml)|"
+    r"Dockerfile|Makefile|requirements\.txt|package\.json|pyproject\.toml|\.gitignore)[`'\"]?(?:\s|$|[,.:;])",
+    re.IGNORECASE,
+)
+
+_FULL_MULTI_FILE_APP_CUE_RE = re.compile(
+    r"\b(?:web\s*app|webapp|web\s+application|full[\s\-]*stack|website|platform|dashboard|studio|application|multi[\s\-]*page|complete\s+app|entire\s+app)\b",
+    re.IGNORECASE,
 )
 
 _EXPLICIT_NEW_APP_BUILD_RE = re.compile(
@@ -650,6 +670,18 @@ def classify_active_app_query(
         if not meaningful_extra or (len(meaningful_extra) == 1 and bool(_match_typo_verb(meaningful_extra[0], _RUN_LAUNCH_CANONICAL_VERBS))):
             return "run_verify"
 
+    # Never hijack read-only document/file reading or general conceptual Q&A into editing the active app!
+    is_readonly_doc_or_qa_lead = bool(
+        re.match(
+            r"^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?"
+            r"(?:read|summarize|summarise|analyze|analyse|extract|explain|describe|define|compare|what\s+(?:is|are|does)|how\s+(?:does|do))\b",
+            q,
+            re.IGNORECASE,
+        )
+    )
+    if is_readonly_doc_or_qa_lead and not has_edit_or_behavior_cue:
+        return "none"
+
     # Contextual edits, bug reports, UI adjustments, or natural-language feature instructions in the active app workspace
     if _ACTIVE_PROJECT_FOLLOWUP_EDIT_RE.match(q) and len(words) >= 2:
         return "modify"
@@ -688,6 +720,10 @@ def is_app_or_project_request(user_query: str) -> bool:
         return False
     q_clean = re.sub(r"^/(?:plan|clarify|low|medium|high|fast|deep|goal|boost)\b\s*", "", q, flags=re.IGNORECASE).strip()
     if not q_clean or _SINGLE_SNIPPET_QUESTION_RE.match(q_clean):
+        return False
+    # Single-file creation/editing (e.g. "create calculator.py", "write a file utils.py", "create Dockerfile")
+    # should be executed directly by the coding-agent ReAct file tools rather than a multi-phase web-app scaffold!
+    if _SINGLE_FILE_OPERATION_RE.match(q_clean) and not _FULL_MULTI_FILE_APP_CUE_RE.search(q_clean):
         return False
     if _APP_OR_PROJECT_BUILD_RE.search(q_clean):
         return True
@@ -1370,6 +1406,7 @@ class AgenticSoftwareArchitect:
         interaction_mode: str = "agent",
         session_id: str = "default",
         run_id: str = "run_arch",
+        conversation_context: str = "",
     ) -> Tuple[Dict[str, Any], ArchitectTurnResult]:
         def _emit(agent: str, msg: str) -> None:
             if step_callback:
@@ -1412,8 +1449,10 @@ class AgenticSoftwareArchitect:
             "and formulate 4 sharp clarifying questions to curate the plan together with the user. "
             "Output ONLY a valid JSON object matching the requested schema."
         )
+        conv_ctx_clean = (conversation_context or "").strip()[:1400]
         user_prompt = (
             f"User Request:\n{q_clean}\n\n"
+            + (f"Recent Conversation Context (prior goals & requirements discussed by user):\n{conv_ctx_clean}\n\n" if conv_ctx_clean else "")
             + (f"Workspace Context:\n{ws_snapshot}\n\n" if ws_snapshot else "")
             + "Return ONLY a JSON object with these exact keys:\n"
             "{\n"
@@ -4132,6 +4171,7 @@ class AgenticSoftwareArchitect:
         session_id: str = "default",
         run_id: str = "run_seamless_build",
         curated_state: Optional[Dict[str, Any]] = None,
+        conversation_context: str = "",
     ) -> Tuple[Dict[str, Any], ArchitectTurnResult]:
         """
         End-to-end Agent Mode seamless builder: designs the bespoke curated specification directly
@@ -4168,15 +4208,24 @@ class AgenticSoftwareArchitect:
 
         # Reuse curated specification synthesizer starting from a direct Agent state
         seed_state: Dict[str, Any] = dict(curated_state or {})
+        conv_ctx_clean = (conversation_context or "").strip()[:1400]
+        seed_reqs = list(seed_state.get("user_requirements") or [q_clean])
+        if conv_ctx_clean and conv_ctx_clean not in "\n".join(seed_reqs):
+            seed_reqs.insert(0, f"Prior Conversation Requirements:\n{conv_ctx_clean}")
         seed_state.update({
             "original_goal": seed_state.get("original_goal") or q_clean,
-            "user_requirements": list(seed_state.get("user_requirements") or [q_clean]),
+            "user_requirements": seed_reqs,
             "target_folder": chosen_folder,
             "completed_phase": 0,
         })
+        curate_input = (
+            f"{q_clean}\n\nPrior Conversation Context:\n{conv_ctx_clean}"
+            if conv_ctx_clean
+            else q_clean
+        )
         spec_state, _ = self.curate_plan_with_user_inputs(
             state=seed_state,
-            user_input=q_clean,
+            user_input=curate_input,
             active_folder=chosen_folder,
             step_callback=step_callback,
             reasoning_effort=reasoning_effort,

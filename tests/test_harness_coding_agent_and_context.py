@@ -1,0 +1,498 @@
+"""
+Comprehensive Regression Tests for Coding-Agent Workflows, Multi-Turn Context Memory,
+Anti-Hijack Routing, Workspace-Scoped File Tools, and Hallucination Guards.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+import uuid
+from unittest.mock import patch
+
+from slm_harness.config import ApprovalPolicy, CPUProfile, HarnessConfig, MODEL_CATALOG, get_config
+from slm_harness.context.compiler import CORE_SYSTEM_PROMPT, ContextCompiler
+from slm_harness.governance.policy import get_folder_permission_manager
+from slm_harness.kernel.checkpoints import TurnNode, get_checkpoint_store
+from slm_harness.kernel.state_machine import TurnStateMachine, get_kernel
+from slm_harness.memory.blackboard import get_blackboard
+from slm_harness.memory.session_tree import get_session_memory
+from slm_harness.orchestrator.cascade_router import ExecutionMode, get_cascade_router
+from slm_harness.runtime.onnx_cpu import GenerationResult
+from slm_harness.tools.agentic_architect import is_app_or_project_request
+from slm_harness.tools.registry import ToolExecutionContext, get_tool_registry
+
+
+def _make_gen(text: str, model_id: str = "qwen3-4b-gguf", backend: str = "gguf") -> GenerationResult:
+    return GenerationResult(
+        text=text,
+        reasoning="",
+        model_id=model_id,
+        backend=backend,
+        prompt_tokens=64,
+        completion_tokens=max(8, len(text.split())),
+        ttft_ms=10.0,
+        total_ms=25.0,
+        tok_per_sec=40.0,
+        finish_reason="stop",
+    )
+
+
+class TestHarnessCodingAgentAndContext(unittest.TestCase):
+    def test_01_core_prompt_is_lean_and_quality_critic_blocks_unrequested_slides_and_leaks(self) -> None:
+        # CORE_SYSTEM_PROMPT must NOT inject Slide 1 / PPT deck / Resume boilerplate on every turn
+        self.assertNotIn("### Slide 1", CORE_SYSTEM_PROMPT)
+        self.assertNotIn("<!-- DOCUMENT_START -->", CORE_SYSTEM_PROMPT)
+        self.assertIn("Suryaprakash", CORE_SYSTEM_PROMPT)
+
+        # Exact reproduction of the user's reported PPT/zero-template hallucination
+        bad_slide_hallucination = (
+            "Title: Designing a Web Application: A Zero-Template Approach "
+            "Slide 1: Introduction Hello everyone! Let's start by defining what we mean by "
+            "\"zero-template\" software engineering. "
+            "Slide 2: Zero-Template Software Engineering Zero-template software engineering is a method "
+            "where the initial architecture and design are not predefined. "
+            "Slide 3: Phase-by-Phase Development We'll break down the project into phases."
+        )
+        ok_bad, reason_bad = TurnStateMachine._inspect_response_quality(
+            bad_slide_hallucination,
+            "build something to track my daily coding tasks",
+        )
+        self.assertFalse(ok_bad)
+        self.assertTrue("slide" in reason_bad.lower() or "methodology" in reason_bad.lower(), reason_bad)
+
+        # When the user EXPLICITLY asks for a presentation/slides, slide decks are allowed
+        requested_slides = (
+            "### Slide 1: Product Launch Overview\nKey goals and timeline.\n\n"
+            "### Slide 2: Architecture Highlights\nPure-CPU local execution at zero cloud cost.\n\n"
+            "### Slide 3: Roadmap\nQ1-Q4 milestones and rollout plan."
+        )
+        ok_req, reason_req = TurnStateMachine._inspect_response_quality(
+            requested_slides,
+            "create a PowerPoint slide deck presentation for our product launch",
+        )
+        self.assertTrue(ok_req, f"Explicit slide request was wrongly rejected: {reason_req}")
+
+    def test_02_assistant_previous_reply_never_hijacked_as_attached_document(self) -> None:
+        kernel = get_kernel()
+        sess_id = f"test_no_attached_doc_hijack_{uuid.uuid4().hex[:8]}"
+        bb = get_blackboard()
+        sess_mem = get_session_memory()
+
+        # Simulate Turn 1 leaving a >= 450-word assistant response in session memory & blackboard,
+        # with ZERO documents attached.
+        long_prev_reply = (
+            "Here is an initial architecture outline for your tracker app covering tasks, priorities, "
+            "filtering, local storage persistence, keyboard shortcuts, and CSV exports. " * 25
+        )
+        bb.put(sess_id, "last_attached_doc_text", "")
+        bb.put(sess_id, "last_substantial_content", long_prev_reply)
+        sess_mem.record_exchange(
+            session_id=sess_id,
+            user_query="I want to build a task tracker for my sprint",
+            assistant_response=long_prev_reply,
+            agent_used="direct_assistant",
+            mode="fast_direct",
+            run_id=f"run_seed_{uuid.uuid4().hex[:6]}",
+        )
+
+        # Turn 2 asks a normal follow-up containing words in _DEEP_DOC_READ_INTENT_RE ("explain", "review")
+        with patch.object(
+            kernel,
+            "_stream_llm_with_events",
+            return_value=(
+                "You're right — let's stop talking about architecture and build your sprint task tracker directly. "
+                "Tell me if you want me to create the files now or switch to Agent mode.",
+                "qwen3-4b-gguf",
+                "gguf",
+                12.0,
+                42.0,
+            ),
+        ):
+            out = kernel.run_turn(
+                user_query="explain why this isn't building what I asked and review the gap",
+                session_id=sess_id,
+                interaction_mode="agent",
+            )
+
+        self.assertNotIn("Deep Document Intelligence Report", out.final_text)
+        self.assertNotIn("Attached_Document", out.final_text)
+        self.assertIn("sprint task tracker", out.final_text.lower())
+
+        # Also verify _critique_and_repair_response does NOT hijack general queries into README.md report!
+        from slm_harness.runtime.arena import CancellationToken
+
+        q_gen = "review why the build plan missed my custom columns"
+        rdec = get_cascade_router().route(q_gen)
+        with patch("slm_harness.kernel.state_machine.get_runtime") as mock_rt:
+            mock_rt.return_value.generate.return_value = _make_gen(
+                "The previous draft missed your custom columns because they were not listed in the schema. Let's add them cleanly."
+            )
+            repaired, was_rep = kernel._critique_and_repair_response(
+                final_text="Slide 1: Intro\nSlide 2: Zero-Template Software Engineering",
+                user_query=q_gen,
+                run_id="run_no_doc_hijack",
+                session_id=sess_id,
+                parent_span_id="span_root",
+                route_dec=rdec,
+                artifacts=(),
+                evidence_chunks=(),
+                fallback_doc="",
+                cancel_token=CancellationToken("run_no_doc_hijack"),
+            )
+        self.assertTrue(was_rep)
+        self.assertNotIn("Deep Document Intelligence Report", repaired)
+        self.assertNotIn("README.md", repaired)
+        self.assertIn("custom columns", repaired.lower())
+
+    def test_03_context_compiler_preserves_multi_turn_history_on_lite_budget(self) -> None:
+        cfg = HarnessConfig(
+            profile=CPUProfile.LITE,
+            context_window=3072,
+            workspace_instructions="Workspace Coding Rules:\n" + ("Keep code modular and tested. " * 60),
+        )
+        compiler = ContextCompiler(config=cfg)
+        lineage = [
+            TurnNode(
+                turn_id="t1",
+                session_id="s_lite",
+                parent_turn_id=None,
+                branch_name="main",
+                role="user",
+                content="I want a Python CLI tool for splitting expenses among roommates with CSV export.",
+            ),
+            TurnNode(
+                turn_id="t2",
+                session_id="s_lite",
+                parent_turn_id="t1",
+                branch_name="main",
+                role="assistant",
+                content=("Detailed roommate expense splitter design and edge cases. " * 90),
+            ),
+            TurnNode(
+                turn_id="t3",
+                session_id="s_lite",
+                parent_turn_id="t2",
+                branch_name="main",
+                role="user",
+                content="Also support unequal percentage splits and INR currency.",
+            ),
+            TurnNode(
+                turn_id="t4",
+                session_id="s_lite",
+                parent_turn_id="t3",
+                branch_name="main",
+                role="assistant",
+                content=("Updated design supporting unequal percentages and INR formatting. " * 95),
+            ),
+        ]
+        compiled = compiler.compile(
+            user_query="Now write the split calculation logic using what we agreed on.",
+            lineage=lineage,
+            extra_system_instructions="Specialist Instructions:\n" + ("Write clean PEP-8 Python. " * 60),
+            reserved_output_tokens=2400,
+        )
+        self.assertGreaterEqual(compiled.included_turns, 2, "Lite context budget must never starve conversation history to 0!")
+        history_joined = "\n".join(m["content"] for m in compiled.messages[1:-1]).lower()
+        self.assertTrue(
+            "percentage" in history_joined or "inr" in history_joined or "roommates" in history_joined,
+            f"Recent user requirements missing from compiled history: {history_joined[:300]}",
+        )
+
+    def test_04_client_history_hydration_and_referential_build_followup(self) -> None:
+        kernel = get_kernel()
+        sess_id = f"test_hydrate_ref_build_{uuid.uuid4().hex[:8]}"
+        ckpt = get_checkpoint_store()
+        self.assertEqual(ckpt.get_branch_lineage(sess_id, limit=5), [])
+
+        captured_calls = []
+
+        def _fake_think(self_arch, user_query, **kwargs):
+            from slm_harness.tools.agentic_architect import ArchitectTurnResult
+
+            captured_calls.append({"user_query": user_query, "conversation_context": kwargs.get("conversation_context", "")})
+            return (
+                {"stage": "awaiting_user_requirements", "project_name": "Workout Tracker", "original_goal": user_query},
+                ArchitectTurnResult(
+                    markdown_response="### Plan for Workout Tracker\nCaptured your sets, reps, and weekly volume requirements.",
+                    mode="clarification_plan",
+                    structured_output={"clarification_needed": True, "lifecycle_stage": "awaiting_user_requirements"},
+                ),
+            )
+
+        client_hist = [
+            {"role": "user", "content": "I want to track my workouts with exercises, sets, reps, rest timer, and weekly volume charts."},
+            {"role": "assistant", "content": "That sounds great! We can organize workouts by muscle group, log sets/reps, and chart weekly volume."},
+            {"role": "user", "content": "okay build it"},  # Frontend appends current msg before slicing!
+        ]
+
+        with patch("slm_harness.tools.agentic_architect.AgenticSoftwareArchitect.think_and_draft_initial_plan", new=_fake_think):
+            out = kernel.run_turn(
+                user_query="okay build it",
+                session_id=sess_id,
+                interaction_mode="agent",
+                auto_build=False,
+                client_history=client_hist,
+            )
+
+        self.assertEqual(out.mode, "clarification_plan")
+        self.assertEqual(len(captured_calls), 1)
+        self.assertIn("workouts", captured_calls[0]["user_query"].lower())
+        self.assertIn("rest timer", captured_calls[0]["conversation_context"].lower())
+        # Verify hydrated lineage did NOT duplicate "okay build it" before recording the exchange
+        lineage = ckpt.get_branch_lineage(sess_id, limit=10)
+        user_turns = [n.content for n in lineage if n.role == "user"]
+        self.assertEqual(user_turns[0], client_hist[0]["content"])
+        self.assertEqual(user_turns.count("okay build it"), 1)
+
+    def test_05_coding_agent_routing_distinguishes_single_files_vs_full_apps(self) -> None:
+        router = get_cascade_router()
+
+        # Single-file & workspace operations -> NOT multi-phase web app, MUST route to REACT_LOOP!
+        file_ops = [
+            "create a file calculator.py with add and subtract functions",
+            "create utils.py with a retry decorator",
+            "write config.json with port 8080",
+            "edit server.py to add request logging",
+            "delete temp_notes.txt",
+            "list all files in this folder",
+            "grep for handle_action in the codebase",
+            "run python3 -m unittest",
+            "create Dockerfile for this Python service",
+        ]
+        for q in file_ops:
+            self.assertFalse(is_app_or_project_request(q), f"Single-file/workspace command misclassified as full app: {q!r}")
+            dec = router.route(q)
+            self.assertEqual(dec.mode, ExecutionMode.REACT_LOOP, f"Expected REACT_LOOP for {q!r}, got {dec.mode} ({dec.stage_used})")
+
+        # Natural full-app / tool requests -> MUST be recognized as app/project builds!
+        app_reqs = [
+            "build me a pomodoro timer with dark mode",
+            "build something to convert JSON to CSV",
+            "create a personal budget tracker web app",
+            "make a markdown notes app with search",
+            "create a web application with index.html and server.py for habit tracking",
+        ]
+        for q in app_reqs:
+            self.assertTrue(is_app_or_project_request(q), f"Natural app build request missed: {q!r}")
+
+    def test_06_workspace_scoped_file_tools_permitted_auto_allow_and_readonly_gate(self) -> None:
+        perm_mgr = get_folder_permission_manager()
+        reg = get_tool_registry()
+        cfg = get_config()
+        prev_policy = cfg.approval_policy
+        # Explicitly keep default AUTO_SAFE policy to verify user-permitted external folders don't deadlock!
+        cfg.approval_policy = ApprovalPolicy.AUTO_SAFE
+
+        with tempfile.TemporaryDirectory() as tmp_ws:
+            try:
+                perm_mgr.grant_permission(
+                    folder_path=tmp_ws,
+                    project_name="Coding Agent Scratch",
+                    project_slug="coding_agent_scratch",
+                    set_active=False,
+                )
+                ctx_rw = ToolExecutionContext(
+                    run_id="run_rw",
+                    session_id="sess_rw",
+                    workspace_dir=tmp_ws,
+                    read_only=False,
+                )
+
+                # 1. fs_write using RELATIVE path must write inside tmp_ws (NOT SLMAgents repo!)
+                w_res = reg.execute(
+                    "fs_write",
+                    {
+                        "path": "src/retry_utils.py",
+                        "content": "def add(a: int, b: int) -> int:\n    return a + b\n",
+                    },
+                    ctx_rw,
+                )
+                self.assertTrue(w_res.ok, w_res.output_text)
+                self.assertIn("[syntax: Python AST OK]", w_res.output_text)
+                expected_file = os.path.join(tmp_ws, "src", "retry_utils.py")
+                self.assertTrue(os.path.isfile(expected_file))
+                self.assertFalse(os.path.exists(os.path.join(cfg.workspace_dir, "src", "retry_utils.py")))
+
+                # 2. fs_list, fs_read, fs_grep all resolve inside tmp_ws
+                l_res = reg.execute("fs_list", {"path": "."}, ctx_rw)
+                self.assertTrue(l_res.ok, l_res.output_text)
+                self.assertIn("retry_utils.py", l_res.output_text)
+
+                r_res = reg.execute("fs_read", {"path": "src/retry_utils.py"}, ctx_rw)
+                self.assertTrue(r_res.ok, r_res.output_text)
+                self.assertIn("def add(a: int, b: int)", r_res.output_text)
+
+                g_res = reg.execute("fs_grep", {"pattern": "def add"}, ctx_rw)
+                self.assertTrue(g_res.ok, g_res.output_text)
+                self.assertIn("retry_utils.py:1:", g_res.output_text)
+
+                # 3. fs_edit modifies the file in tmp_ws
+                e_res = reg.execute(
+                    "fs_edit",
+                    {
+                        "path": "src/retry_utils.py",
+                        "target": "return a + b",
+                        "replacement": "return int(a) + int(b)",
+                    },
+                    ctx_rw,
+                )
+                self.assertTrue(e_res.ok, e_res.output_text)
+                with open(expected_file, "r", encoding="utf-8") as fh:
+                    self.assertIn("return int(a) + int(b)", fh.read())
+
+                # 4. shell_exec runs python inside tmp_ws without stalling under AUTO_SAFE
+                s_res = reg.execute(
+                    "shell_exec",
+                    {"command": "python3 -c \"from src.retry_utils import add; print(add(20, 22))\""},
+                    ctx_rw,
+                )
+                self.assertTrue(s_res.ok, s_res.output_text)
+                self.assertIn("42", s_res.output_text)
+
+                # 5. Read-only mode (ASK/PLAN) strictly blocks fs_write, fs_edit, fs_delete, and mutating shell
+                ctx_ro = ToolExecutionContext(
+                    run_id="run_ro",
+                    session_id="sess_ro",
+                    workspace_dir=tmp_ws,
+                    read_only=True,
+                )
+                ro_w = reg.execute("fs_write", {"path": "blocked.py", "content": "x = 1\n"}, ctx_ro)
+                self.assertFalse(ro_w.ok)
+                self.assertIn("read-only mode", ro_w.output_text.lower())
+                self.assertFalse(os.path.exists(os.path.join(tmp_ws, "blocked.py")))
+
+                ro_r = reg.execute("fs_read", {"path": "src/retry_utils.py"}, ctx_ro)
+                self.assertTrue(ro_r.ok)
+
+                # 6. fs_delete removes the file cleanly
+                d_res = reg.execute("fs_delete", {"path": "src/retry_utils.py"}, ctx_rw)
+                self.assertTrue(d_res.ok, d_res.output_text)
+                self.assertFalse(os.path.exists(expected_file))
+            finally:
+                cfg.approval_policy = prev_policy
+                perm_mgr.revoke_permission(tmp_ws)
+
+    def test_07_end_to_end_coding_agent_react_file_creation_and_small_slm_fallback(self) -> None:
+        kernel = get_kernel()
+        perm_mgr = get_folder_permission_manager()
+        cfg = get_config()
+        prev_policy = cfg.approval_policy
+        cfg.approval_policy = ApprovalPolicy.AUTO_SAFE
+
+        with tempfile.TemporaryDirectory() as tmp_ws:
+            try:
+                perm_mgr.grant_permission(
+                    folder_path=tmp_ws,
+                    project_name="My Python Repo",
+                    project_slug="my_python_repo",
+                    set_active=False,
+                )
+
+                # Case A: Model directly calls fs_write -> creates file & opens Canvas
+                call_seq_a = [
+                    _make_gen(
+                        json.dumps({
+                            "thought": "Write math_utils.py into workspace",
+                            "action": "call_tool",
+                            "tool": "fs_write",
+                            "arguments": {
+                                "path": "math_utils.py",
+                                "content": "def square(n: int) -> int:\n    return n * n\n",
+                            },
+                        })
+                    ),
+                    _make_gen(
+                        json.dumps({
+                            "thought": "File created and verified",
+                            "action": "final_answer",
+                            "answer": "Created `math_utils.py` with `square(n)` and verified Python AST syntax.",
+                        })
+                    ),
+                ]
+                with patch("slm_harness.kernel.state_machine.get_runtime") as mock_rt:
+                    mock_rt.return_value.generate.side_effect = call_seq_a
+                    mock_rt.return_value.ensure_capability_model.return_value = MODEL_CATALOG["qwen3-4b-gguf"]
+                    mock_rt.return_value.arena.check_memory_pressure.return_value = {"available_ram_mb": 4096}
+                    mock_rt.return_value.topology.physical_cores = 8
+                    mock_rt.return_value.topology.recommended_inference_threads = 4
+                    out_a = kernel.run_turn(
+                        user_query="create a file math_utils.py with a square function",
+                        session_id=f"sess_react_a_{uuid.uuid4().hex[:6]}",
+                        interaction_mode="agent",
+                        active_project_dir=tmp_ws,
+                    )
+
+                self.assertTrue(os.path.isfile(os.path.join(tmp_ws, "math_utils.py")))
+                self.assertIsInstance(out_a.structured_output, dict)
+                self.assertTrue(out_a.structured_output.get("open_canvas"))
+                self.assertIn("math_utils.py", out_a.structured_output.get("files_written", []))
+
+                # Case B: Small SLM forgets to call fs_write twice and only prints a fenced code block ->
+                # 1-retry nudge + governed fs_write safeguard STILL writes retry_helper.py cleanly!
+                fenced_ans = (
+                    "Here is `retry_helper.py`:\n\n"
+                    "```python\n"
+                    "def retry_once(fn):\n"
+                    "    try:\n"
+                    "        return fn()\n"
+                    "    except Exception:\n"
+                    "        return fn()\n"
+                    "```\n"
+                )
+                call_seq_b = [
+                    _make_gen(
+                        json.dumps({"action": "final_answer", "answer": fenced_ans}),
+                        model_id="qwen2.5-coder-1.5b-onnx",
+                        backend="onnx",
+                    ),
+                    _make_gen(
+                        json.dumps({"action": "final_answer", "answer": fenced_ans}),
+                        model_id="qwen2.5-coder-1.5b-onnx",
+                        backend="onnx",
+                    ),
+                ]
+                with patch("slm_harness.kernel.state_machine.get_runtime") as mock_rt:
+                    mock_rt.return_value.generate.side_effect = call_seq_b
+                    mock_rt.return_value.ensure_capability_model.return_value = MODEL_CATALOG["qwen3-4b-gguf"]
+                    mock_rt.return_value.arena.check_memory_pressure.return_value = {"available_ram_mb": 4096}
+                    mock_rt.return_value.topology.physical_cores = 8
+                    mock_rt.return_value.topology.recommended_inference_threads = 4
+                    out_b = kernel.run_turn(
+                        user_query="create retry_helper.py with a retry_once helper",
+                        session_id=f"sess_react_b_{uuid.uuid4().hex[:6]}",
+                        interaction_mode="agent",
+                        active_project_dir=tmp_ws,
+                    )
+
+                retry_path = os.path.join(tmp_ws, "retry_helper.py")
+                self.assertTrue(os.path.isfile(retry_path), f"Fallback write failed: {out_b.final_text}")
+                with open(retry_path, "r", encoding="utf-8") as fh:
+                    self.assertIn("def retry_once", fh.read())
+                self.assertIn("File Written:", out_b.final_text)
+
+                # Case C: Read-Only ASK mode NEVER writes files even when asked
+                with patch("slm_harness.kernel.state_machine.get_runtime") as mock_rt:
+                    mock_rt.return_value.generate.return_value = _make_gen(
+                        json.dumps({"action": "final_answer", "answer": "In read-only ASK mode, I can outline `never_written.py`:\n```python\nx = 1\n```"})
+                    )
+                    mock_rt.return_value.ensure_capability_model.return_value = MODEL_CATALOG["qwen3-4b-gguf"]
+                    mock_rt.return_value.arena.check_memory_pressure.return_value = {"available_ram_mb": 4096}
+                    mock_rt.return_value.topology.physical_cores = 8
+                    mock_rt.return_value.topology.recommended_inference_threads = 4
+                    kernel.run_turn(
+                        user_query="create never_written.py with x = 1",
+                        session_id=f"sess_react_c_{uuid.uuid4().hex[:6]}",
+                        interaction_mode="ask",
+                        active_project_dir=tmp_ws,
+                    )
+                self.assertFalse(os.path.exists(os.path.join(tmp_ws, "never_written.py")))
+            finally:
+                cfg.approval_policy = prev_policy
+                perm_mgr.revoke_permission(tmp_ws)
+
+
+if __name__ == "__main__":
+    unittest.main()

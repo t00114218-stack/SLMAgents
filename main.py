@@ -2951,6 +2951,7 @@ def chat_endpoint(req: ChatRequest):
             client_surface=getattr(req, "client_surface", "desktop") or "desktop",
             auto_build=bool(getattr(req, "auto_build", False)),
             active_project_dir=getattr(req, "active_project_dir", None),
+            history=getattr(req, "history", None) or (),
         )
 
     thought_queue = queue.Queue()

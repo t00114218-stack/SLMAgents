@@ -584,7 +584,10 @@ class WorkspaceJail:
     def __init__(self, config: Optional[HarnessConfig | str] = None) -> None:
         if isinstance(config, str):
             self.workspace_real = os.path.realpath(config)
-            self.data_real = os.path.realpath(os.path.join(config, ".slm"))
+            try:
+                self.data_real = os.path.realpath(get_config().data_dir)
+            except Exception:
+                self.data_real = os.path.realpath(os.path.join(config, ".slm"))
         else:
             cfg = config or get_config()
             self.workspace_real = os.path.realpath(cfg.workspace_dir)

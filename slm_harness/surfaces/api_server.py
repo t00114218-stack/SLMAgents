@@ -504,6 +504,7 @@ def build_harness_chat_streaming_response(
     client_surface: str = "desktop",
     auto_build: bool = False,
     active_project_dir: Optional[str] = None,
+    history: Sequence[Dict[str, Any]] = (),
 ) -> StreamingResponse:
     """
     Runs `TurnStateMachine` on a MultiThreadExecutionScheduler worker lane and streams
@@ -690,6 +691,7 @@ def build_harness_chat_streaming_response(
                 client_surface=(client_surface or "desktop").strip().lower(),
                 auto_build=bool(auto_build),
                 active_project_dir=active_project_dir,
+                client_history=history,
             )
             outcome_box["outcome"] = outcome
             trace_rec = get_trace_store().get_trace(run_id)

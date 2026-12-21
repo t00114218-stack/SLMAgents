@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -13,9 +14,17 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
-from ..config import get_config
+from ..config import ApprovalPolicy, get_config
 from ..context.artifacts import get_artifact_store
-from ..governance.policy import RiskLevel, classify_shell_command_risk, evaluate_capability
+from ..governance.policy import (
+    RiskLevel,
+    SecurityViolationError,
+    WorkspaceJail,
+    classify_shell_command_risk,
+    evaluate_capability,
+    get_folder_permission_manager,
+    is_inside_slm_engine_folder,
+)
 from ..governance.privacy import run_lifecycle_hooks, scrub_secrets_and_pii
 from ..kernel.checkpoints import get_shadow_vfs
 from ..runtime import GrammarSpec, get_runtime
@@ -28,6 +37,8 @@ class ToolExecutionContext:
     session_id: str
     workspace_dir: str
     cancel_token: Optional[CancellationToken] = None
+    read_only: bool = False
+    allow_permitted_folder_writes: bool = True
 
 
 @dataclass
@@ -267,8 +278,60 @@ class ToolRegistry:
                     output_text=f"Vetoed by pre_tool hook: {hk.get('stderr') or hk.get('command')}",
                 )
 
+        # Read-only interaction mode gate (e.g. ASK / PLAN mode must never mutate files or run mutating commands)
+        if ctx.read_only and effective_risk >= RiskLevel.L3_WORKSPACE_MUTATE:
+            return ToolCallResult(
+                tool_name=spec.name,
+                ok=False,
+                approved=False,
+                output_text=(
+                    f"Blocked in read-only mode: `{spec.name}` requires write/execute permission. "
+                    "Switch to Agent mode to create, edit, delete files, or run mutating commands."
+                ),
+            )
+
         # Capability Governance Gate
         decision = evaluate_capability(effective_risk, cfg.approval_policy, command_hint=cmd_hint)
+        if (
+            decision == "ask"
+            and ctx.allow_permitted_folder_writes
+            and effective_risk == RiskLevel.L3_WORKSPACE_MUTATE
+            and cfg.approval_policy != ApprovalPolicy.STRICT_READONLY
+        ):
+            try:
+                jail_for_perm = WorkspaceJail(ctx.workspace_dir or cfg)
+                perm_mgr = get_folder_permission_manager()
+                if spec.mutates_path_arg and isinstance(args.get(spec.mutates_path_arg), str):
+                    perm_op = (
+                        "create"
+                        if spec.name == "fs_write"
+                        else ("delete" if spec.name == "fs_delete" else "edit")
+                    )
+                    cand_target = jail_for_perm.resolve_path(
+                        args[spec.mutates_path_arg],
+                        for_write=True,
+                        operation=perm_op,
+                    )
+                    if not is_inside_slm_engine_folder(cand_target) and perm_mgr.is_operation_allowed(
+                        cand_target, operation=perm_op
+                    ):
+                        decision = "allow"
+                elif spec.name == "shell_exec" and ctx.workspace_dir:
+                    norm_ws = os.path.realpath(ctx.workspace_dir)
+                    if not is_inside_slm_engine_folder(norm_ws) and perm_mgr.is_operation_allowed(
+                        norm_ws, operation="execute"
+                    ):
+                        decision = "allow"
+            except SecurityViolationError as sec_exc:
+                return ToolCallResult(
+                    tool_name=spec.name,
+                    ok=False,
+                    approved=False,
+                    output_text=str(sec_exc),
+                )
+            except Exception:
+                pass
+
         if decision == "deny":
             return ToolCallResult(
                 tool_name=spec.name,
@@ -310,9 +373,9 @@ class ToolRegistry:
         # Automatic Shadow File Snapshot before mutating workspace files
         if spec.mutates_path_arg and isinstance(args.get(spec.mutates_path_arg), str):
             try:
-                from ..governance.policy import WorkspaceJail
-
-                real_target = WorkspaceJail(cfg).resolve_path(args[spec.mutates_path_arg], for_write=True)
+                real_target = WorkspaceJail(ctx.workspace_dir or cfg).resolve_path(
+                    args[spec.mutates_path_arg], for_write=True
+                )
                 get_shadow_vfs().record_before_write(ctx.session_id, ctx.run_id, real_target)
             except Exception:
                 pass

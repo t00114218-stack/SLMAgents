@@ -151,8 +151,8 @@ DEFAULT_SEED_SKILLS: List[Dict[str, Any]] = [
     },
     {
         "name": "application-project-builder",
-        "title": "Zero-Template Co-Curated Application Architect & Phased Builder",
-        "description": "First-principles, zero-template software engineering skill: thinks through architecture first, co-curates a phased plan with user requirements, requests explicit Development Permission before writing any code, and builds medium/large apps phase-by-phase with live SLM synthesis, compiler/DOM/unittest verification, and Split-Screen Canvas.",
+        "title": "Phased Application Architect & Coding Builder",
+        "description": "Hands-on software engineering skill: designs tailored architecture from scratch (zero hardcoded templates), builds applications and files cleanly in an external project folder, and verifies code with AST, JS syntax, DOM, and unit tests.",
         "preferred_role": "coding",
         "preferred_agent": "slm_code_interpreter",
         "preferred_tone": "tech",
@@ -164,17 +164,15 @@ DEFAULT_SEED_SKILLS: List[Dict[str, Any]] = [
             "build platform", "build tool", "coding requirement", "application requirement",
             "project requirement", "change its design", "modify app",
         ],
-        "tags": ["coding", "application", "project", "builder", "phased", "zero-template", "architecture", "permission", "canvas"],
+        "tags": ["coding", "application", "project", "builder", "phased", "architecture", "permission", "canvas"],
         "source": "builtin",
         "instructions": (
-            "# Zero-Template Co-Curated Application Architect & Phased Builder\n\n"
-            "## Purpose\n"
-            "Delivers a first-principles software engineering workflow with strictly zero hardcoded templates and strict external workspace isolation (all projects/builds are created outside the `SLMAgents` folder, defaulting to `~/Documents/SLMAgents_Projects` or any user-chosen external directory).\n\n"
-            "## Mandatory 4-Stage Engineering Lifecycle\n"
-            "1. **Think First & Gather Requirements (Stage 1)**: Analyze the domain from first principles, propose a phased roadmap, and ask targeted requirement questions.\n"
-            "2. **Co-Curate Plan & Ask Explicit Development Permission (Stage 2)**: Incorporate user inputs into a curated multi-phase blueprint and explicitly request Development Permission before writing any files.\n"
-            "3. **Phased From-Scratch SLM Development & Verification (Stage 3)**: Develop medium/large apps phase-by-phase (`Phase 1` -> `Phase 2` -> `Phase 3+`), verifying AST, `node --check`, DOM alignment, zero pre-filled inputs, and `unittest` at every phase.\n"
-            "4. **Iterative SLM Refactoring (Stage 4)**: Read actual workspace files and apply follow-up modifications via live SLM synthesis + verification."
+            "# Phased Application Architect & Coding Builder\n\n"
+            "## Direct Engineering Rules\n"
+            "- Write real, runnable, domain-specific code from scratch with zero hardcoded templates and zero placeholder stubs.\n"
+            "- Keep all user project files in the chosen external workspace folder outside the `SLMAgents` engine repo.\n"
+            "- Never output presentation slides or methodology essays; directly produce architecture specs, code edits, or verified files.\n"
+            "- Verify generated Python (`ast.parse` + `unittest`), JavaScript (`node --check`), and HTML/DOM contracts before completing."
         ),
     },
     {
@@ -1544,11 +1542,16 @@ class SpecialistSubagentRunner:
         if session_id and json_schema is None and agent_name != "slm_json_cleaner":
             try:
                 from ..kernel.checkpoints import get_checkpoint_store
+                from ..tools.file_exporter import clean_export_content
 
-                recent_nodes = get_checkpoint_store().get_branch_lineage(session_id, limit=4)
-                for rnode in recent_nodes[-4:]:
+                recent_nodes = get_checkpoint_store().get_branch_lineage(session_id, limit=6)
+                tail_nodes = recent_nodes[-6:]
+                for idx, rnode in enumerate(tail_nodes):
                     if rnode.role in ("user", "assistant") and rnode.content.strip():
-                        messages.append({"role": rnode.role, "content": rnode.content.strip()[:1200]})
+                        txt_hist = clean_export_content(rnode.content) if rnode.role == "assistant" else rnode.content.strip()
+                        cap = 1400 if idx >= len(tail_nodes) - 2 else 700
+                        if txt_hist:
+                            messages.append({"role": rnode.role, "content": txt_hist[:cap]})
             except Exception:
                 pass
         messages.append({"role": "user", "content": full_user_prompt})

@@ -166,8 +166,21 @@ AGENT_PROTOTYPES: Dict[str, Tuple[str, str]] = {
 }
 
 _WORKSPACE_TOOL_RE = re.compile(
-    r"\b(?:in this repo|in the workspace|read file|edit file|create file|write to|grep|find in codebase|list files|run command|git status)\b"
-    r"|(?:[A-Za-z0-9_\-]+/[A-Za-z0-9_.\-]+\.(?:py|js|ts|md|json|yaml|sql|html|css))\b",
+    r"\b(?:in\s+this\s+repo|in\s+the\s+workspace|in\s+(?:this|the|my)\s+(?:folder|directory|project)|"
+    r"read\s+(?:the\s+)?file|edit\s+(?:the\s+)?file|create\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:[a-z]+\s+)?(?:file|script|module)|"
+    r"write\s+(?:a\s+|an\s+|the\s+|new\s+)?(?:[a-z]+\s+)?(?:file|script|module)\s+(?:named|called|to|at|in)|"
+    r"make\s+(?:a\s+|an\s+|new\s+)?(?:[a-z]+\s+)?(?:file|script|module)|"
+    r"save\s+(?:it\s+|this\s+|that\s+)?(?:to|as|in)\s+(?:a\s+)?file|write\s+to\s+[`'\"]?[A-Za-z0-9_.\-/]+|"
+    r"delete\s+(?:the\s+)?file|remove\s+(?:the\s+)?file|"
+    r"grep|find\s+in\s+(?:the\s+)?(?:codebase|workspace|project|files)|search\s+(?:the\s+)?(?:codebase|workspace|project|files)|"
+    r"where\s+is\s+\S+\s+defined|list\s+(?:all\s+)?files|show\s+(?:all\s+)?files|what\s+files\s+(?:are|exist)\b|"
+    r"run\s+(?:the\s+)?(?:command|tests?|unittest|pytest|python3?|node|npm|npx|bash|sh)|git\s+(?:status|diff|log|branch)|"
+    r"diagnose\s+(?:the\s+)?(?:project|workspace|codebase))\b"
+    r"|\b(?:create|write|make|save|add|generate|put|touch|edit|modify|update|patch|refactor|fix|delete|remove|read|open|show|view|inspect|run|execute)\s+"
+    r"(?:a\s+|an\s+|the\s+|this\s+|my\s+|new\s+)?(?:file\s+|script\s+)?"
+    r"[`'\"]?(?:[A-Za-z0-9_.\-/]+\.(?:py|js|jsx|ts|tsx|mjs|cjs|html|htm|css|scss|json|yaml|yml|toml|ini|cfg|md|txt|sql|sh|bash|go|rs|java|c|cpp|h|hpp|rb|php|xml)|"
+    r"Dockerfile|Makefile|requirements\.txt|package\.json|pyproject\.toml|\.gitignore)[`'\"]?\b"
+    r"|(?:[A-Za-z0-9_\-]+/[A-Za-z0-9_.\-]+\.(?:py|js|ts|tsx|jsx|md|json|yaml|yml|sql|html|css|sh|go|rs|java|toml))\b",
     re.IGNORECASE,
 )
 

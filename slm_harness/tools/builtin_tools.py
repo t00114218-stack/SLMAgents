@@ -83,10 +83,16 @@ def _unified_diff_preview(old_text: str, new_text: str, path_label: str) -> str:
     return "\n".join(diff_lines[:120]) or "(no textual changes)"
 
 
+def _tool_jail(ctx: Optional[ToolExecutionContext]) -> WorkspaceJail:
+    """Builds a WorkspaceJail anchored to `ctx.workspace_dir` so relative paths hit the active project folder."""
+    ws = (getattr(ctx, "workspace_dir", "") or "").strip() if ctx is not None else ""
+    return WorkspaceJail(ws) if ws else WorkspaceJail()
+
+
 def register_builtin_tools(registry: ToolRegistry) -> None:
     # 1. fs_list
     def _fs_list(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         rel_dir = str(args.get("path") or ".")
         pattern = str(args.get("pattern") or "*")
         target = jail.resolve_path(rel_dir, for_write=False)
@@ -124,7 +130,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 2. fs_read
     def _fs_read(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         target = jail.resolve_path(str(args.get("path", "")), for_write=False)
         if not os.path.isfile(target):
             raise FileNotFoundError(f"File does not exist: {args.get('path')}")
@@ -157,7 +163,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 3. fs_grep
     def _fs_grep(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         pat_raw = str(args.get("pattern") or "").strip()
         if not pat_raw:
             return "Empty grep pattern."
@@ -225,7 +231,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 4. fs_write
     def _fs_write_preview(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         p = str(args.get("path", ""))
         target = jail.resolve_path(p, for_write=True, operation="create")
         old = ""
@@ -235,10 +241,12 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         return _unified_diff_preview(old, str(args.get("content", "")), p)
 
     def _fs_write(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         target = jail.resolve_path(str(args["path"]), for_write=True, operation="create")
         content = str(args.get("content", ""))
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        parent_dir = os.path.dirname(target)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
         with open(target, "w", encoding="utf-8") as f:
             f.write(content)
         return f"Wrote {len(content)} chars to {target}" + _quick_syntax_feedback(target, content)
@@ -265,7 +273,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 5. fs_edit
     def _fs_edit_preview(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         p = str(args.get("path", ""))
         target = jail.resolve_path(p, for_write=True, operation="edit")
         with open(target, "r", encoding="utf-8", errors="replace") as f:
@@ -276,7 +284,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         return _unified_diff_preview(old, new_txt if new_txt is not None else old, p)
 
     def _fs_edit(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         target = jail.resolve_path(str(args["path"]), for_write=True, operation="edit")
         with open(target, "r", encoding="utf-8", errors="replace") as f:
             old = f.read()
@@ -325,7 +333,7 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 5b. fs_delete
     def _fs_delete(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         target = jail.resolve_path(str(args["path"]), for_write=True, operation="delete")
         if not os.path.exists(target):
             return f"Path does not exist: {target}"
@@ -764,9 +772,11 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
         from .agentic_architect import AgenticSoftwareArchitect
 
         raw_path = str(args.get("path") or "").strip()
-        jail = WorkspaceJail()
+        jail = _tool_jail(ctx)
         if raw_path:
             target_dir = jail.resolve_path(raw_path, for_write=False)
+        elif ctx.workspace_dir and os.path.isdir(ctx.workspace_dir):
+            target_dir = ctx.workspace_dir
         else:
             active_folder = get_folder_permission_manager().get_active_folder()
             target_dir = active_folder if (active_folder and os.path.isdir(active_folder)) else ctx.workspace_dir

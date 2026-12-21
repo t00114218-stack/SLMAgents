@@ -4331,7 +4331,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
           ""
         ),
         use_harness: true,
-        history: session.messages.slice(-6).map(m => ({ role: m.role, content: m.text }))
+        history: session.messages.slice(-12).map(m => ({ role: m.role, content: m.text }))
       };
       
       const chatEndpoint = getApiEndpoint("/api/chat");

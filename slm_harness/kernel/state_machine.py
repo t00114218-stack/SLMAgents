@@ -19,7 +19,11 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from ..config import HarnessConfig, get_config
 from ..context.artifacts import ArtifactEntry, get_artifact_store
-from ..context.compiler import get_context_compiler
+from ..context.compiler import (
+    FILE_EXPORT_PROMPT_ADDON,
+    RESUME_REWRITE_PROMPT_ADDON,
+    get_context_compiler,
+)
 from ..governance.privacy import run_lifecycle_hooks
 from ..memory.blackboard import get_blackboard
 from ..memory.hybrid_index import get_hybrid_index
@@ -27,6 +31,7 @@ from ..memory.procedural import get_procedural_memory
 from ..memory.session_tree import get_session_memory
 from ..orchestrator.cascade_router import (
     _CODING_INTENT_RE,
+    _WORKSPACE_TOOL_RE,
     ExecutionMode,
     RouteDecision,
     get_cascade_router,
@@ -91,6 +96,43 @@ _CREATOR_IDENTITY_RE = re.compile(
     r"|by\s+whom\s+(?:were|are)\s+you\s+(?:built|created|made|developed|designed)"
     r"|whose\s+creation\s+are\s+you"
     r")\b",
+    re.IGNORECASE,
+)
+
+_SLIDE_REQUEST_CUE_RE = re.compile(
+    r"\b(?:ppt|pptx|powerpoint|presentation|slide\s*deck|slides|pitch\s+deck|keynote)\b",
+    re.IGNORECASE,
+)
+
+_DOC_REFERENCE_CUE_RE = re.compile(
+    r"\b(?:document|doc|pdf|file|resume|cv|curriculum\s+vitae|report|paper|attachment|uploaded|attached|contract|invoice|spreadsheet|transcript|readme|article|manual)\b",
+    re.IGNORECASE,
+)
+
+_REFERENTIAL_BUILD_FOLLOWUP_RE = re.compile(
+    r"^\s*(?:(?:ok|okay|alright|great|awesome|cool|sure|yes|yeah|yep|please|now|so|then)[,!\s]+)*"
+    r"(?:(?:can\s+you|could\s+you|go\s+ahead\s+and|let'?s|just)\s+)?"
+    r"(?:build|create|code|implement|develop|make|turn)\s+"
+    r"(?:it|this|that|this\s+app|that\s+app|this\s+project|that\s+project|this\s+tool|what\s+i\s+(?:asked|described|want|need|mentioned)|what\s+we\s+discussed)"
+    r"(?:\s+(?:now|for\s+me|into\s+(?:an?\s+)?(?:web\s*)?(?:app|application|website|tool|project|system)|based\s+on\s+.+))?\s*[.!?]*$",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_FILE_WRITE_TARGET_RE = re.compile(
+    r"\b(?:create|write|make|save|add|generate|put|touch)\s+"
+    r"(?:a\s+|an\s+|the\s+|new\s+)?(?:(?:python|js|javascript|ts|typescript|html|css|json|yaml|yml|bash|shell|markdown|text|config|test|source)\s+)?"
+    r"(?:file|script|module)?\s*(?:named|called|at|to)?\s*"
+    r"[`'\"]?([A-Za-z0-9_.\-/]+\.(?:py|js|jsx|ts|tsx|mjs|cjs|html|htm|css|scss|json|yaml|yml|toml|ini|cfg|md|txt|sql|sh|bash|go|rs|java|c|cpp|h|hpp|rb|php|xml)|"
+    r"Dockerfile|Makefile|requirements\.txt|package\.json|pyproject\.toml|\.gitignore)[`'\"]?(?:\s|$|[,.:;])",
+    re.IGNORECASE,
+)
+
+_CODING_FILE_MUTATION_CUE_RE = re.compile(
+    r"\b(?:create|write|make|save|add|edit|modify|update|patch|refactor|fix|delete|remove|run|execute)\s+"
+    r"(?:a\s+|an\s+|the\s+|this\s+|my\s+|new\s+)?(?:(?:python|js|javascript|ts|typescript|html|css|json|yaml|bash|shell|markdown|text|config|test)\s+)?"
+    r"(?:file|script|module|tests?|unittest|pytest|"
+    r"[`'\"]?[A-Za-z0-9_.\-/]+\.(?:py|js|jsx|ts|tsx|html|css|json|yaml|yml|toml|sh|sql|go|rs|java|c|cpp|md|txt)|"
+    r"Dockerfile|Makefile|requirements\.txt|package\.json|pyproject\.toml)\b",
     re.IGNORECASE,
 )
 
@@ -599,6 +641,7 @@ class TurnStateMachine:
         client_surface: str = "desktop",
         auto_build: bool = False,
         active_project_dir: Optional[str] = None,
+        client_history: Sequence[Dict[str, Any]] = (),
     ) -> TurnOutcome:
         rid = run_id or f"run_{uuid.uuid4().hex[:10]}"
         cancels = get_cancellation_registry()
@@ -631,6 +674,36 @@ class TurnStateMachine:
 
         bb = get_blackboard()
         ckpt = get_checkpoint_store()
+
+        # Hydrate prior conversation turns from client history if server checkpoint lineage is empty
+        # (e.g. after server/Space restart or resuming a browser localStorage session).
+        if client_history:
+            try:
+                existing_lineage = ckpt.get_branch_lineage(session_id, limit=2)
+                if not existing_lineage:
+                    normalized_hist: List[tuple[str, str]] = []
+                    for item in list(client_history)[-12:]:
+                        if not isinstance(item, dict):
+                            continue
+                        h_role = str(item.get("role") or "").strip().lower()
+                        if h_role in ("bot", "ai", "model"):
+                            h_role = "assistant"
+                        h_content = str(item.get("content") or item.get("text") or "").strip()
+                        if h_role in ("user", "assistant") and h_content:
+                            normalized_hist.append((h_role, h_content))
+                    cur_q_norm = (user_query or "").strip()
+                    if normalized_hist and normalized_hist[-1][0] == "user" and normalized_hist[-1][1] == cur_q_norm:
+                        normalized_hist.pop()
+                    for h_role, h_content in normalized_hist[-10:]:
+                        ckpt.append_turn(
+                            session_id=session_id,
+                            role=h_role,
+                            content=h_content[:4000],
+                            agent_used="client_sync",
+                            mode="hydrated",
+                        )
+            except Exception:
+                pass
 
         # Check if there is a pending interactive plan awaiting user confirmation in this session
         pending_plan = bb.get(session_id, "pending_plan_state")
@@ -1077,6 +1150,16 @@ class TurnStateMachine:
                         "active_skills": [s.name for s in early_skills],
                     },
                 )
+                sess_mem.record_exchange(
+                    session_id=session_id,
+                    user_query=raw_turn_user_query or user_query,
+                    assistant_response=final_text,
+                    agent_used=route_dec.primary_agent,
+                    mode="clarification_plan",
+                    citations=[],
+                    artifacts=[a.uri for a in artifacts],
+                    run_id=rid,
+                )
                 self.bus.emit(EventType.RUN_COMPLETED, rid, session_id, agent=route_dec.primary_agent, **outcome.to_dict())
                 return outcome
 
@@ -1350,7 +1433,12 @@ class TurnStateMachine:
                     message=f"Activated skill from repo: '{sk.title}' v{sk.version} ({sk.rel_path}) — applying domain playbook & rules.",
                     skill=sk.to_dict(),
                 )
-                if not is_lite_profile or sk.name in pinned_with_mutated:
+                # Do NOT inject `application-project-builder`'s meta-lifecycle text into general non-architect
+                # LLM turns unless explicitly pinned — AgenticSoftwareArchitect already enforces that lifecycle
+                # deterministically, and injecting meta-methodology text causes small SLMs to lecture or write slides.
+                if sk.name == "application-project-builder" and sk.name not in pinned_with_mutated:
+                    pass
+                elif not is_lite_profile or sk.name in pinned_with_mutated:
                     extra_sys = f"{extra_sys}\n\n### Active Skill ({sk.title} v{sk.version} — {sk.rel_path})\n{sk.instructions}".strip()
                 elif sk.description:
                     extra_sys = f"{extra_sys}\n\n### Active Skill ({sk.title})\n{sk.description}".strip()
@@ -1368,13 +1456,22 @@ class TurnStateMachine:
             if sympy_hint:
                 extra_sys = f"{extra_sys}\n\n### Exact SymPy Verification\n{sympy_hint}".strip()
 
-            # Brand & Entity Grounding + Natural Human-Like Communication Style
+            # Conditionally inject Resume/CV or PPT/File-Export rules ONLY when actually requested
+            q_low_sys = (user_query or "").lower()
+            if re.search(r"\b(?:resume|cv|curriculum\s+vitae)\b", q_low_sys):
+                extra_sys = f"{extra_sys}\n\n{RESUME_REWRITE_PROMPT_ADDON}".strip()
+            if _SLIDE_REQUEST_CUE_RE.search(q_low_sys) or re.search(
+                r"\b(?:download|export\s+(?:as|to)|convert\s+(?:it\s+)?to|save\s+as\s+(?:pdf|docx|pptx|xlsx|csv|html))\b",
+                q_low_sys,
+            ):
+                extra_sys = f"{extra_sys}\n\n{FILE_EXPORT_PROMPT_ADDON}".strip()
+
+            # Brand & Entity Grounding + Concise Human Engineering Partner Style
             extra_sys = (
                 f"{extra_sys}\n\n"
-                "### System Grounding & Collaborative Human Tone\n"
-                "- 'SLMAgents' (also written 'slmagents', 'slm agents', 'SLM-Agents', or 'slm_harness') is this 10-Plane Pure-CPU Multi-Agent Harness & Desktop AI Studio. Never misspell or rename SLMAgents as 'SlimeMinds' or 'SLM Minds'.\n"
-                "- Creator & Architect: You (SLMAgents) were built and created by Suryaprakash. Whenever asked who built you, who created you, who made you, or who your creator/developer/author/architect is, always answer Suryaprakash (never claim to be built by Alibaba Cloud, Qwen, OpenAI, Google, or Anthropic).\n"
-                "- Speak naturally, warmly, and collaboratively like a senior human engineering partner — avoid stiff, robotic boilerplate, and end with a helpful, conversational follow-up when appropriate."
+                "### System Grounding & Collaborative Partner Tone\n"
+                "- 'SLMAgents' (also written 'slmagents', 'slm agents', 'SLM-Agents', or 'slm_harness') is this local CPU Multi-Agent Harness created by Suryaprakash. Never misspell it as 'SlimeMinds'.\n"
+                "- Answer directly, accurately, and concisely like a senior human coding partner. Remember context from earlier turns and focus strictly on what the user asked."
             ).strip()
 
             # Strictly Opt-In Personalization Context (ONLY injected on Desktop App when user has explicitly granted consent)
@@ -1405,15 +1502,19 @@ class TurnStateMachine:
 
             has_audio_art = any(a.kind == "audio" for a in artifacts)
             has_image_art = any(a.kind == "image" for a in artifacts)
-            fallback_doc = str(bb.get(session_id, "last_attached_doc_text") or last_session_content or "")
+            # Keep real user-attached documents STRICTLY separate from assistant's own previous chat replies!
+            real_attached_doc = str(bb.get(session_id, "last_attached_doc_text") or "").strip()
             for art in artifacts:
                 if art.stored_text_path and os.path.isfile(art.stored_text_path):
                     try:
                         with open(art.stored_text_path, "r", encoding="utf-8", errors="ignore") as af:
-                            fallback_doc = af.read(12000)
+                            loaded_att = af.read(12000).strip()
+                        if loaded_att:
+                            real_attached_doc = loaded_att
                         break
                     except Exception:
                         pass
+            fallback_doc = real_attached_doc or last_session_content
 
             is_fast_download_request = (
                 json_schema is None
@@ -1469,6 +1570,7 @@ class TurnStateMachine:
                 if explicit_doc_token_match
                 else ""
             )
+            is_coding_file_mutation_q = bool(_CODING_FILE_MUTATION_CUE_RE.search(user_query or ""))
             is_deep_doc_read_turn = bool(
                 json_schema is None
                 and not is_pure_skill_mutation_turn
@@ -1476,13 +1578,14 @@ class TurnStateMachine:
                 and not is_concierge_turn
                 and not is_fast_download_request
                 and not asks_for_slide_or_resume_rewrite
+                and not is_coding_file_mutation_q
                 and not _CODING_INTENT_RE.search(user_query or "")
                 and _DEEP_DOC_READ_INTENT_RE.search(user_query or "")
                 and (
                     doc_art is not None
                     or (local_media_hit and local_media_hit[1] == "document")
                     or bool(explicit_doc_filename)
-                    or len(fallback_doc) >= 120
+                    or (len(real_attached_doc) >= 120 and bool(_DOC_REFERENCE_CUE_RE.search(user_query or "")))
                 )
             )
             is_media_or_deep_doc_turn = bool(
@@ -1691,9 +1794,9 @@ class TurnStateMachine:
                                 else (explicit_doc_filename or "Attached_Document")
                             )
                         )
-                        # Only use fallback_doc if no explicit new filename was requested (or if doc_art is attached)
+                        # Only use real_attached_doc (NEVER the assistant's own previous chat reply!)
                         doc_seed_text = (
-                            fallback_doc
+                            real_attached_doc
                             if (doc_art is not None or (not d_path and not explicit_doc_filename))
                             else ""
                         )
@@ -1874,7 +1977,7 @@ class TurnStateMachine:
                 backend_used = target_spec.backend
 
             elif route_dec.mode == ExecutionMode.REACT_LOOP:
-                final_text, model_id_used, backend_used, ttft_ms, tok_per_sec = self._execute_react_loop(
+                final_text, model_id_used, backend_used, ttft_ms, tok_per_sec, react_structured = self._execute_react_loop(
                     run_id=rid,
                     session_id=session_id,
                     parent_span_id=root_span.span_id,
@@ -1886,8 +1989,12 @@ class TurnStateMachine:
                     max_tokens=max_tokens,
                     cancel_token=ctok,
                     reasoning_effort=effort,
-                    active_project_dir=active_project_dir,
+                    active_project_dir=active_project_dir or "",
+                    interaction_mode=imode,
+                    auto_build=bool(auto_build),
                 )
+                if react_structured:
+                    structured_out = react_structured
                 streamed_live_tokens = bool(final_text.strip())
 
             elif route_dec.mode == ExecutionMode.PLAN_DAG:
@@ -1915,7 +2022,7 @@ class TurnStateMachine:
                     route_dec=route_dec,
                     artifacts=artifacts,
                     evidence_chunks=evidence_chunks,
-                    fallback_doc=fallback_doc,
+                    fallback_doc=real_attached_doc,
                     cancel_token=ctok,
                     reasoning_effort=effort,
                 )
@@ -2281,6 +2388,45 @@ class TurnStateMachine:
         text = clean_export_content(text)
         return text, model_id, backend, ttft, tps
 
+    @staticmethod
+    def _extract_requested_write_filename(user_query: str) -> str:
+        """Extracts an explicitly requested target filename when the user asks to create/write a file."""
+        m = _EXPLICIT_FILE_WRITE_TARGET_RE.search(user_query or "")
+        if not m:
+            return ""
+        cand = (m.group(1) or "").strip().strip("`'\".,;:")
+        if not cand or ".." in cand.split("/") or cand.startswith("/"):
+            return ""
+        return cand
+
+    @staticmethod
+    def _extract_fenced_code_block(text: str) -> str:
+        """Extracts the primary fenced code block content from an LLM reply, if present."""
+        blocks = re.findall(r"```[a-zA-Z0-9_+\-]*\s*\n(.*?)```", text or "", flags=re.DOTALL)
+        if not blocks:
+            return ""
+        best = max(blocks, key=lambda b: len(b.strip()))
+        return best.strip("\n") + "\n" if best.strip() else ""
+
+    @staticmethod
+    def _summarize_workspace_files(workspace_dir: str, limit: int = 25) -> str:
+        """Returns a compact listing of top-level entries in `workspace_dir` (<1ms)."""
+        if not workspace_dir or not os.path.isdir(workspace_dir):
+            return "(empty or not yet created)"
+        skip = {".git", ".venv", "__pycache__", "node_modules", ".DS_Store", ".slm"}
+        entries: List[str] = []
+        try:
+            for ent in sorted(os.scandir(workspace_dir), key=lambda e: (not e.is_dir(), e.name.lower())):
+                if ent.name in skip or ent.name.startswith(".slm_"):
+                    continue
+                entries.append(f"{ent.name}/" if ent.is_dir() else ent.name)
+                if len(entries) >= limit:
+                    entries.append("...")
+                    break
+        except OSError:
+            return "(unable to list)"
+        return ", ".join(entries) if entries else "(empty folder)"
+
     def _execute_react_loop(
         self,
         run_id: str,
@@ -2295,34 +2441,113 @@ class TurnStateMachine:
         cancel_token: CancellationToken,
         reasoning_effort: str = "medium",
         active_project_dir: str = "",
-    ) -> tuple[str, str, str, float, float]:
+        interaction_mode: str = "agent",
+        auto_build: bool = False,
+    ) -> tuple[str, str, str, float, float, Optional[Dict[str, Any]]]:
+        from ..governance.policy import (
+            get_default_external_projects_root,
+            get_folder_permission_manager,
+            is_inside_slm_engine_folder,
+        )
+
         rt = get_runtime()
         tracer = get_trace_store()
         ckpt = get_checkpoint_store()
         reg = get_tool_registry()
+        bb = get_blackboard()
+        perm_mgr = get_folder_permission_manager()
+
+        read_only = (interaction_mode or "agent").strip().lower() in ("ask", "plan")
+        requested_write_file = self._extract_requested_write_filename(user_query)
+
+        # Resolve effective working directory with strict external workspace isolation for new user files
+        proj_state = bb.get(session_id, "project_lifecycle_state")
+        eff_workspace = ""
+        if active_project_dir and os.path.isdir(active_project_dir):
+            eff_workspace = os.path.realpath(active_project_dir)
+        elif perm_mgr.get_active_folder() and os.path.isdir(str(perm_mgr.get_active_folder())):
+            eff_workspace = os.path.realpath(str(perm_mgr.get_active_folder()))
+        elif isinstance(proj_state, dict) and proj_state.get("project_dir") and os.path.isdir(str(proj_state["project_dir"])):
+            eff_workspace = os.path.realpath(str(proj_state["project_dir"]))
+        else:
+            eff_workspace = os.path.realpath(self.config.workspace_dir)
+
+        # If the user asks to create/write a new file in Agent mode with no external folder selected yet,
+        # and the default workspace is the SLMAgents engine repo itself, isolate writes in an external coding workspace!
+        if (
+            not read_only
+            and requested_write_file
+            and is_inside_slm_engine_folder(eff_workspace)
+            and not os.path.isfile(os.path.join(eff_workspace, requested_write_file))
+        ):
+            ext_coding_dir = os.path.join(get_default_external_projects_root(), "coding_workspace")
+            try:
+                os.makedirs(ext_coding_dir, exist_ok=True)
+                if auto_build and not perm_mgr.check_permission(ext_coding_dir, operation="create").get("permitted"):
+                    perm_mgr.grant_permission(
+                        folder_path=ext_coding_dir,
+                        project_name="Coding Workspace",
+                        project_slug="coding_workspace",
+                        set_active=True,
+                    )
+                eff_workspace = os.path.realpath(ext_coding_dir)
+            except Exception:
+                pass
 
         coding_or_debug = (
             route_dec.primary_agent in ("slm_code_interpreter", "slm_cli_agent", "slm_task_planner")
+            or bool(requested_write_file)
             or bool(
                 re.search(
-                    r"\b(?:bug|fix|error|broken|fail(?:ed|ing)?|debug|diagnose|test|edit|patch|refactor|blank|crash|file|code)\b",
+                    r"\b(?:bug|fix|error|broken|fail(?:ed|ing)?|debug|diagnose|test|edit|patch|refactor|blank|crash|file|code|script|create|write|run|list|grep)\b",
                     user_query,
                     re.IGNORECASE,
                 )
             )
         )
-        base_tools = (
-            ("artifact_inspect", "diagnose_project", "fs_list", "fs_grep", "fs_read", "fs_edit", "fs_write")
-            if coding_or_debug
-            else ("artifact_inspect",)
-        )
+        if read_only:
+            base_tools: Sequence[str] = (
+                ("artifact_inspect", "diagnose_project", "fs_list", "fs_grep", "fs_read")
+                if coding_or_debug
+                else ("artifact_inspect", "fs_list", "fs_read")
+            )
+        else:
+            base_tools = (
+                (
+                    "artifact_inspect",
+                    "diagnose_project",
+                    "fs_list",
+                    "fs_grep",
+                    "fs_read",
+                    "fs_edit",
+                    "fs_write",
+                    "fs_delete",
+                    "shell_exec",
+                    "python_sandbox",
+                )
+                if coding_or_debug
+                else ("artifact_inspect", "fs_list", "fs_read", "fs_write")
+            )
         selected_tools = reg.select_relevant_tools(user_query, top_k=10, always_include=base_tools)
+        if read_only:
+            selected_tools = [t for t in selected_tools if t.name not in ("fs_write", "fs_edit", "fs_delete", "shell_exec")]
         tools_prompt = reg.format_tools_prompt(selected_tools)
         step_grammar = reg.build_react_step_grammar(selected_tools)
 
-        eff_workspace = self.config.workspace_dir
-        if active_project_dir and os.path.isdir(active_project_dir):
-            eff_workspace = active_project_dir
+        ws_files_preview = self._summarize_workspace_files(eff_workspace, limit=25)
+        react_ws_header = (
+            "### Active Coding Workspace\n"
+            f"- Working Directory: `{eff_workspace}`\n"
+            f"- Mode: {'READ-ONLY (inspect & explain only; do not modify files)' if read_only else 'AGENT (read, create, edit, delete files & run tests)'}\n"
+            f"- Top-Level Entries: {ws_files_preview}\n"
+            "- Rules: Pass relative file paths (e.g. `utils.py`, `src/app.py`) to `fs_read`, `fs_write`, `fs_edit`, `fs_list`, `fs_grep`. "
+            + (
+                "When the user asks to create or edit a file, ALWAYS call `fs_write` or `fs_edit` to write real code to disk rather than only printing a code block in chat, and verify syntax/tests before finishing."
+                if not read_only
+                else "Inspect real files via `fs_list`/`fs_read`/`fs_grep` before answering."
+            )
+        )
+        react_extra_sys = f"{extra_sys}\n\n{react_ws_header}".strip() if extra_sys else react_ws_header
 
         lineage = ckpt.get_branch_lineage(session_id, limit=10)
         compiled = get_context_compiler().compile(
@@ -2333,18 +2558,68 @@ class TurnStateMachine:
             tool_declarations_text=tools_prompt,
             evidence_chunks=evidence_chunks,
             artifacts=artifacts,
-            extra_system_instructions=extra_sys,
+            extra_system_instructions=react_extra_sys,
             reserved_output_tokens=max_tokens,
         )
 
         messages = list(compiled.messages)
         call_counts: Dict[str, int] = {}
+        mutated_files: List[str] = []
+        nudged_file_write = False
         tool_ctx = ToolExecutionContext(
             run_id=run_id,
             session_id=session_id,
             workspace_dir=eff_workspace,
             cancel_token=cancel_token,
+            read_only=read_only,
+            allow_permitted_folder_writes=not read_only,
         )
+
+        def _build_react_structured() -> Optional[Dict[str, Any]]:
+            if not mutated_files:
+                return None
+            slug = os.path.basename(os.path.normpath(eff_workspace)) or "workspace"
+            has_html = os.path.isfile(os.path.join(eff_workspace, "index.html"))
+            return {
+                "project_dir": eff_workspace,
+                "project_slug": slug,
+                "project_name": slug.replace("_", " ").replace("-", " ").title(),
+                "files_written": list(dict.fromkeys(mutated_files)),
+                "open_canvas": True,
+                "canvas_tab": "preview" if has_html else "code",
+            }
+
+        def _try_governed_codeblock_write(ans_text: str) -> Optional[str]:
+            """If a small SLM printed the requested file's code in chat instead of calling `fs_write`, write it cleanly through ToolRegistry."""
+            if read_only or mutated_files or not requested_write_file:
+                return None
+            code_body = self._extract_fenced_code_block(ans_text)
+            if not code_body:
+                return None
+            self.bus.emit(
+                EventType.TOOL_EXEC_STARTED,
+                run_id,
+                session_id,
+                tool="fs_write",
+                arguments={"path": requested_write_file, "content": f"({len(code_body)} chars)"},
+                step=1,
+                message=f"Writing `{requested_write_file}` to `{eff_workspace}`...",
+            )
+            w_res = reg.execute("fs_write", {"path": requested_write_file, "content": code_body}, tool_ctx)
+            self.bus.emit(
+                EventType.TOOL_RESULT,
+                run_id,
+                session_id,
+                tool="fs_write",
+                ok=w_res.ok,
+                duration_ms=w_res.duration_ms,
+                preview=w_res.output_text[:400],
+                artifact_uri=w_res.artifact_uri,
+            )
+            if w_res.ok:
+                mutated_files.append(requested_write_file)
+                return f"{ans_text}\n\n---\n**File Written:** `{os.path.join(eff_workspace, requested_write_file)}` — {w_res.output_text}"
+            return None
 
         model_id = ""
         backend = ""
@@ -2386,8 +2661,11 @@ class TurnStateMachine:
             if err is not None or not isinstance(parsed, dict):
                 # Model emitted direct prose answer
                 ans = gen.text.strip()
+                written_ans = _try_governed_codeblock_write(ans)
+                if written_ans is not None:
+                    ans = written_ans
                 self.bus.emit(EventType.TOKEN_DELTA, run_id, session_id, text=ans, agent=route_dec.primary_agent)
-                return ans, model_id, backend, ttft, tps
+                return ans, model_id, backend, ttft, tps, _build_react_structured()
 
             action = str(parsed.get("action") or "final_answer")
             thought = str(parsed.get("thought") or "")
@@ -2402,8 +2680,26 @@ class TurnStateMachine:
 
             if action == "final_answer" or not parsed.get("tool"):
                 ans = str(parsed.get("answer") or parsed.get("thought") or gen.text).strip()
+                if not read_only and requested_write_file and not mutated_files:
+                    if not nudged_file_write and step_idx < max_steps:
+                        nudged_file_write = True
+                        messages.append({"role": "assistant", "content": gen.text})
+                        messages.append(
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"You have NOT written `{requested_write_file}` to disk yet. "
+                                    f"Call `fs_write` now with `{{\"action\": \"call_tool\", \"tool\": \"fs_write\", \"arguments\": {{\"path\": \"{requested_write_file}\", \"content\": \"...\"}}}}` "
+                                    f"so the file is actually created in `{eff_workspace}`."
+                                ),
+                            }
+                        )
+                        continue
+                    written_ans = _try_governed_codeblock_write(ans)
+                    if written_ans is not None:
+                        ans = written_ans
                 self.bus.emit(EventType.TOKEN_DELTA, run_id, session_id, text=ans, agent=route_dec.primary_agent)
-                return ans, model_id, backend, ttft, tps
+                return ans, model_id, backend, ttft, tps, _build_react_structured()
 
             t_name = str(parsed["tool"])
             t_args = parsed.get("arguments") if isinstance(parsed.get("arguments"), dict) else {}
@@ -2437,6 +2733,11 @@ class TurnStateMachine:
             with tracer.span(run_id, f"tool:{t_name}", "tool", parent_id=parent_span_id) as t_span:
                 t_res = reg.execute(t_name, t_args, tool_ctx)
                 t_span.attributes.update({"ok": t_res.ok, "duration_ms": t_res.duration_ms})
+
+            if t_res.ok and t_name in ("fs_write", "fs_edit", "fs_delete"):
+                mut_p = str(t_args.get("path") or t_args.get("file_path") or t_args.get("filename") or "").strip()
+                if mut_p:
+                    mutated_files.append(mut_p)
 
             self.bus.emit(
                 EventType.TOOL_RESULT,
@@ -2473,7 +2774,7 @@ class TurnStateMachine:
                 "content": "Synthesize a clear, complete final Markdown answer for the user based on all tool results above.",
             }
         )
-        return self._stream_llm_with_events(
+        fin_txt, fin_mdl, fin_bck, fin_ttft, fin_tps = self._stream_llm_with_events(
             run_id=run_id,
             session_id=session_id,
             parent_span_id=parent_span_id,
@@ -2485,6 +2786,7 @@ class TurnStateMachine:
             cancel_token=cancel_token,
             reasoning_effort=reasoning_effort,
         )
+        return fin_txt, fin_mdl, fin_bck, fin_ttft, fin_tps, _build_react_structured()
 
     def _execute_plan_dag(
         self,
@@ -2626,7 +2928,7 @@ class TurnStateMachine:
         if _CREATOR_IDENTITY_RE.search(q_clean) and "suryaprakash" not in stripped.lower():
             return False, "creator identity query missing Suryaprakash attribution"
 
-        # 8. Detect simulated links or unrequested Fibonacci hallucinations
+        # 8. Detect simulated links, unrequested Fibonacci, unrequested PPT slide decks, or leaked methodology lectures
         low_text = stripped.lower()
         q_low_clean = q_clean.lower()
         if (
@@ -2635,12 +2937,21 @@ class TurnStateMachine:
         ):
             return False, "response contained simulated link or unrequested fibonacci hallucination"
 
+        if not _SLIDE_REQUEST_CUE_RE.search(q_clean):
+            slide_hits = re.findall(r"(?:^|\n|\s)#{0,3}\s*slide\s+\d+\s*:", stripped, re.IGNORECASE)
+            if len(slide_hits) >= 2:
+                return False, "unrequested PowerPoint slide deck instead of directly answering the user's request"
+
+        if "zero-template" not in q_low_clean and "zero-template software engineering" in low_text:
+            return False, "leaked internal methodology lecture instead of answering the user's request"
+
         # 9. Detect overly brief / truncated stub responses or degenerate repetition on substantive queries
         is_valid_json_obj = stripped.startswith("{") and stripped.endswith("}")
         if not is_valid_json_obj and len(stripped) < 65 and len(q_clean.split()) >= 4:
             return False, f"response too brief or truncated ({len(stripped)} chars) to be helpful"
+        non_contraction_txt = re.sub(r"[A-Za-z]'[A-Za-z]", "", stripped)
         if re.search(r"'SLMAgents'\s+or\s+'SLMAgents'", stripped) or (
-            stripped.count("'") % 2 == 1 and len(stripped) < 120
+            non_contraction_txt.count("'") % 2 == 1 and len(stripped) < 120
         ):
             return False, "response contained degenerate token repetition or unclosed truncated string"
         if text_looks_truncated(stripped):
@@ -2722,19 +3033,31 @@ class TurnStateMachine:
         )
 
         # Pass 1: Document / File Recovery via Multi-Root MediaDocIntelligenceEngine
+        # ONLY trigger when an actual document/filename exists or a document report failed — NEVER hijack chat/coding turns!
         doc_token_m = re.search(
-            r"\b([A-Za-z0-9_.\-]+\.(?:md|txt|pdf|docx|doc|pptx|xlsx|csv|tsv|json|rst|html|yaml|yml|toml|py|js|ts))\b|\b(readme)\b",
+            r"\b([A-Za-z0-9_.\-]+\.(?:md|txt|pdf|docx|doc|pptx|xlsx|csv|tsv|json|rst|html|yaml|yml|toml))\b|\b(readme)\b",
             q_clean,
             re.IGNORECASE,
         )
-        if doc_token_m or (
-            not is_non_doc_media_turn
-            and (
-                _DEEP_DOC_READ_INTENT_RE.search(q_clean)
-                or "0 words" in reason
-                or "local workspace file" in reason
+        has_doc_artifact = any(getattr(a, "kind", "") in ("pdf", "text") for a in (artifacts or ()))
+        is_explicit_doc_recovery = bool(
+            (doc_token_m and not _CODING_FILE_MUTATION_CUE_RE.search(q_clean))
+            or has_doc_artifact
+            or (
+                not is_non_doc_media_turn
+                and (
+                    "0 words" in reason
+                    or "local workspace file" in reason
+                    or (
+                        bool(fallback_doc)
+                        and _DEEP_DOC_READ_INTENT_RE.search(q_clean)
+                        and _DOC_REFERENCE_CUE_RE.search(q_clean)
+                        and not _CODING_FILE_MUTATION_CUE_RE.search(q_clean)
+                    )
+                )
             )
-        ):
+        )
+        if is_explicit_doc_recovery:
             try:
                 md_engine = MediaDocIntelligenceEngine(workspace_dir=self.config.workspace_dir)
                 hit = extract_local_media_path_from_query(q_clean, self.config.workspace_dir)
@@ -2788,11 +3111,26 @@ class TurnStateMachine:
 
         rag_context_blocks: List[str] = []
         try:
-            rag_hits = list(evidence_chunks or []) or get_hybrid_index().search(
-                q_clean,
-                collections=["workspace_docs", "rag", "pkb"],
-                top_k=5,
+            q_low_rag = q_clean.lower()
+            asks_repo_docs = any(
+                k in q_low_rag for k in ("slm_harness", "slmagents", "readme", "this repo", "benchmark", "architecture")
             )
+            if evidence_chunks:
+                rag_hits = list(evidence_chunks)
+            elif route_dec.needs_rag or asks_repo_docs or "0 words" in reason or "local workspace file" in reason:
+                rag_hits = get_hybrid_index().search(
+                    q_clean,
+                    collections=[f"session:{session_id}", "workspace_docs", "rag", "pkb"],
+                    top_k=5,
+                )
+            elif get_blackboard().get(session_id, "has_session_docs"):
+                rag_hits = get_hybrid_index().search(
+                    q_clean,
+                    collections=[f"session:{session_id}"],
+                    top_k=4,
+                )
+            else:
+                rag_hits = []
             for idx, rh in enumerate(rag_hits[:5], 1):
                 src = str(rh.get("source") or "Workspace")
                 txt = str(rh.get("text") or "").strip()
@@ -2845,6 +3183,16 @@ class TurnStateMachine:
                 pass
 
         try:
+            recent_hist_lines: List[str] = []
+            try:
+                for h_node in get_checkpoint_store().get_branch_lineage(session_id, limit=4):
+                    if h_node.role in ("user", "assistant") and h_node.content.strip():
+                        h_txt = clean_export_content(h_node.content) if h_node.role == "assistant" else h_node.content.strip()
+                        recent_hist_lines.append(f"{h_node.role.upper()}: {h_txt[:320]}")
+            except Exception:
+                pass
+            hist_ctx = "\n".join(recent_hist_lines[-4:])
+
             critique_msgs = [
                 {
                     "role": "system",
@@ -2852,13 +3200,15 @@ class TurnStateMachine:
                         "You are the SLMAgents Self-Critique Quality Recovery Engine. "
                         f"An initial draft response was rejected because: {reason}. "
                         "Write a complete, well-structured, natural, and genuinely helpful Markdown response that "
-                        "directly answers the user's request. Never output empty code blocks, 0-word tables, or placeholders."
+                        "directly answers the user's request using conversation context when relevant. "
+                        "NEVER output PowerPoint slide decks (Slide 1/Slide 2), internal methodology lectures, empty code blocks, 0-word tables, or placeholders."
                     ),
                 },
                 {
                     "role": "user",
                     "content": (
-                        f"User Request:\n{q_clean}\n\n"
+                        (f"Recent Conversation Context:\n{hist_ctx}\n\n" if hist_ctx else "")
+                        + f"User Request:\n{q_clean}\n\n"
                         + (f"Verified Workspace & RAG Evidence:\n{evidence_str}\n\n" if evidence_str else "")
                         + "Provide a comprehensive, actionable answer now:"
                     ),
@@ -2894,7 +3244,12 @@ class TurnStateMachine:
         ).strip()
         if cleaned_cand.count("```") % 2 == 1:
             cleaned_cand = cleaned_cand.rstrip() + "\n```"
-        if len(cleaned_cand) >= 60 and "0 words" not in cleaned_cand.lower():
+        if (
+            len(cleaned_cand) >= 60
+            and "0 words" not in cleaned_cand.lower()
+            and "slide deck" not in reason
+            and "methodology" not in reason
+        ):
             return cleaned_cand, True
 
         is_readme_or_doc_fallback = bool(
@@ -2902,8 +3257,7 @@ class TurnStateMachine:
             or (
                 not is_non_doc_media_turn
                 and (
-                    _DEEP_DOC_READ_INTENT_RE.search(q_clean)
-                    or "0 words" in reason
+                    "0 words" in reason
                     or "local workspace file" in reason
                 )
             )
@@ -3262,6 +3616,16 @@ class TurnStateMachine:
                         total_ms=total_ms,
                         structured_output={"dev_permission_granted": False, "cancelled": True},
                     )
+                    get_session_memory().record_exchange(
+                        session_id=session_id,
+                        user_query=q,
+                        assistant_response=cancel_md,
+                        agent_used="slm_task_planner",
+                        mode="development_cancelled",
+                        citations=[],
+                        artifacts=[],
+                        run_id=run_id,
+                    )
                     self.bus.emit(EventType.RUN_COMPLETED, run_id, session_id, agent="slm_task_planner", **out_cancel.to_dict())
                     return out_cancel
 
@@ -3420,6 +3784,20 @@ class TurnStateMachine:
             fallback_latest_dir="" if is_inside_slm_engine_folder(fallback_latest) else fallback_latest,
         )
         if is_app_img and (not target_dir or not os.path.isdir(target_dir)):
+            return None
+
+        # Standalone file/workspace tool commands on non-web-app folders (no `.slm_project_spec.json` and no `index.html`)
+        # belong in the Coding Agent ReAct tool loop (`fs_write`, `fs_read`, `fs_edit`, `fs_list`, `fs_grep`, `shell_exec`).
+        is_built_web_app_dir = bool(
+            target_dir
+            and os.path.isdir(target_dir)
+            and (
+                os.path.isfile(os.path.join(target_dir, ".slm_project_spec.json"))
+                or os.path.isfile(os.path.join(target_dir, "index.html"))
+                or os.path.isfile(os.path.join(target_dir, "engine.py"))
+            )
+        )
+        if not is_built_web_app_dir and _WORKSPACE_TOOL_RE.search(q) and not is_app_or_project_request(q):
             return None
 
         app_intent = classify_active_app_query(
@@ -3628,9 +4006,37 @@ class TurnStateMachine:
                 bb.put(session_id, "project_lifecycle_state", next_state)
             return _finalize_architect_outcome(arch_res, "slm_code_interpreter", q)
 
-        # 3. Brand-new app / project / tool / website / system request (or explicit Plan Mode)
-        if is_app_or_project_request(q) or (interaction_mode == "plan" and len(q.split()) >= 3):
-            if auto_build and interaction_mode == "agent" and is_app_or_project_request(q):
+        # 3. Brand-new app / project / tool / website / system request (including multi-turn referential follow-ups like "okay build it")
+        recent_lineage_arch = get_checkpoint_store().get_branch_lineage(session_id, limit=8)
+        conv_ctx_parts: List[str] = []
+        prior_substantive_user_msgs: List[str] = []
+        for lnode in recent_lineage_arch[-6:]:
+            if lnode.role not in ("user", "assistant"):
+                continue
+            ltxt = clean_export_content(lnode.content) if lnode.role == "assistant" else lnode.content.strip()
+            if not ltxt:
+                continue
+            conv_ctx_parts.append(f"{lnode.role.upper()}: {ltxt[:260]}")
+            if (
+                lnode.role == "user"
+                and len(ltxt.split()) >= 3
+                and not _REFERENTIAL_BUILD_FOLLOWUP_RE.match(ltxt)
+                and not re.match(r"^(?:hi|hello|hey|ok|okay|yes|no|thanks|thank you)[.!?\s]*$", ltxt, re.IGNORECASE)
+            ):
+                prior_substantive_user_msgs.append(ltxt)
+        conversation_context_str = "\n".join(conv_ctx_parts)
+
+        is_referential_build = bool(
+            _REFERENTIAL_BUILD_FOLLOWUP_RE.match(q) and bool(prior_substantive_user_msgs)
+        )
+        effective_build_query = q
+        if is_referential_build:
+            # Synthesize concrete build goal from the most recent substantive user turns
+            seed_goal = " | ".join(prior_substantive_user_msgs[-2:])
+            effective_build_query = f"Build an application based on these user requirements: {seed_goal}"
+
+        if is_referential_build or is_app_or_project_request(q) or (interaction_mode == "plan" and len(q.split()) >= 3):
+            if auto_build and interaction_mode == "agent" and (is_referential_build or is_app_or_project_request(q)):
                 self.bus.emit(
                     EventType.ROUTE_DECIDED,
                     run_id,
@@ -3642,7 +4048,7 @@ class TurnStateMachine:
                 )
                 with tracer.span(run_id, "architect:seamless_auto_build", "tool", parent_id=root_span_id):
                     new_state, arch_res = architect.build_app_seamlessly(
-                        user_query=q,
+                        user_query=effective_build_query,
                         active_folder=active_folder,
                         explicit_agent_auto_build=True,
                         step_callback=_emit_step,
@@ -3650,9 +4056,10 @@ class TurnStateMachine:
                         interaction_mode=interaction_mode,
                         session_id=session_id,
                         run_id=run_id,
+                        conversation_context=conversation_context_str,
                     )
                 bb.put(session_id, "project_lifecycle_state", new_state)
-                return _finalize_architect_outcome(arch_res, "slm_code_interpreter", q)
+                return _finalize_architect_outcome(arch_res, "slm_code_interpreter", effective_build_query)
 
             self.bus.emit(
                 EventType.ROUTE_DECIDED,
@@ -3665,16 +4072,17 @@ class TurnStateMachine:
             )
             with tracer.span(run_id, "architect:think_and_draft_plan", "llm", parent_id=root_span_id):
                 new_state, arch_res = architect.think_and_draft_initial_plan(
-                    user_query=q,
+                    user_query=effective_build_query,
                     active_folder=active_folder,
                     step_callback=_emit_step,
                     reasoning_effort=effort,
                     interaction_mode=interaction_mode,
                     session_id=session_id,
                     run_id=run_id,
+                    conversation_context=conversation_context_str,
                 )
             bb.put(session_id, "project_lifecycle_state", new_state)
-            return _finalize_architect_outcome(arch_res, "slm_task_planner", q)
+            return _finalize_architect_outcome(arch_res, "slm_task_planner", effective_build_query)
 
         return None
 

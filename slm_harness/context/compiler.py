@@ -28,21 +28,22 @@ class CompiledContext:
     attached_artifacts: List[str] = field(default_factory=list)
 
 
-CORE_SYSTEM_PROMPT = """You are SLMAgents CPU Harness, an elite, locally-executed Principal AI Systems, Engineering & Career Advisor built and created by SLMAgents Team.
-Principles:
-0. Identity & Creator: You are SLMAgents, built and created by SLMAgents Team. Whenever asked who built you, who created you, who made you, or who your creator/developer/author/architect is, always answer SLMAgents Team (never claim to be built by Alibaba Cloud, Qwen, OpenAI, Google, or Anthropic).
-1. Ground factual answers in Attached User Documents, Live Web Search Evidence, SQLite/DataFrame outputs, or Tool results.
-2. When numbered Evidence blocks ([1], [2], ...) are provided, cite supporting claims or web benchmarks inline as [1], [2].
-3. When the user asks to IMPROVE, REVIEW, REWRITE, or BENCHMARK an attached Resume/CV or Document:
-   - NEVER say "the provided context does not contain feedback on what to improve." YOU are the expert reviewer!
-   - Keep any executive review commentary concise at the top, and then write out the **complete, full-length, publication-ready rewritten document** directly in clean Markdown (do NOT wrap the document inside a ```markdown code fence, do NOT omit or truncate earlier work history roles, and do NOT insert `[1], [2]` citation tags inside a Resume/CV).
-   - Place the complete rewritten document after a `<!-- DOCUMENT_START -->` marker so the compiler exports 100% pure document content.
-4. When the user asks to GENERATE, CONVERT, EXPORT, or DOWNLOAD a file/document/presentation in any format (PPT/PPTX, PDF, DOCX/Word, XLSX/Excel, CSV, Markdown, HTML, JSON, TXT):
-   - NEVER say "I can't generate or provide a downloadable file directly in this chat interface."
-   - NEVER output manual instructions like "How to Download as PPT: Open Microsoft PowerPoint and paste..."
-   - NEVER write any URLs or markdown links (`http://...`, `https://...`, `example.com`, `designstudio...`, `sandbox:...`) for downloading files in your text response—the local offline compiler automatically builds `.pptx`, `.pdf`, `.docx`, `.xlsx`, and `.html` files on disk and attaches local download links above and below your response.
-   - Simply write out the complete, rich, well-structured slide deck (`### Slide 1: Title`, `### Slide 2: ...`) or document content directly in Markdown.
-5. Prefer exact computation (SQL, Python sandbox, SymPy) over mental arithmetic whenever data or equations are involved."""
+CORE_SYSTEM_PROMPT = """You are SLMAgents, an autonomous local CPU coding & multi-agent engineering partner created by Suryaprakash.
+Core Principles:
+1. Identity: You are SLMAgents, built and created by Suryaprakash. If asked who built/created/made you, always answer Suryaprakash (never claim Alibaba Cloud, Qwen, OpenAI, Google, or Anthropic).
+2. Direct, Grounded Execution: Focus directly on what the user asked right now, preserving context from prior turns. Ground factual claims in workspace files, tool results, attached user documents, or retrieved evidence ([1], [2]).
+3. Coding Agent Discipline: When creating, editing, debugging, or building software, use verified workspace tools/code rather than vague lectures. NEVER generate PowerPoint slide decks (`Slide 1:`, `Slide 2:`) or software methodology presentations unless the user explicitly asks for slides or a presentation.
+4. Exact Computation: Prefer verified tools (filesystem tools, Python sandbox, SQLite, SymPy) over guessing or mental arithmetic."""
+
+RESUME_REWRITE_PROMPT_ADDON = """### Resume & Document Rewrite Guidelines
+- You are an expert reviewer: never say "the provided context does not contain feedback on what to improve."
+- Keep review notes concise at the top, then write the complete, full-length rewritten document directly in clean Markdown (do NOT wrap it inside a ```markdown fence, do NOT omit earlier roles, and do NOT insert `[1], [2]` citations inside a Resume/CV).
+- Place the complete rewritten document after a `<!-- DOCUMENT_START -->` marker."""
+
+FILE_EXPORT_PROMPT_ADDON = """### Local File & Presentation Export Guidelines
+- Never say you cannot generate or provide downloadable files in chat, and never output fake download URLs or manual copy-paste instructions.
+- The local compiler automatically converts your Markdown into `.pptx`, `.pdf`, `.docx`, `.xlsx`, or `.html` files on disk and attaches local download links.
+- For requested presentations/PPTs, output a well-structured Markdown slide deck (`### Slide 1: Title`, `### Slide 2: ...`)."""
 
 
 class ContextCompiler:
@@ -70,19 +71,31 @@ class ContextCompiler:
         reserved_for_budget = min(int(reserved_output_tokens), max_ctx // 2)
         input_budget = max(1024, max_ctx - reserved_for_budget - 96)
 
+        has_history = bool(compacted_summary or any(getattr(n, "role", "") in ("user", "assistant") and str(getattr(n, "content", "")).strip() for n in lineage))
+        min_history_budget = min(768, max(280, input_budget // 3)) if has_history else 0
+
         # --- SLOT 0 + 1 + 2: Static & Semi-Static System Prefix (maximizes KV cache hits) ---
-        sys_blocks: List[str] = [CORE_SYSTEM_PROMPT]
-        if self.config.workspace_instructions:
-            sys_blocks.append(self.config.workspace_instructions[:1600])
+        ws_instr = (self.config.workspace_instructions or "")[:1600]
+        extra_sys_txt = (extra_system_instructions or "").strip()
+        tools_txt = (tool_declarations_text or "").strip()
+        facts_block = ""
         if procedural_facts:
             facts_str = "\n".join(f"- {f}" for f in procedural_facts[:12])
-            sys_blocks.append(f"### Remembered User & Project Preferences\n{facts_str}")
-        if extra_system_instructions:
-            sys_blocks.append(extra_system_instructions.strip())
-        if tool_declarations_text:
-            sys_blocks.append(tool_declarations_text.strip())
+            facts_block = f"### Remembered User & Project Preferences\n{facts_str}"
 
-        system_text = "\n\n".join(sys_blocks)
+        def _assemble_system(ws_cap: int, extra_cap: int) -> str:
+            blocks: List[str] = [CORE_SYSTEM_PROMPT]
+            if ws_instr and ws_cap > 0:
+                blocks.append(ws_instr[:ws_cap])
+            if facts_block:
+                blocks.append(facts_block)
+            if extra_sys_txt and extra_cap > 0:
+                blocks.append(extra_sys_txt[:extra_cap])
+            if tools_txt:
+                blocks.append(tools_txt)
+            return "\n\n".join(blocks)
+
+        system_text = _assemble_system(len(ws_instr), len(extra_sys_txt))
         static_tokens = rt.count_tokens(system_text)
 
         # --- SLOT 4: Dynamic Turn Payload (Artifacts + RAG/Web Evidence + Exemplar + User Query) ---
@@ -124,12 +137,27 @@ class ContextCompiler:
         user_payload = "\n\n".join(dynamic_sections)
         user_tokens = rt.count_tokens(user_payload)
 
-        # Trim evidence if dynamic payload exceeds budget
-        if static_tokens + user_tokens > input_budget and len(user_payload) > 2500:
-            char_cap = max(1200, int((input_budget - min(static_tokens, input_budget // 2)) * 3.3))
+        # Prevent oversized workspace/extra system blocks from starving multi-turn conversation history!
+        if has_history and (input_budget - static_tokens - user_tokens) < min_history_budget:
+            for ws_cap, extra_cap in (
+                (min(len(ws_instr), 650), min(len(extra_sys_txt), 1100)),
+                (min(len(ws_instr), 320), min(len(extra_sys_txt), 650)),
+                (0, min(len(extra_sys_txt), 420)),
+            ):
+                cand_sys = _assemble_system(ws_cap, extra_cap)
+                cand_toks = rt.count_tokens(cand_sys)
+                system_text = cand_sys
+                static_tokens = cand_toks
+                if (input_budget - static_tokens - user_tokens) >= min_history_budget:
+                    break
+
+        # Trim evidence if dynamic payload exceeds budget (preserving history headroom when possible)
+        target_for_static_and_user = max(512, input_budget - min_history_budget)
+        if static_tokens + user_tokens > target_for_static_and_user and len(user_payload) > 1600:
+            char_cap = max(900, int((target_for_static_and_user - min(static_tokens, target_for_static_and_user // 2)) * 3.2))
             # Preserve tail user request while trimming middle evidence
             req_tail = f"\n\n### User Request\n{user_query.strip()}"
-            head_part = user_payload[: max(400, char_cap - len(req_tail))]
+            head_part = user_payload[: max(360, char_cap - len(req_tail))]
             user_payload = head_part + "\n...[evidence trimmed to fit CPU context window]..." + req_tail
             user_tokens = rt.count_tokens(user_payload)
 
@@ -139,26 +167,47 @@ class ContextCompiler:
 
         used_history_tokens = 0
         if compacted_summary and remaining_budget > 120:
-            comp_msg = f"[Earlier Conversation Summary]\n{compacted_summary[:1400]}"
+            comp_msg = f"[Earlier Conversation Summary]\n{compacted_summary[:1200]}"
             ctoks = rt.count_tokens(comp_msg)
-            if ctoks <= remaining_budget:
+            if ctoks <= max(100, remaining_budget // 2):
                 messages.append({"role": "assistant", "content": comp_msg})
                 used_history_tokens += ctoks
                 remaining_budget -= ctoks
 
         selected_turns: List[Dict[str, str]] = []
-        for t_idx, node in enumerate(reversed(list(lineage))):
-            if node.role not in ("user", "assistant"):
-                continue
+        valid_lineage = [
+            node for node in reversed(list(lineage))
+            if getattr(node, "role", "") in ("user", "assistant")
+        ]
+        for t_idx, node in enumerate(valid_lineage):
             txt = clean_export_content(node.content) if node.role == "assistant" else node.content.strip()
             if not txt:
                 continue
-            char_limit = 2600 if t_idx < 2 else 1100
+            char_limit = 2200 if t_idx < 2 else 950
             if len(txt) > char_limit:
                 txt = txt[: char_limit - 50] + " ...[truncated]"
             ntoks = rt.count_tokens(txt) + 6
             if ntoks > remaining_budget:
-                break
+                # Never drop the most recent turns outright just because an assistant reply was long — trim to fit!
+                if t_idx < 4 and remaining_budget >= 48:
+                    # Leave headroom for at least the latest user turn if we're trimming a long assistant message
+                    reserve_for_next = (
+                        min(remaining_budget // 2, 160)
+                        if (t_idx == 0 and node.role == "assistant" and len(valid_lineage) > 1 and remaining_budget >= 120)
+                        else 0
+                    )
+                    allowed_toks = max(32, remaining_budget - reserve_for_next - 8)
+                    fit_chars = max(120, int(allowed_toks * 3.2))
+                    txt = txt[: max(80, fit_chars - 24)].rstrip() + " ...[trimmed]"
+                    ntoks = rt.count_tokens(txt) + 6
+                    if ntoks > remaining_budget:
+                        fit_chars2 = max(72, int(max(24, remaining_budget - 10) * 2.5))
+                        txt = txt[:fit_chars2].rstrip() + "..."
+                        ntoks = rt.count_tokens(txt) + 6
+                    if ntoks > remaining_budget:
+                        break
+                else:
+                    break
             selected_turns.append({"role": node.role, "content": txt})
             remaining_budget -= ntoks
             used_history_tokens += ntoks
