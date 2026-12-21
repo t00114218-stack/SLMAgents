@@ -1,0 +1,51 @@
+name: Track All-Time GitHub Traffic
+
+on:
+  schedule:
+    # Runs twice a week (Monday & Thursday at 00:15 UTC) — well inside GitHub's 14-day retention window
+    - cron: "15 0 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log-traffic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/update_github_traffic.py
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout persistent traffic-data branch
+        run: |
+          mkdir -p _traffic_data
+          git clone --depth 1 --branch traffic-data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" _traffic_data 2>/dev/null || {
+            cd _traffic_data
+            git init
+            git checkout --orphan traffic-data
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          }
+
+      - name: Fetch and merge 14-day GitHub clones & views
+        env:
+          TRAFFIC_PAT: ${{ secrets.TRAFFIC_PAT }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 scripts/update_github_traffic.py --repo "${GITHUB_REPOSITORY}" --out-dir _traffic_data
+
+      - name: Commit cumulative traffic history to traffic-data branch
+        working-directory: _traffic_data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add traffic_history.json TRAFFIC_SUMMARY.md
+          if git diff --cached --quiet; then
+            echo "No new traffic changes to commit."
+          else
+            git commit -m "chore(traffic): update cumulative GitHub clones & views"
+            git push -u origin traffic-data
+          fi
