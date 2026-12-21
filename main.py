@@ -15,6 +15,8 @@ import struct
 import wave
 import asyncio
 import importlib
+import concurrent.futures
+from typing import Any, Dict, List
 
 # Setup sys.path first to resolve all 26 SLM Agent packages locally (supports PyInstaller frozen bundles & OTA central_sync)
 _CENTRAL_SYNC_DIR = os.path.expanduser("~/.slm_harness/central_sync")
@@ -449,6 +451,8 @@ class ChatRequest(BaseModel):
     interaction_mode: str = "agent"
     clarification_choice: Optional[str] = None
     client_surface: str = "desktop"
+    auto_build: bool = False
+    active_project_dir: Optional[str] = None
 
 from slm_memory import SLMMemoryManager
 memory_mgr = SLMMemoryManager()
@@ -2755,8 +2759,62 @@ AGENT_DISPATCH = {
     "translation_hub": run_translation,
     "math_agent": run_math,
     "security_audit": run_security_audit,
-    "embeddings_server": run_embeddings
+    "embeddings_server": run_embeddings,
+    "sentence_pointer": lambda inputs: _run_sentence_pointer_dispatch(inputs),
 }
+
+
+_SHARED_SENTENCE_POINTER_INSTANCE = None
+_SHARED_VECTOR_SENTENCE_RAG_INSTANCE = None
+_SHARED_SENTENCE_POINTER_LOCK = threading.Lock()
+
+
+def get_shared_sentence_pointer():
+    global _SHARED_SENTENCE_POINTER_INSTANCE
+    if _SHARED_SENTENCE_POINTER_INSTANCE is None:
+        with _SHARED_SENTENCE_POINTER_LOCK:
+            if _SHARED_SENTENCE_POINTER_INSTANCE is None:
+                from slm_sentence_pointer import SLMSentencePointer
+                model_dir = os.path.join(BASE_DIR, "models", "slm-hsp-nano-onnx")
+                _SHARED_SENTENCE_POINTER_INSTANCE = SLMSentencePointer(
+                    model_path=model_dir,
+                    n_threads=4,
+                    max_neural_sentences=18,
+                )
+    return _SHARED_SENTENCE_POINTER_INSTANCE
+
+
+def get_shared_vector_sentence_rag():
+    global _SHARED_VECTOR_SENTENCE_RAG_INSTANCE
+    if _SHARED_VECTOR_SENTENCE_RAG_INSTANCE is None:
+        with _SHARED_SENTENCE_POINTER_LOCK:
+            if _SHARED_VECTOR_SENTENCE_RAG_INSTANCE is None:
+                from slm_sentence_pointer import SLMVectorSentenceRAG
+                _SHARED_VECTOR_SENTENCE_RAG_INSTANCE = SLMVectorSentenceRAG(
+                    pointer=get_shared_sentence_pointer(),
+                    vector_top_k=520,
+                    preload_default_banking_kb=True,
+                )
+    return _SHARED_VECTOR_SENTENCE_RAG_INSTANCE
+
+
+def _run_sentence_pointer_dispatch(inputs: dict) -> str:
+    pointer = get_shared_sentence_pointer()
+    question = str(inputs.get("question") or inputs.get("query") or "").strip()
+    sys_prompt = str(inputs.get("system_prompt") or inputs.get("instruction") or "").strip() or None
+    raw_chunks = inputs.get("chunks") or inputs.get("documents") or inputs.get("context") or ""
+    chunks = [raw_chunks] if isinstance(raw_chunks, str) else list(raw_chunks)
+    t0 = time.perf_counter()
+    res = pointer.predict(question=question, chunks=chunks, system_prompt=sys_prompt)
+    dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    return (
+        f"### HSPNet (`SLMSentencePointer`) Result ({dt_ms} ms on CPU)\n\n"
+        f"- **Verdict**: `{res['verdict']}`\n"
+        f"- **Ordered Sentence IDs**: `{res['sentence_ids']}` *(out of {res['total_candidate_sentences']} sentences)*\n"
+        f"- **Confidence**: `{res['confidence']}`\n\n"
+        f"#### Assembled Grounded Answer\n"
+        f"{res['answer'] or '*No answer present in provided context.*'}"
+    )
 
 def format_agent_output(res) -> str:
     """
@@ -2891,6 +2949,8 @@ def chat_endpoint(req: ChatRequest):
             interaction_mode=getattr(req, "interaction_mode", "agent") or "agent",
             clarification_choice=getattr(req, "clarification_choice", None),
             client_surface=getattr(req, "client_surface", "desktop") or "desktop",
+            auto_build=bool(getattr(req, "auto_build", False)),
+            active_project_dir=getattr(req, "active_project_dir", None),
         )
 
     thought_queue = queue.Queue()
@@ -3467,6 +3527,117 @@ async def handle_seo_redirects(request, call_next):
         response.headers["Expires"] = "0"
     return response
 
+_DOWNLOAD_STATS_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+_PYPI_PUBLISHED_PACKAGES = [
+    "slm-orchestrator",
+    "slm-rag",
+    "slm-summarizer",
+    "slm-cli-agent",
+    "slm-document-parser",
+    "slm-code-interpreter",
+    "slm-db-migration",
+]
+_PYPI_FALLBACK_BASELINE = {
+    "slm-orchestrator": {"day": 3, "week": 21, "month": 34, "with_mirrors": 2466, "without_mirrors": 604},
+    "slm-rag": {"day": 2, "week": 21, "month": 49, "with_mirrors": 2364, "without_mirrors": 637},
+    "slm-summarizer": {"day": 2, "week": 10, "month": 23, "with_mirrors": 1052, "without_mirrors": 281},
+    "slm-cli-agent": {"day": 2, "week": 11, "month": 37, "with_mirrors": 855, "without_mirrors": 271},
+    "slm-document-parser": {"day": 1, "week": 10, "month": 24, "with_mirrors": 779, "without_mirrors": 213},
+    "slm-code-interpreter": {"day": 1, "week": 6, "month": 17, "with_mirrors": 752, "without_mirrors": 195},
+    "slm-db-migration": {"day": 0, "week": 6, "month": 18, "with_mirrors": 728, "without_mirrors": 189},
+}
+
+
+def _fetch_json_url(url: str, timeout: int = 8) -> Any:
+    req = urllib.request.Request(url, headers={"User-Agent": "SLMAgents-Portal/2.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _fetch_pypi_pkg_stats(pkg: str) -> Dict[str, Any]:
+    try:
+        recent = _fetch_json_url(f"https://pypistats.org/api/packages/{pkg}/recent")
+        overall = _fetch_json_url(f"https://pypistats.org/api/packages/{pkg}/overall")
+        rdata = recent.get("data", {})
+        odata = overall.get("data", [])
+        wm = sum(int(x.get("downloads", 0)) for x in odata if x.get("category") == "with_mirrors")
+        wo = sum(int(x.get("downloads", 0)) for x in odata if x.get("category") == "without_mirrors")
+        return {
+            "name": pkg,
+            "day": int(rdata.get("last_day", 0)),
+            "week": int(rdata.get("last_week", 0)),
+            "month": int(rdata.get("last_month", 0)),
+            "with_mirrors": wm,
+            "without_mirrors": wo,
+            "live": True,
+        }
+    except Exception:
+        base = _PYPI_FALLBACK_BASELINE.get(pkg, {})
+        return {"name": pkg, **base, "live": False}
+
+
+@app.get("/api/stats/downloads")
+async def get_realtime_download_stats():
+    """Fetch real-time PyPI and Hugging Face download statistics with 5-minute TTL cache."""
+    now = time.time()
+    if _DOWNLOAD_STATS_CACHE["data"] and (now - _DOWNLOAD_STATS_CACHE["ts"] < 300):
+        return _DOWNLOAD_STATS_CACHE["data"]
+
+    loop = asyncio.get_event_loop()
+
+    def _collect() -> Dict[str, Any]:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            pypi_results = list(pool.map(_fetch_pypi_pkg_stats, _PYPI_PUBLISHED_PACKAGES))
+
+        hf_models: List[Dict[str, Any]] = []
+        hf_live = False
+        try:
+            raw_models = _fetch_json_url("https://huggingface.co/api/models?author=slmagents&full=true")
+            hf_live = True
+            for m in raw_models:
+                hf_models.append({
+                    "id": m.get("id", ""),
+                    "downloads": int(m.get("downloads", 0)),
+                    "likes": int(m.get("likes", 0)),
+                    "tags": m.get("tags", [])[:6],
+                    "lastModified": m.get("lastModified", ""),
+                })
+            hf_models.sort(key=lambda x: (-x["downloads"], x["id"]))
+        except Exception:
+            hf_models = []
+
+        pypi_totals = {
+            "day": sum(p.get("day", 0) for p in pypi_results),
+            "week": sum(p.get("week", 0) for p in pypi_results),
+            "month": sum(p.get("month", 0) for p in pypi_results),
+            "with_mirrors": sum(p.get("with_mirrors", 0) for p in pypi_results),
+            "without_mirrors": sum(p.get("without_mirrors", 0) for p in pypi_results),
+        }
+        hf_total = sum(m.get("downloads", 0) for m in hf_models)
+        return {
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "pypi": {
+                "live": any(p.get("live") for p in pypi_results),
+                "published_count": len(pypi_results),
+                "totals": pypi_totals,
+                "packages": pypi_results,
+            },
+            "huggingface": {
+                "live": hf_live,
+                "model_count": len(hf_models),
+                "total_downloads": hf_total,
+                "models": hf_models,
+            },
+            "ecosystem_total_with_mirrors": pypi_totals["with_mirrors"] + hf_total,
+            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total,
+        }
+
+    data = await loop.run_in_executor(None, _collect)
+    _DOWNLOAD_STATS_CACHE["ts"] = now
+    _DOWNLOAD_STATS_CACHE["data"] = data
+    return data
+
+
 @app.get("/sitemap.xml")
 async def get_sitemap_xml():
     sitemap_path = os.path.join(website_path, "sitemap.xml")
@@ -3951,6 +4122,174 @@ if app is not None:
         mount_harness_routes(app)
     except Exception as _mount_exc:
         print(f"[System] Warning mounting harness routes: {_mount_exc}")
+
+    @app.post("/api/sentence-pointer/crawl")
+    async def api_sentence_pointer_crawl(request: Request):
+        """Fetches 1 or more live banking URLs, extracts prose + HTML tables + JSON-LD FAQs, and segments into 0..K-1 sentences."""
+        body = await request.json()
+        raw_urls = body.get("urls") or ([body["url"]] if body.get("url") else [])
+        urls = [str(u).strip() for u in raw_urls if str(u).strip()]
+        do_debrand = bool(body.get("debrand", False))
+        if not urls:
+            raise HTTPException(status_code=400, detail="Provide at least one URL in 'urls' or 'url'.")
+
+        from slm_sentence_pointer.crawler import extract_jsonld_faqs
+        from slm_sentence_pointer.debrander import DomainDebrander
+        from slm_sentence_pointer.segmenter import DiscourseSentenceSegmenter, html_to_structured_blocks
+
+        segmenter = DiscourseSentenceSegmenter()
+        debrander = DomainDebrander() if do_debrand else None
+
+        passages: list[str] = []
+        sections: list[str] = []
+        url_stats: list[dict] = []
+        seen_sigs: set[str] = set()
+
+        def _fetch_and_extract():
+            for u in urls[:8]:
+                req_http = urllib.request.Request(
+                    u,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+                        "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                        "Accept-Language": "en-IN,en;q=0.9",
+                    },
+                )
+                t_u = time.perf_counter()
+                with urllib.request.urlopen(req_http, timeout=15) as resp:
+                    html = resp.read(4_000_000).decode("utf-8", errors="ignore")
+                fetch_ms = round((time.perf_counter() - t_u) * 1000.0, 1)
+
+                added_blocks = 0
+                # 1. JSON-LD FAQPage Q&A pairs (keep FAQ question as section context so answers stay declarative)
+                for sec, q_faq, a_faq in extract_jsonld_faqs(html):
+                    txt = a_faq.strip()
+                    q_clean = re.sub(r"\s+", " ", q_faq).strip().rstrip("?").strip()
+                    faq_sec = f"{sec} > {q_clean}".strip(" >") if sec else (q_clean or "FAQ")
+                    if debrander is not None:
+                        txt = debrander.debrand_text(txt).text
+                        faq_sec = debrander.debrand_text(faq_sec).text
+                    sig = re.sub(r"\W+", "", txt.lower())[:160]
+                    if len(txt) >= 25 and sig not in seen_sigs:
+                        seen_sigs.add(sig)
+                        passages.append(txt)
+                        sections.append(faq_sec or "FAQ")
+                        added_blocks += 1
+
+                # 2. Structured DOM headings, paragraphs, bullets & linearized HTML tables
+                for sec, blk in html_to_structured_blocks(html):
+                    txt = blk.strip()
+                    if debrander is not None:
+                        txt = debrander.debrand_text(txt).text
+                        sec = debrander.debrand_text(sec).text
+                    sig = re.sub(r"\W+", "", txt.lower())[:160]
+                    if len(txt.split()) >= 8 and sig not in seen_sigs:
+                        seen_sigs.add(sig)
+                        passages.append(txt)
+                        sections.append(sec or "Section")
+                        added_blocks += 1
+
+                url_stats.append({"url": u, "blocks": added_blocks, "fetch_ms": fetch_ms})
+
+        try:
+            await asyncio.to_thread(_fetch_and_extract)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to crawl URL: {exc}")
+
+        segs = segmenter.segment_passages(passages, section_contexts=sections)
+        sent_dicts = [s.to_dict() for s in segs]
+        return {
+            "status": "ok",
+            "urls": url_stats,
+            "debranded": do_debrand,
+            "num_passages": len(passages),
+            "num_sentences": len(sent_dicts),
+            "sentences": sent_dicts,
+        }
+
+    @app.post("/api/sentence-pointer/predict")
+    async def api_sentence_pointer_predict(request: Request):
+        """Runs sub-second Pure-CPU HSPNet (`SLMSentencePointer`) inference over sentences or raw chunks."""
+        body = await request.json()
+        question = str(body.get("question") or "").strip()
+        if not question:
+            raise HTTPException(status_code=400, detail="'question' is required.")
+
+        system_prompt = str(body.get("system_prompt") or "").strip() or None
+        mode = str(body.get("mode") or "offset").strip().lower()
+        conversation = body.get("conversation") or None
+        sentences = body.get("sentences")
+        chunks = body.get("chunks")
+        max_neural = body.get("max_neural_sentences")
+
+        def _infer():
+            pointer = get_shared_sentence_pointer()
+            prev_max = pointer.max_neural_sentences
+            if isinstance(max_neural, int) and 8 <= max_neural <= 320:
+                pointer.max_neural_sentences = max_neural
+            try:
+                t0 = time.perf_counter()
+                res = pointer.predict(
+                    question=question,
+                    sentences=sentences if sentences else None,
+                    chunks=chunks if (not sentences and chunks) else None,
+                    conversation=conversation,
+                    system_prompt=system_prompt,
+                    prepend_verdict=True,
+                    mode=mode,
+                )
+                res["latency_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+                return res
+            finally:
+                pointer.max_neural_sentences = prev_max
+
+        return await asyncio.to_thread(_infer)
+
+    @app.get("/api/sentence-pointer/index-stats")
+    async def api_sentence_pointer_index_stats():
+        """Returns live vector store statistics (indexed sentences, sources, vector_top_k)."""
+        return await asyncio.to_thread(lambda: get_shared_vector_sentence_rag().stats())
+
+    @app.post("/api/sentence-pointer/index-urls")
+    async def api_sentence_pointer_index_urls(request: Request):
+        """Crawls 1 or more live banking URLs, segments into sentences, embeds them on CPU, and adds to the Vector Index."""
+        body = await request.json()
+        raw_urls = body.get("urls") or ([body["url"]] if body.get("url") else [])
+        urls = [str(u).strip() for u in raw_urls if str(u).strip()]
+        debrand = bool(body.get("debrand", True))
+        replace_existing = bool(body.get("replace_existing", False))
+        if not urls:
+            raise HTTPException(status_code=400, detail="Provide at least one URL in 'urls' or 'url'.")
+        try:
+            return await asyncio.to_thread(
+                lambda: get_shared_vector_sentence_rag().index_urls(
+                    urls=urls,
+                    debrand=debrand,
+                    replace_existing=replace_existing,
+                )
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to index URL(s): {exc}")
+
+    @app.post("/api/sentence-pointer/ask")
+    async def api_sentence_pointer_ask(request: Request):
+        """Query-Only Endpoint: takes ONLY `query` (+ optional `system_prompt`), runs Vector Search (Top 520+) -> HSPNet (<1s CPU)."""
+        body = await request.json()
+        query = str(body.get("query") or body.get("question") or "").strip()
+        if not query:
+            raise HTTPException(status_code=400, detail="'query' is required.")
+        system_prompt = str(body.get("system_prompt") or "").strip() or None
+        conversation = body.get("conversation") or None
+        vector_top_k = body.get("vector_top_k")
+        top_k_int = int(vector_top_k) if isinstance(vector_top_k, int) and vector_top_k >= 20 else None
+        return await asyncio.to_thread(
+            lambda: get_shared_vector_sentence_rag().ask(
+                query=query,
+                system_prompt=system_prompt,
+                conversation=conversation,
+                vector_top_k=top_k_int,
+            )
+        )
 
 if os.path.exists(website_path):
     app.mount("/", StaticFiles(directory=website_path, html=True), name="website")

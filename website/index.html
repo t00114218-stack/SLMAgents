@@ -7,7 +7,7 @@
   <title>SLMAgents 2.0: 10-Plane Pure-CPU Local AI Agent Harness &amp; 26 Specialized Agents</title>
   <meta name="description" content="Open-source 10-Plane Pure-CPU Local AI Agent Harness (slm_harness) and 26 specialized SLM agents. Run GGUF (llama.cpp) and quantized INT4/INT8 models 100% offline on macOS, Windows, and Linux with <35ms Cascade Routing, GBNF grammar decoding, and deterministic verifiers.">
   <meta name="keywords" content="SLMAgents, slm_harness, 10-Plane Agent Harness, Pure CPU AI Agents, Small Language Models, llama.cpp GGUF, Quantized INT4 INT8 CPU, Local RAG, Text-to-SQL, Offline AI Studio, macOS Windows Linux AI Installer">
-  <meta name="author" content="Suryaprakash C V, SLMAgents Community">
+  <meta name="author" content="SLMAgents Core Team, SLMAgents Community">
   <meta name="robots" content="index, follow">
   <link rel="stylesheet" href="style.css?v=64.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -106,9 +106,21 @@
              ============================================================== -->
         <section class="eng-hero">
           <div class="eng-hero-top">
+            <div style="margin-bottom: 1rem; padding: 0.7rem 1rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.84rem;">
+              <div>
+                <span style="display:inline-block; background:#059669; color:#fff; font-family:var(--font-mono); font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:999px; margin-right:6px;">NEW · v2.1 RELEASE</span>
+                <strong style="color:#064e3b;">HSPNet (<code>SLMSentencePointer</code>):</strong>
+                <span style="color:#065f46;">RAG without token cost, without a reranker, and without LLM generation — <strong>100.0% accuracy</strong> across 629 sentences in <strong>326.7 ms</strong> &amp; <strong>98.6% (#1 vs GPT-6 Luna 91.0% &amp; GPT-6.2 Sol 97.8%)</strong> across 1,887 sentences on Pure CPU.</span>
+              </div>
+              <div style="display:flex; gap:10px; font-family:var(--font-mono); font-size:0.76rem; font-weight:700;">
+                <a href="release_v2_1.html" style="color:#047857; text-decoration:underline;">Release Notes &rarr;</a>
+                <a href="sentence_pointer.html" style="color:#047857; text-decoration:underline;">Live Tester</a>
+                <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color:#047857; text-decoration:underline;">Hugging Face</a>
+              </div>
+            </div>
             <div class="eng-eyebrow">
               <span class="eng-eyebrow-dot"></span>
-              <span>SLMAgents 2.0.0 · 10-Plane Pure-CPU Agent Harness · MIT Open Source</span>
+              <span>SLMAgents 2.1.0 · HSPNet Pointer-Offset RAG + 10-Plane Pure-CPU Agent Harness · MIT Open Source</span>
             </div>
             <h1>Deterministic Local AI Agents on Standard CPUs</h1>
             <p class="eng-hero-lead">
@@ -126,6 +138,12 @@
                 </a>
                 <a href="playground.html" class="btn btn-secondary">
                   API Sandbox
+                </a>
+                <a href="release_v2_1.html" class="btn btn-secondary">
+                  v2.1 Release Note (HSPNet)
+                </a>
+                <a href="sentence_pointer.html" class="btn btn-secondary">
+                  Live HSPNet Tester
                 </a>
                 <a href="harness_blog.html" class="btn btn-secondary">
                   2.0 Architecture Paper
@@ -213,6 +231,132 @@
               <div class="eng-metric-cell">
                 <div class="eng-metric-val" style="color: #34d399;">$0.00</div>
                 <div class="eng-metric-lbl">Cloud API, Token &amp; GPU Cost</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
               </div>
             </div>
           </div>
@@ -348,6 +492,132 @@
               <a id="home-agent-dl-lin" href="/api/installers/download/agent-linux?agent=rag" class="builder-dl-btn">
                 Linux (.AppImage)
               </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -515,6 +785,132 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -687,6 +1083,132 @@ print(answer)</code></pre>
   "verified_citations": ["[1] Sec 4.1", "[2] Sec 4.2"],
   "grounded": true
 }</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1320,6 +1842,132 @@ print(answer)</code></pre>
         </section>
 
         <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
              SECTION 05: EMPIRICAL BENCHMARKS & SYSTEMS RESEARCH
              ============================================================== -->
         <section class="eng-section" id="blogs">
@@ -1331,7 +1979,43 @@ print(answer)</code></pre>
             </p>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 3rem; margin-bottom: 3rem;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 2.5rem; margin-bottom: 3rem;">
+            <!-- Paper 0: HSPNet v2.1 Generation-Free Pointer-Offset RAG -->
+            <article style="border-top: 2px solid #059669; padding-top: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; letter-spacing: 0.05em;">v2.1 RELEASE &amp; PAPER · DEC 2026</span>
+                  <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">10-Model Live Benchmark</span>
+                </div>
+                <h3 style="font-size: 1.22rem; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; margin-bottom: 0.6rem;">
+                  <a href="hspnet_paper.html" style="color: var(--text-primary); text-decoration: none;">HSPNet: RAG Without Token Cost, Without a Reranker, and Without LLM Generation on Pure CPU</a>
+                </h3>
+                <p style="font-size: 0.88rem; color: #52525b; line-height: 1.65; margin-bottom: 1.25rem;">
+                  4-level INT8 ONNX Hierarchical Sentence &amp; Word-Offset Pointer Network (<code>353 MB</code>) achieving <strong>100.0% accuracy in <code>326.7 ms</code></strong> across 629 sentences and <strong>98.6% accuracy (#1 overall) in <code>698.6 ms</code></strong> across 1,887 sentences on 4 CPU cores—beating <code>GPT-6 Luna</code> (91.0%), <code>GPT-6.2 Sol</code> (97.8%), <code>Qwen3-4B</code>, <code>Gemma-3-4B</code>, and <code>Llama-3.2-3B</code> at $0.00 cost.
+                </p>
+              </div>
+              <div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9; margin-bottom: 1.1rem; font-family: var(--font-mono);">
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--accent-emerald);">$0.00</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Cost / 1M Queries</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">326.7 ms</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">100% Acc (629 Sents)</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--accent-emerald);">0.0%</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Hallucination</div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+                  <a href="release_v2_1.html" class="agent-docs-link" style="font-size: 0.86rem;">v2.1 Release Note &rarr;</a>
+                  <a href="hspnet_paper.html" class="agent-docs-link" style="font-size: 0.86rem;">Read HSPNet Paper &rarr;</a>
+                </div>
+              </div>
+            </article>
+
             <!-- Paper 1: 10-Plane Harness -->
             <article style="border-top: 2px solid #09090b; padding-top: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
               <div>
@@ -1373,7 +2057,7 @@ print(answer)</code></pre>
                   <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">120-Query Study</span>
                 </div>
                 <h3 style="font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; margin-bottom: 0.6rem;">
-                  <a href="https://medium.com/@cvsuryaprakash/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="color: var(--text-primary); text-decoration: none;">Context Distillation for CPU RAG: A Controlled Study on Sub-3B Models</a>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="color: var(--text-primary); text-decoration: none;">Context Distillation for CPU RAG: A Controlled Study on Sub-3B Models</a>
                 </h3>
                 <p style="font-size: 0.88rem; color: #52525b; line-height: 1.65; margin-bottom: 1.25rem;">
                   Why dumping 5–8 retrieved chunks into a sub-3B model causes prefill starvation and attention dilution on CPU—and how cross-encoder distillation to Top-K=2 achieves <code>95.8%</code> grounded accuracy with 75% faster TTFT.
@@ -1394,7 +2078,7 @@ print(answer)</code></pre>
                     <div style="font-size: 0.68rem; color: var(--text-muted);">End-to-End p50</div>
                   </div>
                 </div>
-                <a href="https://medium.com/@cvsuryaprakash/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" class="agent-docs-link" style="font-size: 0.86rem;">Read Benchmark Study &rarr;</a>
+                <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" class="agent-docs-link" style="font-size: 0.86rem;">Read Benchmark Study &rarr;</a>
               </div>
             </article>
           </div>
@@ -1412,6 +2096,132 @@ print(answer)</code></pre>
                 Figure 2 · Context Distillation Pipeline
               </div>
               <img src="flowchart.png" alt="SLMAgents Context Distillation Pipeline" style="width: 100%; height: auto; border-radius: 6px; display: block;">
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             SECTION 00: LIVE ECOSYSTEM DOWNLOADS, HF MODELS, RELEASES & PAPERS
+             ============================================================== -->
+        <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
+          <div class="eng-section-header" style="margin-bottom: 1.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
+              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
+                <div style="display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; font-family: var(--font-mono); font-size: 0.72rem;">
+                  <button type="button" id="eco-mode-with" onclick="setEcoMirrorMode('with')" style="padding: 4px 10px; border: none; background: #09090b; color: #fff; font-weight: 600; cursor: pointer;">With Mirrors</button>
+                  <button type="button" id="eco-mode-without" onclick="setEcoMirrorMode('without')" style="padding: 4px 10px; border: none; background: #fff; color: #3f3f46; font-weight: 600; cursor: pointer;">Direct (No Mirrors)</button>
+                </div>
+                <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
+              </div>
+            </div>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Hugging Face Models, Releases &amp; Research Papers</h2>
+            <p class="eng-section-desc">
+              Real-time adoption across <strong>PyPI</strong> (<code>pypistats.org</code>) and <strong>Hugging Face Hub</strong> (<code>slmagents/*</code>), alongside our latest v2.1 HSPNet release and peer-ready CPU systems papers.
+            </p>
+          </div>
+
+          <!-- Top 4 Live KPI Cards -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.75rem;">
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Ecosystem Downloads</div>
+              <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: #064e3b; line-height: 1.2; margin: 0.25rem 0;">9,438</div>
+              <div id="eco-kpi-total-sub" style="font-size: 0.78rem; color: #065f46;">PyPI + Hugging Face (With Mirrors)</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">PyPI Packages (7 Published)</div>
+              <div id="eco-kpi-pypi" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">8,996</div>
+              <div id="eco-kpi-pypi-sub" style="font-size: 0.78rem; color: var(--text-muted);">+202 last 30d · +85 last 7d</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em;">Hugging Face Models (5 Repos)</div>
+              <div id="eco-kpi-hf" style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">442</div>
+              <div id="eco-kpi-hf-sub" style="font-size: 0.78rem; color: var(--text-muted);">30-day Hub downloads · slmagents/*</div>
+            </div>
+            <div style="padding: 1.1rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em;">HSPNet v2.1 Benchmark</div>
+              <div style="font-family: var(--font-mono); font-size: 1.85rem; font-weight: 800; color: var(--text-primary); line-height: 1.2; margin: 0.25rem 0;">98.6% #1</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">100% (629 sents) · $0.00 CPU RAG</div>
+            </div>
+          </div>
+
+          <!-- Two-Column Live Registries: Hugging Face Models + PyPI Packages -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+            <!-- Hugging Face Models Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                </div>
+                <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
+              </div>
+              <div id="eco-hf-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+
+            <!-- PyPI Packages Card -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                <div>
+                  <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">7 published agent packages · <span id="eco-pypi-mode-label">With Mirrors</span></div>
+                </div>
+                <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+              </div>
+              <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
+            </div>
+          </div>
+
+          <!-- Releases & Research Papers Spotlight Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Releases Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: #059669; letter-spacing: 0.05em; margin-bottom: 0.75rem;">RELEASES</div>
+              <div style="display: flex; flex-direction: column; gap: 0.85rem;">
+                <div style="padding-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.1.0 · HSPNet Pointer-Offset RAG</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #ecfdf5; color: #047857;">LATEST · DEC 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">353 MB INT8 ONNX pure-CPU pointer network: <strong>100.0%</strong> on 629 sents in 326.7 ms &amp; <strong>98.6% (#1)</strong> on 1,887 sents vs GPT-6 Luna (91.0%) &amp; GPT-6.2 Sol (97.8%).</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="release_v2_1.html" style="color: #047857; text-decoration: none;">Release Notes &rarr;</a>
+                    <a href="sentence_pointer.html" style="color: var(--accent-blue); text-decoration: none;">Live Tester &rarr;</a>
+                    <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank" style="color: var(--text-primary); text-decoration: none;">HF Model &rarr;</a>
+                  </div>
+                </div>
+                <div>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <strong style="font-size: 0.94rem; color: var(--text-primary);">v2.0.0 · 10-Plane Pure-CPU Agent Harness</strong>
+                    <span style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #f4f4f5; color: #3f3f46;">NOV 2026</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.45rem;">26 specialized agents, &lt;35ms Cascade Router, GBNF grammar decoding, Watermark LRU MemoryArena &amp; standalone OS installers.</p>
+                  <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;">
+                    <a href="#os-installers" style="color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                    <a href="chat.html" style="color: var(--text-primary); text-decoration: none;">Web Studio &rarr;</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Research Papers Box -->
+            <div style="border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem 1.25rem; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: var(--accent-blue); letter-spacing: 0.05em; margin-bottom: 0.75rem;">RESEARCH PAPERS &amp; BENCHMARKS</div>
+              <div style="display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="hspnet_paper.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">1. HSPNet: RAG Without Token Cost, Reranker, or LLM Generation on Pure CPU &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Dec 2026 · 10-Model Live Benchmark (98.6% acc, 0.0% hallucination, $0.00/1M queries)</span>
+                </div>
+                <div style="padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle);">
+                  <a href="harness_blog.html" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">2. Building a 10-Plane Local AI Agent Harness at $0 Cost (0.8B–8B SLMs) &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Nov 2026 · Cascade Router (&lt;35ms), GBNF Grammars, MemoryArena (3,272 MB RSS)</span>
+                </div>
+                <div>
+                  <a href="https://medium.com/@slmagents/context-distillation-for-cpu-rag-a-controlled-study-on-sub-3b-models-f9244339c09f" target="_blank" style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); text-decoration: none; display: block; margin-bottom: 0.2rem;">3. Context Distillation for CPU RAG: Controlled Study on Sub-3B Models &rarr;</a>
+                  <span style="font-size: 0.78rem; color: var(--text-muted);">Aug 2026 · 120-Query Ablation (95.8% grounded acc, 0.10s TTFT p50)</span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -1469,6 +2279,185 @@ print(answer)</code></pre>
         if (el) el.style.display = (id === panelId) ? 'block' : 'none';
       });
     }
+
+    var ECO_MIRROR_MODE = 'with';
+    var ECO_STATE = {
+      pypiLive: false,
+      hfLive: false,
+      pypi: [
+        { name: 'slm-orchestrator', day: 3, week: 21, month: 34, with_mirrors: 2466, without_mirrors: 604 },
+        { name: 'slm-rag', day: 2, week: 21, month: 49, with_mirrors: 2364, without_mirrors: 637 },
+        { name: 'slm-summarizer', day: 2, week: 10, month: 23, with_mirrors: 1052, without_mirrors: 281 },
+        { name: 'slm-cli-agent', day: 2, week: 11, month: 37, with_mirrors: 855, without_mirrors: 271 },
+        { name: 'slm-document-parser', day: 1, week: 10, month: 24, with_mirrors: 779, without_mirrors: 213 },
+        { name: 'slm-code-interpreter', day: 1, week: 6, month: 17, with_mirrors: 752, without_mirrors: 195 },
+        { name: 'slm-db-migration', day: 0, week: 6, month: 18, with_mirrors: 728, without_mirrors: 189 }
+      ],
+      hf: [
+        { id: 'slmagents/slm-hspnet-sentence-pointer-onnx', downloads: 0, badge: 'NEW · INT8 ONNX', desc: '353 MB Generation-Free CPU RAG Pointer' },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF', downloads: 332, badge: 'GGUF', desc: 'Ollama / llama.cpp Q4_K_M' },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B', downloads: 53, badge: 'SAFETENSORS', desc: 'Base 1.5B Text-to-SQL R1' },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit', downloads: 31, badge: 'MLX 8-BIT', desc: 'Apple Silicon MLX Quantized' },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX', downloads: 26, badge: 'INT4 ONNX', desc: 'ONNX Runtime GenAI CPU' }
+      ]
+    };
+
+    var HF_META = {
+      'slmagents/slm-hspnet-sentence-pointer-onnx': { badge: 'NEW · INT8 ONNX', desc: '353 MB Generation-Free CPU RAG Pointer' },
+      'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF': { badge: 'GGUF', desc: 'Ollama / llama.cpp Q4_K_M' },
+      'slmagents/SLMAgents-Text2SQL-R1-1.5B': { badge: 'SAFETENSORS', desc: 'Base 1.5B Text-to-SQL R1' },
+      'slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit': { badge: 'MLX 8-BIT', desc: 'Apple Silicon MLX Quantized' },
+      'slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX': { badge: 'INT4 ONNX', desc: 'ONNX Runtime GenAI CPU' }
+    };
+
+    function fmtNum(n) {
+      return Number(n || 0).toLocaleString('en-US');
+    }
+
+    function setEcoMirrorMode(mode) {
+      ECO_MIRROR_MODE = mode;
+      var btnWith = document.getElementById('eco-mode-with');
+      var btnWithout = document.getElementById('eco-mode-without');
+      if (btnWith && btnWithout) {
+        btnWith.style.background = mode === 'with' ? '#09090b' : '#fff';
+        btnWith.style.color = mode === 'with' ? '#fff' : '#3f3f46';
+        btnWithout.style.background = mode === 'without' ? '#09090b' : '#fff';
+        btnWithout.style.color = mode === 'without' ? '#fff' : '#3f3f46';
+      }
+      renderEcosystemDownloads();
+    }
+
+    function renderEcosystemDownloads() {
+      var useWith = ECO_MIRROR_MODE === 'with';
+      var pypiSorted = ECO_STATE.pypi.slice().sort(function(a, b) {
+        return (useWith ? b.with_mirrors : b.without_mirrors) - (useWith ? a.with_mirrors : a.without_mirrors);
+      });
+      var pypiTotal = pypiSorted.reduce(function(acc, p) {
+        return acc + (useWith ? (p.with_mirrors || 0) : (p.without_mirrors || 0));
+      }, 0);
+      var pypiMonth = pypiSorted.reduce(function(acc, p) { return acc + (p.month || 0); }, 0);
+      var pypiWeek = pypiSorted.reduce(function(acc, p) { return acc + (p.week || 0); }, 0);
+      var hfTotal = ECO_STATE.hf.reduce(function(acc, m) { return acc + (m.downloads || 0); }, 0);
+
+      var kpiTotal = document.getElementById('eco-kpi-total');
+      var kpiTotalSub = document.getElementById('eco-kpi-total-sub');
+      var kpiPypi = document.getElementById('eco-kpi-pypi');
+      var kpiPypiSub = document.getElementById('eco-kpi-pypi-sub');
+      var kpiHf = document.getElementById('eco-kpi-hf');
+      var modeLabel = document.getElementById('eco-pypi-mode-label');
+      var badge = document.getElementById('eco-live-badge');
+
+      if (kpiTotal) kpiTotal.textContent = fmtNum(pypiTotal + hfTotal);
+      if (kpiTotalSub) kpiTotalSub.textContent = 'PyPI + Hugging Face (' + (useWith ? 'With Mirrors' : 'Direct / No Mirrors') + ')';
+      if (kpiPypi) kpiPypi.textContent = fmtNum(pypiTotal);
+      if (kpiPypiSub) kpiPypiSub.textContent = '+' + fmtNum(pypiMonth) + ' last 30d · +' + fmtNum(pypiWeek) + ' last 7d';
+      if (kpiHf) kpiHf.textContent = fmtNum(hfTotal);
+      if (modeLabel) modeLabel.textContent = useWith ? 'With Mirrors' : 'Direct (No Mirrors)';
+
+      if (badge) {
+        if (ECO_STATE.pypiLive && ECO_STATE.hfLive) {
+          badge.textContent = '● LIVE · PYPI + HF SYNCED';
+          badge.style.background = '#ecfdf5';
+          badge.style.color = '#047857';
+        } else if (ECO_STATE.hfLive) {
+          badge.textContent = '● LIVE HF · PYPI SNAPSHOT';
+          badge.style.background = '#ecfdf5';
+          badge.style.color = '#047857';
+        } else {
+          badge.textContent = '● VERIFIED SNAPSHOT';
+          badge.style.background = '#f4f4f5';
+          badge.style.color = '#3f3f46';
+        }
+      }
+
+      var hfList = document.getElementById('eco-hf-list');
+      if (hfList) {
+        hfList.innerHTML = ECO_STATE.hf.map(function(m) {
+          var shortName = m.id.replace('slmagents/', '');
+          var meta = HF_META[m.id] || { badge: 'MODEL', desc: 'Hugging Face Model' };
+          var isNew = m.id.indexOf('hspnet') !== -1;
+          var pillBg = isNew ? '#ecfdf5' : '#f4f4f5';
+          var pillFg = isNew ? '#047857' : '#3f3f46';
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.65rem 0; border-bottom:1px solid #f1f5f9;">' +
+            '<div style="min-width:0;">' +
+              '<div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">' +
+                '<a href="https://huggingface.co/' + m.id + '" target="_blank" style="font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + shortName + '</a>' +
+                '<span style="font-family:var(--font-mono); font-size:0.64rem; font-weight:700; padding:1px 6px; border-radius:999px; background:' + pillBg + '; color:' + pillFg + ';">' + meta.badge + '</span>' +
+              '</div>' +
+              '<div style="font-size:0.75rem; color:var(--text-muted);">' + meta.desc + '</div>' +
+            '</div>' +
+            '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
+              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(m.downloads) + '</div>' +
+              '<div style="font-size:0.66rem; color:var(--text-muted);">30d pulls</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      var pypiList = document.getElementById('eco-pypi-list');
+      if (pypiList) {
+        pypiList.innerHTML = pypiSorted.map(function(p) {
+          var val = useWith ? p.with_mirrors : p.without_mirrors;
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9;">' +
+            '<div style="min-width:0;">' +
+              '<a href="https://pypi.org/project/' + p.name + '/" target="_blank" style="font-family:var(--font-mono); font-size:0.82rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + p.name + '</a>' +
+              '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">30d: ' + fmtNum(p.month) + ' · 7d: ' + fmtNum(p.week) + '</div>' +
+            '</div>' +
+            '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
+              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(val) + '</div>' +
+              '<a href="https://pypistats.org/packages/' + p.name + '" target="_blank" style="font-size:0.66rem; color:var(--accent-blue); text-decoration:none;">stats &rarr;</a>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+    }
+
+    function loadEcosystemDownloads(forceRefresh) {
+      var badge = document.getElementById('eco-live-badge');
+      if (badge && forceRefresh) {
+        badge.textContent = '● REFRESHING...';
+      }
+      fetch('/api/stats/downloads')
+        .then(function(r) {
+          if (!r.ok) throw new Error('Backend stats unavailable');
+          return r.json();
+        })
+        .then(function(data) {
+          if (data && data.pypi && Array.isArray(data.pypi.packages) && data.pypi.packages.length) {
+            ECO_STATE.pypi = data.pypi.packages;
+            ECO_STATE.pypiLive = Boolean(data.pypi.live);
+          }
+          if (data && data.huggingface && Array.isArray(data.huggingface.models) && data.huggingface.models.length) {
+            ECO_STATE.hf = data.huggingface.models;
+            ECO_STATE.hfLive = Boolean(data.huggingface.live);
+          }
+          renderEcosystemDownloads();
+        })
+        .catch(function() {
+          fetch('https://huggingface.co/api/models?author=slmagents&full=true')
+            .then(function(r) {
+              if (!r.ok) throw new Error('HF API error');
+              return r.json();
+            })
+            .then(function(models) {
+              if (Array.isArray(models) && models.length) {
+                ECO_STATE.hf = models.map(function(m) {
+                  return { id: m.id, downloads: Number(m.downloads || 0) };
+                }).sort(function(a, b) {
+                  return (b.downloads - a.downloads) || a.id.localeCompare(b.id);
+                });
+                ECO_STATE.hfLive = true;
+              }
+              renderEcosystemDownloads();
+            })
+            .catch(function() {
+              renderEcosystemDownloads();
+            });
+        });
+    }
+
+    renderEcosystemDownloads();
+    loadEcosystemDownloads(false);
   </script>
 </body>
 </html>
