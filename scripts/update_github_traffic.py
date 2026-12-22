@@ -211,11 +211,11 @@ def render_markdown(data: Dict[str, Any]) -> str:
             "",
             "| Metric | Count |",
             "| :--- | ---: |",
-            f"| **Total Downloads (PyPI, Hugging Face, GitHub, Website Installers & IDE Plugins)** | **{totals['unified_total_downloads']:,}** |",
+            f"| **Total Downloads (PyPI, Hugging Face, GitHub & Website Installers)** | **{totals['unified_total_downloads']:,}** |",
             f"| **Last 30 Days Activity** | **+{totals['recent_30d_downloads']:,}** |",
             f"| **Last 24 Hours Activity** | **+{totals['recent_24h_downloads']:,}** |",
             "",
-            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, direct `slmagents.ai` OS & agent installer downloads, and VS Code / Antigravity IDE plugins._",
+            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, and direct `slmagents.ai` OS & agent installer downloads._",
             "",
         ]
     )
