@@ -228,7 +228,7 @@
             </div>
             <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Releases &amp; Research Papers</h2>
             <p class="eng-section-desc">
-              Unified downloads across <strong>PyPI</strong>, <strong>Hugging Face Hub</strong>, and <strong>GitHub</strong> (including Git clones &amp; releases), refreshed daily. This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
+              This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
             </p>
           </div>
 
@@ -236,12 +236,11 @@
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
-                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads &middot; Daily Refresh</div>
+                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
                 <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,274</div>
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,729 last 30d &middot; +958 last 24h &middot; Daily refresh</div>
-                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">Downloads across PyPI, Hugging Face &amp; GitHub</div>
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,731 last 30d &middot; +958 last 24h</div>
               </div>
             </div>
 
@@ -1688,17 +1687,16 @@ print(answer)</code></pre>
       var badge = document.getElementById('eco-live-badge');
 
       if (kpiTotal) kpiTotal.textContent = fmtNum(unifiedTotal);
-      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d) + ' last 30d · +' + fmtNum(pypiDay + github24h) + ' last 24h · Daily refresh';
-      if (kpiTotalSub) kpiTotalSub.textContent = 'Downloads across PyPI, Hugging Face & GitHub';
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d) + ' last 30d · +' + fmtNum(pypiDay + github24h) + ' last 24h';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
         if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive) {
-          badge.textContent = '● LIVE · DAILY REFRESH';
+          badge.textContent = '● LIVE';
           badge.style.background = '#ecfdf5';
           badge.style.color = '#047857';
         } else {
-          badge.textContent = '● DAILY SNAPSHOT';
+          badge.textContent = '● VERIFIED';
           badge.style.background = '#f4f4f5';
           badge.style.color = '#3f3f46';
         }
