@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SLMAgents 2.0: 10-Plane Pure-CPU Local AI Agent Harness &amp; 26 Specialized Agents</title>
-  <meta name="description" content="Open-source 10-Plane Pure-CPU Local AI Agent Harness (slm_harness) and 27 specialized SLM agents. Run GGUF (llama.cpp) and quantized INT4/INT8 models 100% offline on macOS, Windows, and Linux with <35ms Cascade Routing, GBNF grammar decoding, and self-healing verifiers.">
+  <meta name="description" content="Our goal: make capable, private AI available to all people at zero cost. Open-source 10-Plane Pure-CPU Local AI Agent Harness (slm_harness) running 27 specialized agents 100% offline on standard CPUs with zero GPU requirement and $0 API cost.">
   <meta name="keywords" content="SLMAgents, slm_harness, 10-Plane Agent Harness, Pure CPU AI Agents, Small Language Models, llama.cpp GGUF, Quantized INT4 INT8 CPU, Local RAG, Text-to-SQL, Offline AI Studio, macOS Windows Linux AI Installer">
   <meta name="author" content="Suryaprakash C V, SLMAgents Community">
   <meta name="robots" content="index, follow">
@@ -110,6 +110,10 @@
               <span>SLMAgents 2.0.0 · 10-Plane Pure-CPU Agent Harness · MIT Open Source</span>
             </div>
             <h1>Autonomous Local AI Agents on Standard CPUs</h1>
+            <div style="margin: 0.75rem 0 0.95rem; padding: 0.8rem 1.05rem; border-left: 3px solid #059669; border-radius: 0 8px 8px 0; background: linear-gradient(90deg, #ecfdf5 0%, #f8fafc 100%); font-size: 0.92rem; line-height: 1.55; color: #064e3b;">
+              <strong style="font-family: var(--font-mono); font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.05em; color: #047857; display: block; margin-bottom: 0.2rem;">Our Mission &middot; AI for Everyone at Zero Cost</strong>
+              Our goal is to make capable, private AI available to <strong>all people at zero cost</strong>&mdash;running 100% offline on everyday laptop and server CPUs without expensive GPUs, cloud subscriptions, or paid API keys, built openly by an <a href="#open-source-community" style="color: #047857; font-weight: 700; text-decoration: underline;">open-source community</a>.
+            </div>
             <p class="eng-hero-lead">
               Small models fail when wrapped in prompt-heavy loops built for 200B cloud APIs. <strong>SLMAgents 2.0</strong> moves reliability into the systems layer via <code>slm_harness</code>—orchestrating <strong>27 specialized agents</strong> across hybrid <code>llama.cpp</code> GGUF (<code>Q4_K_M</code>) and quantized INT4/INT8 CPU runtimes with <code>&lt;35ms</code> Cascade Routing, GBNF JSON-Schema grammar decoding, a Watermark LRU <code>MemoryArena</code>, and self-healing verifiers at <strong>$0 API cost</strong>.
             </p>
@@ -1595,11 +1599,59 @@ print(answer)</code></pre>
           </div>
         </section>
 
+        <!-- ==============================================================
+             OPEN-SOURCE MISSION & COMMUNITY COLLABORATION
+             ============================================================== -->
+        <section class="eng-section" id="open-source-community" style="border-top: 1px solid var(--border); padding-top: 2.5rem; padding-bottom: 2.5rem;">
+          <div class="eng-section-header" style="margin-bottom: 1.35rem;">
+            <div class="eng-section-index">OPEN-SOURCE MISSION &amp; COMMUNITY</div>
+            <h2 class="eng-section-title">Making AI Available to All People at Zero Cost</h2>
+            <p class="eng-section-desc">
+              Capable AI should not be gated behind costly GPU clusters, proprietary APIs, or per-token cloud bills. <strong>SLMAgents</strong> is an MIT-licensed open-source initiative dedicated to bringing fast, private, deterministic AI agents to every student, developer, researcher, and organization on the standard CPU hardware they already own.
+            </p>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+            <div style="padding: 1.15rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #059669; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.35rem;">01 &middot; Zero Cost &amp; Zero Lock-In</div>
+              <div style="font-size: 0.93rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">$0 Cloud APIs, $0 GPUs, 100% Local</div>
+              <p style="font-size: 0.81rem; color: var(--text-secondary); line-height: 1.5; margin: 0;">
+                Runs completely offline on standard laptop and server CPUs via quantized GGUF (<code>llama.cpp</code>) and INT4/INT8 ONNX Runtime&mdash;keeping your data private on your own machine.
+              </p>
+            </div>
+
+            <div style="padding: 1.15rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.35rem;">02 &middot; Co-Build New Agents &amp; Verifiers</div>
+              <div style="font-size: 0.93rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">Agents, MCP Tools &amp; Guardrails</div>
+              <p style="font-size: 0.81rem; color: var(--text-secondary); line-height: 1.5; margin: 0;">
+                Collaborate on specialized pure-CPU agents, MCP tool integrations, GBNF grammar schemas, and deterministic output verifiers for sub-8B models.
+              </p>
+            </div>
+
+            <div style="padding: 1.15rem 1.25rem; border: 1px solid var(--border); border-radius: 10px; background: #fff;">
+              <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.35rem;">03 &middot; Systems &amp; CPU Optimization</div>
+              <div style="font-size: 0.93rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">Quantization, Runtimes &amp; Benchmarks</div>
+              <p style="font-size: 0.81rem; color: var(--text-secondary); line-height: 1.5; margin: 0;">
+                Help push the limits of Apple Silicon, x86 AVX2/VNNI, and ARM CPU inference, low-memory footprints, and reproducible local evaluations.
+              </p>
+            </div>
+          </div>
+
+          <div style="padding: 1rem 1.25rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem;">
+            <div style="font-size: 0.86rem; color: #064e3b; line-height: 1.45;">
+              <strong>Open Invitation to Collaborate:</strong> Engineers, researchers, and builders are welcome to open issues, submit PRs, propose architecture ideas, and grow this ecosystem together.
+            </div>
+            <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.8rem; flex-shrink: 0;">
+              Join &amp; Contribute on GitHub &rarr;
+            </a>
+          </div>
+        </section>
+
         <!-- Footer -->
         <footer>
           <div class="footer-row">
             <div>
-              <strong style="color: var(--text-primary);">SLMAgents 2.0</strong> · 10-Plane Pure-CPU Local AI Agent Harness (<code>slm_harness</code>) · MIT License
+              <strong style="color: var(--text-primary);">SLMAgents 2.0</strong> · Making Capable, Private AI Available to All People at $0 Cost · MIT Open Source
             </div>
             <div class="footer-links">
               <a href="index.html">Home</a>
