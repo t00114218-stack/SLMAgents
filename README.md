@@ -18,7 +18,7 @@ github_repo: t00114218-stack/SLMAgents
 [![Open in Hugging Face](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-sm.svg)](https://huggingface.co/spaces/spcv/SLM-Agents)
 [![Models on HF](https://huggingface.co/datasets/huggingface/badges/resolve/main/model-on-hf-sm.svg)](https://huggingface.co/slmagents)
 
-> **Run 27 autonomous AI agents 100% offline on any standard laptop or server CPU — zero GPU, zero cloud API keys, and $0 token cost.**  
+> **Our Goal — Capable, Private AI for All People at Zero Cost:** Make powerful AI available to everyone on everyday laptop and server CPUs — running 27 autonomous AI agents 100% offline with zero GPU requirement, zero cloud subscriptions, and $0 API token cost, built openly with an open-source community.  
 > Powered by hybrid pure-CPU `llama.cpp` GGUF (`n_gpu_layers=0`), quantized INT4/INT8 ONNX Runtime, and **HSPNet v2.1** (353 MB generation-free CPU RAG).
 
 🌐 **Website & Installers**: [www.slmagents.ai](https://www.slmagents.ai/) · 🤗 **Live Demo**: [Hugging Face Space](https://huggingface.co/spaces/spcv/SLM-Agents) *(runs on limited free-tier CPU & RAM — download locally below for full speed and privacy!)*
