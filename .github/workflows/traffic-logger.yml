@@ -20,15 +20,19 @@ jobs:
             scripts/update_github_traffic.py
           sparse-checkout-cone-mode: false
 
-      - name: Checkout persistent traffic-data branch
+      - name: Checkout persistent traffic-data tag snapshot
         run: |
           mkdir -p _traffic_data
-          git clone --depth 1 --branch traffic-data "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" _traffic_data 2>/dev/null || {
-            cd _traffic_data
-            git init
-            git checkout --orphan traffic-data
-            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          }
+          cd _traffic_data
+          git init
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          if git fetch --depth 1 origin "refs/tags/traffic-data:refs/tags/traffic-data" 2>/dev/null; then
+            git checkout --detach refs/tags/traffic-data
+          elif git fetch --depth 1 origin "refs/heads/traffic-data:refs/remotes/origin/traffic-data" 2>/dev/null; then
+            git checkout --detach refs/remotes/origin/traffic-data
+          else
+            git checkout --orphan traffic-data-work
+          fi
 
       - name: Refresh unified downloads across PyPI, Hugging Face & GitHub
         env:
@@ -40,7 +44,7 @@ jobs:
         run: |
           python3 scripts/update_github_traffic.py --repo "${GITHUB_REPOSITORY}" --out-dir _traffic_data
 
-      - name: Publish daily refreshed counts & badge to traffic-data branch
+      - name: Publish refreshed counts & badge to traffic-data tag
         working-directory: _traffic_data
         run: |
           git config user.name "github-actions[bot]"
@@ -50,5 +54,6 @@ jobs:
             echo "No count changes to commit today."
           else
             git commit -m "chore(stats): daily refresh of unified downloads across PyPI, HF & Git"
-            git push -u origin traffic-data
+            git push -f origin HEAD:refs/tags/traffic-data
           fi
+          git push origin --delete refs/heads/traffic-data 2>/dev/null || true
