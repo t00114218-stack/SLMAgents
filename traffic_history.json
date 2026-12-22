@@ -2,16 +2,16 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-22T04:54:49Z",
+  "updated_at": "2026-12-22T04:57:58Z",
   "totals": {
-    "unified_total_downloads": 13286,
-    "recent_30d_downloads": 1743,
+    "unified_total_downloads": 13274,
+    "recent_30d_downloads": 1731,
     "recent_7d_downloads": 1041,
     "recent_24h_downloads": 958,
-    "total_clones": 115,
-    "total_unique_cloners_sum": 77,
+    "total_clones": 103,
+    "total_unique_cloners_sum": 65,
     "release_downloads": 0,
-    "github_total": 115,
+    "github_total": 103,
     "pypi_with_mirrors": 12684,
     "pypi_without_mirrors": 3348,
     "huggingface_all_time": 487,
@@ -429,238 +429,6 @@
         "uniques": 11
       }
     },
-    "SuryaprakashCV/clearnlp": {
-      "2026-12-07": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-11": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-14": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-15": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-16": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-20": {
-        "count": 0,
-        "uniques": 0
-      }
-    },
-    "SuryaprakashCV/language-detector-gate-plugin": {
-      "2026-12-07": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-11": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-14": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-15": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-16": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-20": {
-        "count": 0,
-        "uniques": 0
-      }
-    },
-    "SuryaprakashCV/regular-expression-gazetteer-gate-plugin": {
-      "2026-12-07": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-11": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-14": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-15": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-16": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-20": {
-        "count": 0,
-        "uniques": 0
-      }
-    },
-    "SuryaprakashCV/word-correction-gate-plugin": {
-      "2026-12-07": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-11": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-14": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-15": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-16": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-20": {
-        "count": 0,
-        "uniques": 0
-      }
-    },
     "t00114218-stack/SLMAgentsPortal": {
       "2026-12-07": {
         "count": 0,
@@ -724,10 +492,6 @@
     "SuryaprakashCV/SLM---Orchestrator": 0,
     "SuryaprakashCV/SLM-RAG": 0,
     "SuryaprakashCV/SLMAgents": 0,
-    "SuryaprakashCV/clearnlp": 0,
-    "SuryaprakashCV/language-detector-gate-plugin": 0,
-    "SuryaprakashCV/regular-expression-gazetteer-gate-plugin": 0,
-    "SuryaprakashCV/word-correction-gate-plugin": 0,
     "t00114218-stack/SLMAgents": 0,
     "t00114218-stack/SLMAgentsPortal": 0
   }
