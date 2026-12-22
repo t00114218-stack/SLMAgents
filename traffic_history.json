@@ -1,131 +1,734 @@
 {
   "repo": "t00114218-stack/SLMAgents",
+  "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-21T07:14:57Z",
-  "daily_clones": {
-    "2026-12-06": {
-      "count": 1,
-      "uniques": 1
-    },
-    "2026-12-07": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-08": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-09": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-10": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-11": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-12": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-13": {
-      "count": 3,
-      "uniques": 3
-    },
-    "2026-12-14": {
-      "count": 2,
-      "uniques": 2
-    },
-    "2026-12-15": {
-      "count": 2,
-      "uniques": 2
-    },
-    "2026-12-16": {
-      "count": 1,
-      "uniques": 1
-    },
-    "2026-12-17": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-18": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-19": {
-      "count": 2,
-      "uniques": 2
-    }
-  },
-  "daily_views": {
-    "2026-12-06": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-07": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-08": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-09": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-10": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-11": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-12": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-13": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-14": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-15": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-16": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-17": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-18": {
-      "count": 0,
-      "uniques": 0
-    },
-    "2026-12-19": {
-      "count": 0,
-      "uniques": 0
-    }
-  },
+  "updated_at": "2026-12-22T04:54:02Z",
   "totals": {
-    "total_clones": 11,
-    "total_unique_cloners_sum": 11,
-    "total_views": 0,
-    "total_unique_visitors_sum": 0,
+    "unified_total_downloads": 13286,
+    "recent_30d_downloads": 1743,
+    "recent_7d_downloads": 1041,
+    "recent_24h_downloads": 958,
+    "total_clones": 115,
+    "total_unique_cloners_sum": 77,
     "release_downloads": 0,
+    "github_total": 115,
+    "pypi_with_mirrors": 12684,
+    "pypi_without_mirrors": 3348,
+    "huggingface_all_time": 487,
+    "huggingface_30d": 468,
     "stars": 5,
     "forks": 2,
     "watchers": 4
+  },
+  "pypi": {
+    "published_count": 11,
+    "packages": [
+      {
+        "name": "slm-orchestrator",
+        "day": 82,
+        "week": 103,
+        "month": 116,
+        "with_mirrors": 2809,
+        "without_mirrors": 686,
+        "live": true
+      },
+      {
+        "name": "slm-rag",
+        "day": 85,
+        "week": 106,
+        "month": 134,
+        "with_mirrors": 2720,
+        "without_mirrors": 722,
+        "live": true
+      },
+      {
+        "name": "slm-summarizer",
+        "day": 74,
+        "week": 84,
+        "month": 97,
+        "with_mirrors": 1382,
+        "without_mirrors": 355,
+        "live": true
+      },
+      {
+        "name": "slm-cli-agent",
+        "day": 82,
+        "week": 92,
+        "month": 119,
+        "with_mirrors": 1200,
+        "without_mirrors": 353,
+        "live": true
+      },
+      {
+        "name": "slm-document-parser",
+        "day": 81,
+        "week": 90,
+        "month": 105,
+        "with_mirrors": 1117,
+        "without_mirrors": 294,
+        "live": true
+      },
+      {
+        "name": "slm-code-interpreter",
+        "day": 73,
+        "week": 79,
+        "month": 90,
+        "with_mirrors": 1072,
+        "without_mirrors": 268,
+        "live": true
+      },
+      {
+        "name": "slm-db-migration",
+        "day": 84,
+        "week": 90,
+        "month": 102,
+        "with_mirrors": 1074,
+        "without_mirrors": 273,
+        "live": true
+      },
+      {
+        "name": "slm-sentence-pointer",
+        "day": 95,
+        "week": 95,
+        "month": 95,
+        "with_mirrors": 313,
+        "without_mirrors": 95,
+        "live": true
+      },
+      {
+        "name": "slm-text-to-sql",
+        "day": 102,
+        "week": 102,
+        "month": 102,
+        "with_mirrors": 329,
+        "without_mirrors": 102,
+        "live": true
+      },
+      {
+        "name": "slm-embeddings",
+        "day": 103,
+        "week": 103,
+        "month": 103,
+        "with_mirrors": 330,
+        "without_mirrors": 103,
+        "live": true
+      },
+      {
+        "name": "slm-math",
+        "day": 97,
+        "week": 97,
+        "month": 97,
+        "with_mirrors": 338,
+        "without_mirrors": 97,
+        "live": true
+      }
+    ]
+  },
+  "huggingface": {
+    "model_count": 9,
+    "models": [
+      {
+        "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF",
+        "downloads_30d": 349,
+        "downloads_all_time": 349,
+        "likes": 0,
+        "lastModified": "2026-12-18T15:25:09.000Z"
+      },
+      {
+        "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B",
+        "downloads_30d": 54,
+        "downloads_all_time": 54,
+        "likes": 0,
+        "lastModified": "2026-12-18T15:25:07.000Z"
+      },
+      {
+        "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
+        "downloads_30d": 30,
+        "downloads_all_time": 49,
+        "likes": 0,
+        "lastModified": "2026-12-18T15:25:12.000Z"
+      },
+      {
+        "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit",
+        "downloads_30d": 35,
+        "downloads_all_time": 35,
+        "likes": 0,
+        "lastModified": "2026-12-18T15:25:11.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer",
+        "downloads_30d": 0,
+        "downloads_all_time": 0,
+        "likes": 0,
+        "lastModified": "2026-12-21T10:17:24.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer-gguf",
+        "downloads_30d": 0,
+        "downloads_all_time": 0,
+        "likes": 0,
+        "lastModified": "2026-12-21T10:17:26.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer-mlx-8bit",
+        "downloads_30d": 0,
+        "downloads_all_time": 0,
+        "likes": 0,
+        "lastModified": "2026-12-22T04:22:22.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
+        "downloads_30d": 0,
+        "downloads_all_time": 0,
+        "likes": 0,
+        "lastModified": "2026-12-22T04:22:20.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer-onnx-fp16",
+        "downloads_30d": 0,
+        "downloads_all_time": 0,
+        "likes": 0,
+        "lastModified": "2026-12-22T04:22:21.000Z"
+      }
+    ]
+  },
+  "repo_daily_clones": {
+    "t00114218-stack/SLMAgents": {
+      "2026-12-06": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 3,
+        "uniques": 3
+      },
+      "2026-12-14": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-16": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    },
+    "SuryaprakashCV/SLM---Orchestrator": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 6,
+        "uniques": 4
+      },
+      "2026-12-14": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 1,
+        "uniques": 1
+      }
+    },
+    "SuryaprakashCV/SLM-RAG": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 5,
+        "uniques": 3
+      },
+      "2026-12-14": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 1,
+        "uniques": 1
+      }
+    },
+    "SuryaprakashCV/SLMAgents": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 11,
+        "uniques": 5
+      },
+      "2026-12-19": {
+        "count": 27,
+        "uniques": 15
+      },
+      "2026-12-20": {
+        "count": 27,
+        "uniques": 11
+      }
+    },
+    "SuryaprakashCV/clearnlp": {
+      "2026-12-07": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    },
+    "SuryaprakashCV/language-detector-gate-plugin": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    },
+    "SuryaprakashCV/regular-expression-gazetteer-gate-plugin": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-16": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    },
+    "SuryaprakashCV/word-correction-gate-plugin": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    },
+    "t00114218-stack/SLMAgentsPortal": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      }
+    }
+  },
+  "repo_release_downloads": {
+    "SuryaprakashCV/SLM---Orchestrator": 0,
+    "SuryaprakashCV/SLM-RAG": 0,
+    "SuryaprakashCV/SLMAgents": 0,
+    "SuryaprakashCV/clearnlp": 0,
+    "SuryaprakashCV/language-detector-gate-plugin": 0,
+    "SuryaprakashCV/regular-expression-gazetteer-gate-plugin": 0,
+    "SuryaprakashCV/word-correction-gate-plugin": 0,
+    "t00114218-stack/SLMAgents": 0,
+    "t00114218-stack/SLMAgentsPortal": 0
   }
 }
