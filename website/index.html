@@ -237,10 +237,10 @@
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
-                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,274</div>
+                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,307</div>
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,731 last 30d &middot; +958 last 24h</div>
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,761 last 30d &middot; +988 last 24h</div>
               </div>
             </div>
 
@@ -304,14 +304,14 @@
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🐙 GitHub Clones &amp; Releases (<code>git clone</code>)</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-gh-total">103</span> cumulative Git clones &amp; release downloads</div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-gh-total">133</span> cumulative Git clones &amp; release downloads</div>
                   </div>
                   <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View GitHub &rarr;</a>
                 </div>
                 <div id="eco-gh-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
 
-              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div style="display: none; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;" aria-hidden="true">
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🧩 VS Code &amp; Antigravity Plugins</strong>
@@ -320,6 +320,17 @@
                   <a href="#ide-plugins" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">Get Plugins &rarr;</a>
                 </div>
                 <div id="eco-ide-list" style="padding: 0.5rem 1.15rem;"></div>
+              </div>
+
+              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+                <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                  <div>
+                    <strong style="font-size: 0.95rem; color: var(--text-primary);">💻 Website OS &amp; Agent Installers</strong>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-web-total">0</span> direct OS &amp; agent installer downloads</div>
+                  </div>
+                  <a href="#os-installers" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">OS Installers &rarr;</a>
+                </div>
+                <div id="eco-web-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
             </div>
 
@@ -508,8 +519,8 @@
             </div>
           </div>
 
-          <!-- VS Code & Antigravity Coding & App-Testing Plugins -->
-          <div id="ide-plugins" class="agent-installer-builder" style="margin-top: 1rem; border-color: #a7f3d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
+          <!-- VS Code & Antigravity Coding & App-Testing Plugins (Hidden until release) -->
+          <div id="ide-plugins" class="agent-installer-builder" style="display: none !important; margin-top: 1rem; border-color: #a7f3d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);" aria-hidden="true">
             <div>
               <div style="font-weight: 700; font-size: 0.94rem; color: var(--text-primary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
                 <span>🧩 VS Code &amp; Antigravity Coding Agent &amp; Test Verifier Plugins</span>
@@ -1641,15 +1652,11 @@ print(answer)</code></pre>
       pypiLive: false,
       hfLive: false,
       githubLive: false,
-      githubTotal: 103,
-      github30d: 103,
+      githubTotal: 133,
+      github30d: 133,
       github24h: 0,
       githubRepos: [
-        { repo: 'SuryaprakashCV/SLMAgents', clones: 65, releases: 0, total: 65 },
-        { repo: 'SuryaprakashCV/SLM---Orchestrator', clones: 12, releases: 0, total: 12 },
-        { repo: 'SuryaprakashCV/SLM-RAG', clones: 12, releases: 0, total: 12 },
-        { repo: 't00114218-stack/SLMAgents', clones: 11, releases: 0, total: 11 },
-        { repo: 't00114218-stack/SLMAgentsPortal', clones: 3, releases: 0, total: 3 }
+        { repo: 't00114218-stack/SLMAgents', clones: 133, releases: 0, total: 133 }
       ],
       idePluginsLive: false,
       idePluginsTotal: 0,
@@ -1659,6 +1666,16 @@ print(answer)</code></pre>
         { name: 'Antigravity IDE / Open VSX', slug: 'slmagents/slmagents-coding-studio', downloads: 0, url: 'https://open-vsx.org/extension/slmagents/slmagents-coding-studio' },
         { name: 'VS Code Marketplace', slug: 'slmagents.slmagents-coding-studio', downloads: 0, url: 'https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio' },
         { name: 'Direct VSIX & Antigravity Bundle', slug: 'slmagents.ai + GitHub Releases', downloads: 0, url: '#ide-plugins' }
+      ],
+      webInstallersLive: false,
+      webInstallersTotal: 0,
+      webInstallers30d: 0,
+      webInstallers24h: 0,
+      webInstallersChannels: [
+        { name: 'macOS Standalone Installer', slug: '.dmg / .command · Apple Silicon & Intel', downloads: 0, url: '#os-installers' },
+        { name: 'Windows 10 / 11 Setup', slug: '.exe · 64-bit Portable Runtime', downloads: 0, url: '#os-installers' },
+        { name: 'Linux Standalone AppImage', slug: '.AppImage · Ubuntu / Debian / Fedora', downloads: 0, url: '#os-installers' },
+        { name: 'Individual Agent + Harness Bundles', slug: '27 Agents · macOS / Win / Linux', downloads: 0, url: '#os-installers' }
       ],
       pypi: [
         { name: 'slm-orchestrator', day: 82, week: 103, month: 116, with_mirrors: 2809, without_mirrors: 686 },
@@ -1728,7 +1745,10 @@ print(answer)</code></pre>
       var ideTotal = Number(ECO_STATE.idePluginsTotal || 0);
       var ide30d = Number(ECO_STATE.idePlugins30d != null ? ECO_STATE.idePlugins30d : ideTotal);
       var ide24h = Number(ECO_STATE.idePlugins24h || 0);
-      var unifiedTotal = pypiTotal + hfTotal + githubTotal + ideTotal;
+      var webTotal = Number(ECO_STATE.webInstallersTotal || 0);
+      var web30d = Number(ECO_STATE.webInstallers30d != null ? ECO_STATE.webInstallers30d : webTotal);
+      var web24h = Number(ECO_STATE.webInstallers24h || 0);
+      var unifiedTotal = pypiTotal + hfTotal + githubTotal + ideTotal + webTotal;
 
       var kpiTotal = document.getElementById('eco-kpi-total');
       var kpiStats = document.getElementById('eco-kpi-stats');
@@ -1737,7 +1757,7 @@ print(answer)</code></pre>
       var badge = document.getElementById('eco-live-badge');
 
       if (kpiTotal) kpiTotal.textContent = fmtNum(unifiedTotal);
-      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d + ide30d) + ' last 30d · +' + fmtNum(pypiDay + github24h + ide24h) + ' last 24h';
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d + ide30d + web30d) + ' last 30d · +' + fmtNum(pypiDay + github24h + ide24h + web24h) + ' last 24h';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
@@ -1831,6 +1851,25 @@ print(answer)</code></pre>
           '</div>';
         }).join('');
       }
+
+      var webTotalEl = document.getElementById('eco-web-total');
+      if (webTotalEl) webTotalEl.textContent = fmtNum(webTotal);
+      var webList = document.getElementById('eco-web-list');
+      if (webList) {
+        var webChannels = Array.isArray(ECO_STATE.webInstallersChannels) ? ECO_STATE.webInstallersChannels : [];
+        webList.innerHTML = webChannels.map(function(ch) {
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9;">' +
+            '<div style="min-width:0;">' +
+              '<a href="' + (ch.url || '#os-installers') + '" style="font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + ch.name + '</a>' +
+              '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">' + (ch.slug || '') + '</div>' +
+            '</div>' +
+            '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
+              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(ch.downloads) + '</div>' +
+              '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
     }
 
     function loadEcosystemDownloads(forceRefresh) {
@@ -1857,7 +1896,11 @@ print(answer)</code></pre>
             ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
             if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
             if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
-            if (Array.isArray(data.github.repos) && data.github.repos.length) ECO_STATE.githubRepos = data.github.repos;
+            var gClones = typeof data.github.total_clones === 'number' ? Number(data.github.total_clones) : ECO_STATE.githubTotal;
+            var gRels = typeof data.github.release_downloads === 'number' ? Number(data.github.release_downloads) : 0;
+            ECO_STATE.githubRepos = [
+              { repo: 't00114218-stack/SLMAgents', clones: gClones, releases: gRels, total: ECO_STATE.githubTotal }
+            ];
             ECO_STATE.githubLive = Boolean(data.github.live);
           }
           if (data && data.ide_plugins && typeof data.ide_plugins.total_downloads === 'number') {
@@ -1866,6 +1909,13 @@ print(answer)</code></pre>
             if (typeof data.ide_plugins.downloads_24h === 'number') ECO_STATE.idePlugins24h = Number(data.ide_plugins.downloads_24h);
             if (Array.isArray(data.ide_plugins.channels) && data.ide_plugins.channels.length) ECO_STATE.idePluginsChannels = data.ide_plugins.channels;
             ECO_STATE.idePluginsLive = Boolean(data.ide_plugins.live);
+          }
+          if (data && data.website_installers && typeof data.website_installers.total_downloads === 'number') {
+            ECO_STATE.webInstallersTotal = Number(data.website_installers.total_downloads || 0);
+            if (typeof data.website_installers.downloads_30d === 'number') ECO_STATE.webInstallers30d = Number(data.website_installers.downloads_30d);
+            if (typeof data.website_installers.downloads_24h === 'number') ECO_STATE.webInstallers24h = Number(data.website_installers.downloads_24h);
+            if (Array.isArray(data.website_installers.channels) && data.website_installers.channels.length) ECO_STATE.webInstallersChannels = data.website_installers.channels;
+            ECO_STATE.webInstallersLive = Boolean(data.website_installers.live);
           }
           renderEcosystemDownloads();
         })
@@ -1888,6 +1938,11 @@ print(answer)</code></pre>
               }
               if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
                 ECO_STATE.githubTotal = Number(hist.totals.github_total);
+                var histClones = typeof hist.totals.total_clones === 'number' ? Number(hist.totals.total_clones) : ECO_STATE.githubTotal;
+                var histRels = typeof hist.totals.release_downloads === 'number' ? Number(hist.totals.release_downloads) : 0;
+                ECO_STATE.githubRepos = [
+                  { repo: 't00114218-stack/SLMAgents', clones: histClones, releases: histRels, total: ECO_STATE.githubTotal }
+                ];
                 ECO_STATE.githubLive = true;
               }
               if (hist && hist.ide_plugins && typeof hist.ide_plugins.total_downloads === 'number') {
@@ -1897,15 +1952,14 @@ print(answer)</code></pre>
                 }
                 ECO_STATE.idePluginsLive = true;
               }
-              if (hist && hist.repo_daily_clones && typeof hist.repo_daily_clones === 'object') {
-                var rrd = hist.repo_release_downloads || {};
-                var parsedRepos = Object.keys(hist.repo_daily_clones).map(function(rn) {
-                  var dm = hist.repo_daily_clones[rn] || {};
-                  var c = Object.keys(dm).reduce(function(acc, d) { return acc + Number((dm[d] && dm[d].count) || 0); }, 0);
-                  var rel = Number(rrd[rn] || 0);
-                  return { repo: rn, clones: c, releases: rel, total: c + rel };
-                }).filter(function(x) { return x.total > 0; }).sort(function(a, b) { return b.total - a.total; });
-                if (parsedRepos.length) ECO_STATE.githubRepos = parsedRepos;
+              if (hist && hist.website_installers && typeof hist.website_installers.total_downloads === 'number') {
+                ECO_STATE.webInstallersTotal = Number(hist.website_installers.total_downloads || 0);
+                if (typeof hist.website_installers.downloads_30d === 'number') ECO_STATE.webInstallers30d = Number(hist.website_installers.downloads_30d);
+                if (typeof hist.website_installers.downloads_24h === 'number') ECO_STATE.webInstallers24h = Number(hist.website_installers.downloads_24h);
+                if (Array.isArray(hist.website_installers.channels) && hist.website_installers.channels.length) {
+                  ECO_STATE.webInstallersChannels = hist.website_installers.channels;
+                }
+                ECO_STATE.webInstallersLive = true;
               }
               renderEcosystemDownloads();
             })
@@ -1917,6 +1971,13 @@ print(answer)</code></pre>
 
     renderEcosystemDownloads();
     loadEcosystemDownloads(false);
+    // Refresh live counter right after a visitor clicks any OS/Agent/IDE installer download link
+    document.addEventListener('click', function(ev) {
+      var anchor = ev.target && ev.target.closest ? ev.target.closest('a[href*="/api/installers/download/"]') : null;
+      if (anchor) {
+        setTimeout(function() { loadEcosystemDownloads(true); }, 1200);
+      }
+    });
     // Daily / periodic auto-refresh for long-lived browser sessions
     setInterval(function() { loadEcosystemDownloads(true); }, 24 * 60 * 60 * 1000);
   </script>

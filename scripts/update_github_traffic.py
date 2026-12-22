@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import hashlib
 import json
 import os
 import urllib.error
@@ -35,6 +36,9 @@ if str(REPO_ROOT) not in sys.path:
 from slm_harness.telemetry.ide_plugin_stats import (
     collect_ide_plugin_download_stats,
     split_github_release_downloads,
+)
+from slm_harness.telemetry.website_installer_stats import (
+    collect_website_installer_download_stats,
 )
 
 PYPI_PACKAGES = [
@@ -52,14 +56,12 @@ PYPI_PACKAGES = [
 ]
 
 HF_AUTHOR = "slmagents"
-GITHUB_USERS_TO_SCAN = ["SuryaprakashCV", "t00114218-stack"]
+GITHUB_USERS_TO_SCAN = ["t00114218-stack", "SuryaprakashCV"]
 REMOTE_TRAFFIC_URLS = [
     "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json",
-    "https://raw.githubusercontent.com/SuryaprakashCV/SLMAgents/traffic-data/traffic_history.json",
 ]
 PUBLIC_RELEASE_REPOS = [
     "t00114218-stack/SLMAgents",
-    "SuryaprakashCV/SLMAgents",
 ]
 BASE_REPO_ABOUT = (
     "Run 27 autonomous local AI agents 100% offline on standard CPUs "
@@ -67,10 +69,21 @@ BASE_REPO_ABOUT = (
 )
 
 
+CANONICAL_GITHUB_REPO = "t00114218-stack/SLMAgents"
+
+
 def is_slm_repo(full_name: str) -> bool:
     """Keep strictly SLMAgents / SLM ecosystem repositories (exclude unrelated repos like clearnlp or GATE plugins)."""
     repo_short = str(full_name or "").split("/")[-1].lower()
     return "slm" in repo_short
+
+
+def repo_source_id(full_name: str) -> str:
+    """Deterministic anonymized source key so all SLM clones roll up under `t00114218-stack/SLMAgents` without exposing mirror repo names."""
+    raw = str(full_name or "").strip().lower()
+    if raw.startswith("src_") and len(raw) == 16:
+        return raw
+    return "src_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
 def http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 20) -> Any:
@@ -198,11 +211,11 @@ def render_markdown(data: Dict[str, Any]) -> str:
             "",
             "| Metric | Count |",
             "| :--- | ---: |",
-            f"| **Total Downloads (PyPI, Hugging Face, GitHub & IDE/Antigravity Plugins)** | **{totals['unified_total_downloads']:,}** |",
+            f"| **Total Downloads (PyPI, Hugging Face, GitHub & Website Installers)** | **{totals['unified_total_downloads']:,}** |",
             f"| **Last 30 Days Activity** | **+{totals['recent_30d_downloads']:,}** |",
             f"| **Last 24 Hours Activity** | **+{totals['recent_24h_downloads']:,}** |",
             "",
-            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, and VS Code / Antigravity IDE plugins._",
+            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, and direct `slmagents.ai` OS & agent installer downloads._",
             "",
         ]
     )
@@ -210,7 +223,7 @@ def render_markdown(data: Dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Daily unified download & Git clone refresh")
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "SuryaprakashCV/SLMAgents"))
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "t00114218-stack/SLMAgents"))
     parser.add_argument("--out-dir", default=".")
     args = parser.parse_args()
 
@@ -252,35 +265,45 @@ def main() -> int:
     hf_all_time = sum(int(m["downloads_all_time"]) for m in hf_models)
     hf_30d = sum(int(m["downloads_30d"]) for m in hf_models)
 
-    # 3. Cumulative GitHub Clones + Release Asset Downloads (strictly SLM-related repos only)
-    repo_daily_clones: Dict[str, Dict[str, Dict[str, int]]] = {
-        rn: dm for rn, dm in (history.get("repo_daily_clones") or {}).items() if is_slm_repo(rn)
-    }
+    # 3. Cumulative GitHub Clones + Release Asset Downloads (consolidated under t00114218-stack/SLMAgents)
+    source_daily_clones: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for sk, dm in (history.get("source_daily_clones") or {}).items():
+        if isinstance(dm, dict):
+            source_daily_clones[str(sk)] = merge_daily_dict(source_daily_clones.get(str(sk)) or {}, dm)
+    for rn, dm in (history.get("repo_daily_clones") or {}).items():
+        if is_slm_repo(rn) and isinstance(dm, dict):
+            sid = repo_source_id(rn)
+            source_daily_clones[sid] = merge_daily_dict(source_daily_clones.get(sid) or {}, dm)
+
     # Migrate legacy single-repo `daily_clones` if present
-    if (
-        history.get("daily_clones")
-        and history.get("repo")
-        and is_slm_repo(history["repo"])
-        and history["repo"] not in repo_daily_clones
-    ):
-        repo_daily_clones[history["repo"]] = merge_daily_dict({}, history["daily_clones"])
+    if history.get("daily_clones") and history.get("repo") and is_slm_repo(history["repo"]):
+        sid = repo_source_id(history["repo"])
+        source_daily_clones[sid] = merge_daily_dict(source_daily_clones.get(sid) or {}, history["daily_clones"])
 
     # Merge cumulative traffic-data from both primary & mirror repos if reachable
     for t_url in REMOTE_TRAFFIC_URLS:
         try:
             remote_hist = http_get_json(t_url, timeout=12)
             if isinstance(remote_hist, dict):
+                if isinstance(remote_hist.get("source_daily_clones"), dict):
+                    for s_id, d_map in remote_hist["source_daily_clones"].items():
+                        if isinstance(d_map, dict):
+                            source_daily_clones[str(s_id)] = merge_daily_dict(
+                                source_daily_clones.get(str(s_id)) or {}, d_map
+                            )
                 if isinstance(remote_hist.get("repo_daily_clones"), dict):
                     for r_name, d_map in remote_hist["repo_daily_clones"].items():
                         if is_slm_repo(r_name) and isinstance(d_map, dict):
-                            repo_daily_clones[r_name] = merge_daily_dict(
-                                repo_daily_clones.get(r_name) or {}, d_map
+                            sid = repo_source_id(r_name)
+                            source_daily_clones[sid] = merge_daily_dict(
+                                source_daily_clones.get(sid) or {}, d_map
                             )
                 if remote_hist.get("daily_clones"):
-                    up_repo = str(remote_hist.get("repo") or "t00114218-stack/SLMAgents")
+                    up_repo = str(remote_hist.get("repo") or CANONICAL_GITHUB_REPO)
                     if is_slm_repo(up_repo):
-                        repo_daily_clones[up_repo] = merge_daily_dict(
-                            repo_daily_clones.get(up_repo) or {}, remote_hist["daily_clones"]
+                        sid = repo_source_id(up_repo)
+                        source_daily_clones[sid] = merge_daily_dict(
+                            source_daily_clones.get(sid) or {}, remote_hist["daily_clones"]
                         )
         except Exception:
             pass
@@ -298,57 +321,87 @@ def main() -> int:
         except Exception:
             pass
 
-    # Fetch 14-day clones for every repo across all provided tokens (t00114218-stack + SuryaprakashCV)
+    # Fetch 14-day clones for every SLM repo across all provided tokens and merge into anonymized source buckets
     for tok in tokens:
         for repo_name in sorted(candidate_repos):
             try:
                 c_resp = gh_get(f"/repos/{repo_name}/traffic/clones", token=tok)
-                repo_daily_clones[repo_name] = merge_daily(
-                    repo_daily_clones.get(repo_name) or {}, c_resp.get("clones") or []
+                sid = repo_source_id(repo_name)
+                source_daily_clones[sid] = merge_daily(
+                    source_daily_clones.get(sid) or {}, c_resp.get("clones") or []
                 )
             except Exception:
-                # Token may belong to the other GitHub account; try next token or keep stored history
                 pass
 
-    # Fetch release asset download counts across all SLM candidate repos (splitting non-plugin vs IDE plugin assets to avoid double-counting)
-    repo_release_downloads: Dict[str, int] = {
-        rn: int(v) for rn, v in (history.get("repo_release_downloads") or {}).items() if is_slm_repo(rn)
+    # Fetch release asset download counts across all SLM candidate repos (splitting non-plugin vs IDE plugin assets)
+    source_release_downloads: Dict[str, int] = {
+        str(k): int(v) for k, v in (history.get("source_release_downloads") or {}).items()
     }
-    repo_plugin_release_downloads: Dict[str, int] = {
-        rn: int(v) for rn, v in (history.get("repo_plugin_release_downloads") or {}).items() if is_slm_repo(rn)
+    for rn, v in (history.get("repo_release_downloads") or {}).items():
+        if is_slm_repo(rn):
+            sid = repo_source_id(rn)
+            source_release_downloads[sid] = max(int(source_release_downloads.get(sid) or 0), int(v))
+
+    source_plugin_release_downloads: Dict[str, int] = {
+        str(k): int(v) for k, v in (history.get("source_plugin_release_downloads") or {}).items()
     }
+    for rn, v in (history.get("repo_plugin_release_downloads") or {}).items():
+        if is_slm_repo(rn):
+            sid = repo_source_id(rn)
+            source_plugin_release_downloads[sid] = max(int(source_plugin_release_downloads.get(sid) or 0), int(v))
+
     for repo_name in sorted(candidate_repos):
         try:
             rels = gh_get(f"/repos/{repo_name}/releases?per_page=100", token=token)
             non_plug_dl, plug_dl = split_github_release_downloads(rels)
-            repo_release_downloads[repo_name] = max(int(repo_release_downloads.get(repo_name) or 0), non_plug_dl)
-            repo_plugin_release_downloads[repo_name] = max(int(repo_plugin_release_downloads.get(repo_name) or 0), plug_dl)
+            sid = repo_source_id(repo_name)
+            source_release_downloads[sid] = max(int(source_release_downloads.get(sid) or 0), non_plug_dl)
+            source_plugin_release_downloads[sid] = max(int(source_plugin_release_downloads.get(sid) or 0), plug_dl)
         except Exception:
             pass
 
     github_total_clones = sum(
         int(day_row.get("count") or 0)
-        for day_map in repo_daily_clones.values()
+        for day_map in source_daily_clones.values()
         for day_row in day_map.values()
     )
     github_unique_cloners_sum = sum(
         int(day_row.get("uniques") or 0)
-        for day_map in repo_daily_clones.values()
+        for day_map in source_daily_clones.values()
         for day_row in day_map.values()
     )
-    github_release_downloads = sum(int(v) for v in repo_release_downloads.values())
-    github_plugin_release_downloads = sum(int(v) for v in repo_plugin_release_downloads.values())
+    github_release_downloads = sum(int(v) for v in source_release_downloads.values())
+    github_plugin_release_downloads = sum(int(v) for v in source_plugin_release_downloads.values())
     github_total_downloads = github_total_clones + github_release_downloads
 
     # 4. VS Code Marketplace + Open VSX (Antigravity IDE) + GitHub Plugin Releases + Direct Portal
+    prev_ide_dict = dict(history.get("ide_plugins")) if isinstance(history.get("ide_plugins"), dict) else {}
+    try:
+        live_portal_all = http_get_json("https://www.slmagents.ai/api/stats/downloads", timeout=10)
+        if isinstance(live_portal_all, dict) and isinstance(live_portal_all.get("ide_plugins"), dict):
+            remote_direct = int(live_portal_all["ide_plugins"].get("direct_portal") or 0)
+            prev_ide_dict["direct_portal"] = max(int(prev_ide_dict.get("direct_portal") or 0), remote_direct)
+    except Exception:
+        pass
+
     ide_plugin_stats = collect_ide_plugin_download_stats(
         github_plugin_releases_override=github_plugin_release_downloads,
-        prev_stats=history.get("ide_plugins") if isinstance(history.get("ide_plugins"), dict) else None,
+        prev_stats=prev_ide_dict,
         token=token,
     )
     ide_plugins_total = int(ide_plugin_stats.get("total_downloads") or 0)
     ide_plugins_30d = int(ide_plugin_stats.get("downloads_30d") or 0)
     ide_plugins_24h = int(ide_plugin_stats.get("downloads_24h") or 0)
+
+    # 5. Direct Website OS & Individual Agent Installer Downloads (`www.slmagents.ai`)
+    website_installer_stats = collect_website_installer_download_stats(
+        prev_stats=history.get("website_installers") if isinstance(history.get("website_installers"), dict) else None,
+        include_local=False,
+        fetch_remote_portal=True,
+    )
+    website_installers_total = int(website_installer_stats.get("total_downloads") or 0)
+    website_installers_30d = int(website_installer_stats.get("downloads_30d") or 0)
+    website_installers_24h = int(website_installer_stats.get("downloads_24h") or 0)
 
     # Compute GitHub clones in last 30d and 24h for unified recent velocity
     today_utc = dt.datetime.now(dt.timezone.utc).date()
@@ -356,13 +409,13 @@ def main() -> int:
     cutoff_24h = (today_utc - dt.timedelta(days=1)).isoformat()
     gh_clones_30d = sum(
         int(day_row.get("count") or 0)
-        for day_map in repo_daily_clones.values()
+        for day_map in source_daily_clones.values()
         for day_str, day_row in day_map.items()
         if day_str >= cutoff_30d
     )
     gh_clones_24h = sum(
         int(day_row.get("count") or 0)
-        for day_map in repo_daily_clones.values()
+        for day_map in source_daily_clones.values()
         for day_str, day_row in day_map.items()
         if day_str >= cutoff_24h
     )
@@ -378,12 +431,18 @@ def main() -> int:
         except Exception:
             pass
 
-    unified_total = pypi_with_mirrors + hf_all_time + github_total_downloads + ide_plugins_total
-    recent_30d = pypi_30d + hf_30d + gh_clones_30d + ide_plugins_30d
-    recent_24h = pypi_24h + gh_clones_24h + ide_plugins_24h
+    unified_total = (
+        pypi_with_mirrors
+        + hf_all_time
+        + github_total_downloads
+        + ide_plugins_total
+        + website_installers_total
+    )
+    recent_30d = pypi_30d + hf_30d + gh_clones_30d + ide_plugins_30d + website_installers_30d
+    recent_24h = pypi_24h + gh_clones_24h + ide_plugins_24h + website_installers_24h
 
     all_dates = sorted(
-        {day_str for day_map in repo_daily_clones.values() for day_str in day_map.keys()}
+        {day_str for day_map in source_daily_clones.values() for day_str in day_map.keys()}
     )
     tracking_since = (
         history.get("tracking_since")
@@ -410,6 +469,7 @@ def main() -> int:
             "huggingface_all_time": hf_all_time,
             "huggingface_30d": hf_30d,
             "ide_plugins_total": ide_plugins_total,
+            "website_installers_total": website_installers_total,
             "stars": stars,
             "forks": forks,
             "watchers": watchers,
@@ -423,9 +483,18 @@ def main() -> int:
             "models": hf_models,
         },
         "ide_plugins": ide_plugin_stats,
-        "repo_daily_clones": repo_daily_clones,
-        "repo_release_downloads": repo_release_downloads,
-        "repo_plugin_release_downloads": repo_plugin_release_downloads,
+        "website_installers": website_installer_stats,
+        "github_repos": [
+            {
+                "repo": CANONICAL_GITHUB_REPO,
+                "clones": github_total_clones,
+                "releases": github_release_downloads,
+                "total": github_total_downloads,
+            }
+        ],
+        "source_daily_clones": dict(sorted(source_daily_clones.items())),
+        "source_release_downloads": dict(sorted(source_release_downloads.items())),
+        "source_plugin_release_downloads": dict(sorted(source_plugin_release_downloads.items())),
     }
 
     badge_payload = {
