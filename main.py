@@ -115,6 +115,12 @@ def prewarm_all_models():
         )
         if os.environ.get("SLM_EAGER_PREWARM", "0") == "1":
             threading.Thread(target=lambda: rt.get_llm("primary"), daemon=True, name="slm-prewarm-llm").start()
+        try:
+            from slm_harness.telemetry.realtime_sync import ensure_realtime_poller_started
+
+            ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
+        except Exception:
+            pass
     except Exception as e:
         print(f"[System] Harness startup note: {e}")
 
@@ -3603,169 +3609,343 @@ def _fetch_pypi_pkg_stats(pkg: str) -> Dict[str, Any]:
         return {"name": pkg, **base, "live": False}
 
 
-@app.get("/api/stats/downloads")
-async def get_realtime_download_stats(refresh: bool = False):
-    """Fetch unified download statistics across PyPI, Hugging Face, and GitHub (clones + releases)."""
-    now = time.time()
-    if not refresh and _DOWNLOAD_STATS_CACHE["data"] and (now - _DOWNLOAD_STATS_CACHE["ts"] < 300):
-        return _DOWNLOAD_STATS_CACHE["data"]
+def _overlay_realtime_local_installers(base_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Overlays 0ms real-time local installer & live-polled GitHub counts onto a cached upstream snapshot."""
+    from slm_harness.telemetry.ide_plugin_stats import read_direct_plugin_downloads
+    from slm_harness.telemetry.realtime_sync import get_live_github_state
+    from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
 
-    loop = asyncio.get_event_loop()
+    out = dict(base_data)
+    prev_web = out.get("website_installers") if isinstance(out.get("website_installers"), dict) else {}
+    web_stats = collect_website_installer_download_stats(prev_stats=prev_web, include_local=True)
+    web_total = int(web_stats.get("total_downloads", 0))
+    out["website_installers"] = web_stats
 
-    def _collect() -> Dict[str, Any]:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-            pypi_results = list(pool.map(_fetch_pypi_pkg_stats, _PYPI_PUBLISHED_PACKAGES))
+    # Overlay live direct IDE plugin portal downloads if higher
+    ide_stats = dict(out.get("ide_plugins") or {})
+    direct_now = read_direct_plugin_downloads()
+    direct_sum = int(direct_now.get("vscode_vsix") or 0) + int(direct_now.get("antigravity_plugin") or 0)
+    prev_direct = int(ide_stats.get("direct_portal") or 0)
+    if direct_sum > prev_direct:
+        delta = direct_sum - prev_direct
+        ide_stats["direct_portal"] = direct_sum
+        ide_stats["total_downloads"] = int(ide_stats.get("total_downloads") or 0) + delta
+        ide_stats["downloads_30d"] = int(ide_stats.get("downloads_30d") or 0) + delta
+        ide_stats["downloads_24h"] = int(ide_stats.get("downloads_24h") or 0) + delta
+        out["ide_plugins"] = ide_stats
+    ide_total = int(ide_stats.get("total_downloads") or 0)
 
-        hf_models: List[Dict[str, Any]] = []
-        hf_live = False
-        try:
-            raw_models = _fetch_json_url(
-                "https://huggingface.co/api/models?author=slmagents"
-                "&expand[]=downloads&expand[]=downloadsAllTime&expand[]=likes&expand[]=lastModified"
-            )
-            hf_live = True
-            for m in raw_models:
-                d30 = int(m.get("downloads", 0))
-                dall = max(d30, int(m.get("downloadsAllTime", d30)))
-                hf_models.append({
-                    "id": m.get("id", ""),
-                    "downloads": dall,
-                    "downloads_30d": d30,
-                    "likes": int(m.get("likes", 0)),
-                    "tags": m.get("tags", [])[:6],
-                    "lastModified": m.get("lastModified", ""),
-                })
-            hf_models.sort(key=lambda x: (-x["downloads"], x["id"]))
-        except Exception:
-            hf_models = []
-
-        github_total = _GITHUB_FALLBACK_DOWNLOADS
-        github_clones = _GITHUB_FALLBACK_DOWNLOADS
-        github_releases = 0
-        github_30d = _GITHUB_FALLBACK_DOWNLOADS
-        github_24h = 0
-        github_live = False
-        gh_hist_ide_prev: Dict[str, Any] = {}
-        gh_hist_web_prev: Dict[str, Any] = {}
-        gh_hist_pypi_prev: Dict[str, Dict[str, Any]] = {}
-        try:
-            gh_hist = _fetch_json_url(
-                "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
-            )
-            if isinstance(gh_hist, dict):
-                if isinstance(gh_hist.get("ide_plugins"), dict):
-                    gh_hist_ide_prev = gh_hist["ide_plugins"]
-                if isinstance(gh_hist.get("website_installers"), dict):
-                    gh_hist_web_prev = gh_hist["website_installers"]
-                if isinstance(gh_hist.get("pypi"), dict) and isinstance(gh_hist["pypi"].get("packages"), list):
-                    gh_hist_pypi_prev = {
-                        str(p["name"]): p for p in gh_hist["pypi"]["packages"] if isinstance(p, dict) and p.get("name")
-                    }
-            if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
-                t = gh_hist["totals"]
-                g_clones = int(t.get("total_clones", 0))
-                g_rels = int(t.get("release_downloads", 0))
-                gt = int(t.get("github_total") or (g_clones + g_rels))
-                if gt > 0:
-                    github_total = gt
-                    github_clones = g_clones
-                    github_releases = g_rels
-                    github_live = True
-                # Compute exact 30d & 24h GitHub clone velocity across all consolidated SLM sources
-                rdc = gh_hist.get("source_daily_clones") or gh_hist.get("repo_daily_clones")
-                if isinstance(rdc, dict) and rdc:
-                    import datetime as _dt
-                    today_u = _dt.datetime.now(_dt.timezone.utc).date()
-                    c30 = (today_u - _dt.timedelta(days=30)).isoformat()
-                    c24 = (today_u - _dt.timedelta(days=1)).isoformat()
-                    github_30d = sum(
-                        int((row or {}).get("count", 0))
-                        for dm in rdc.values() if isinstance(dm, dict)
-                        for d_str, row in dm.items() if str(d_str) >= c30
-                    )
-                    github_24h = sum(
-                        int((row or {}).get("count", 0))
-                        for dm in rdc.values() if isinstance(dm, dict)
-                        for d_str, row in dm.items() if str(d_str) >= c24
-                    )
-        except Exception:
-            pass
-        github_repos: List[Dict[str, Any]] = [
+    # Overlay live 45s-polled GitHub clones & releases if higher
+    gh_obj = dict(out.get("github") or {})
+    live_gh = get_live_github_state()
+    if int(live_gh.get("github_total") or 0) > int(gh_obj.get("total_downloads") or 0):
+        gh_clones = int(live_gh.get("total_clones") or 0)
+        gh_rels = int(live_gh.get("release_downloads") or 0)
+        gh_tot = int(live_gh.get("github_total") or 0)
+        gh_obj["live"] = True
+        gh_obj["total_downloads"] = gh_tot
+        gh_obj["total_clones"] = gh_clones
+        gh_obj["release_downloads"] = gh_rels
+        gh_obj["downloads_30d"] = max(int(gh_obj.get("downloads_30d") or 0), int(live_gh.get("downloads_30d") or 0))
+        gh_obj["downloads_24h"] = max(int(gh_obj.get("downloads_24h") or 0), int(live_gh.get("downloads_24h") or 0))
+        gh_obj["repos"] = [
             {
                 "repo": "t00114218-stack/SLMAgents",
-                "clones": github_clones,
-                "releases": github_releases,
-                "total": github_total,
+                "clones": gh_clones,
+                "releases": gh_rels,
+                "total": gh_tot,
             }
         ]
+        out["github"] = gh_obj
+    github_total = int(gh_obj.get("total_downloads") or _GITHUB_FALLBACK_DOWNLOADS)
 
-        # Ensure PyPI counts never regress if pypistats.org rate-limits Hugging Face Space egress IPs
-        for p in pypi_results:
-            hist_p = gh_hist_pypi_prev.get(p.get("name", ""))
-            if isinstance(hist_p, dict):
-                p["with_mirrors"] = max(int(p.get("with_mirrors", 0)), int(hist_p.get("with_mirrors", 0)))
-                p["without_mirrors"] = max(int(p.get("without_mirrors", 0)), int(hist_p.get("without_mirrors", 0)))
-                if not p.get("live"):
-                    p["day"] = int(hist_p.get("day", p.get("day", 0)))
-                    p["week"] = int(hist_p.get("week", p.get("week", 0)))
-                    p["month"] = int(hist_p.get("month", p.get("month", 0)))
-                    p["live"] = True
+    pypi_totals = (out.get("pypi") or {}).get("totals") or {}
+    pypi_wm = int(pypi_totals.get("with_mirrors") or 0)
+    pypi_wo = int(pypi_totals.get("without_mirrors") or 0)
+    hf_total = int((out.get("huggingface") or {}).get("total_downloads") or 0)
 
-        pypi_totals = {
-            "day": sum(p.get("day", 0) for p in pypi_results),
-            "week": sum(p.get("week", 0) for p in pypi_results),
-            "month": sum(p.get("month", 0) for p in pypi_results),
-            "with_mirrors": sum(p.get("with_mirrors", 0) for p in pypi_results),
-            "without_mirrors": sum(p.get("without_mirrors", 0) for p in pypi_results),
+    out["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    out["refresh_cadence"] = "real-time"
+    out["ecosystem_total_with_mirrors"] = pypi_wm + hf_total + github_total + ide_total + web_total
+    out["ecosystem_total_without_mirrors"] = pypi_wo + hf_total + github_total + ide_total + web_total
+    return out
+
+
+def _collect_realtime_download_stats_sync(force_upstream: bool = False) -> Dict[str, Any]:
+    from slm_harness.telemetry.ide_plugin_stats import collect_ide_plugin_download_stats
+    from slm_harness.telemetry.realtime_sync import (
+        get_live_github_state,
+        poll_live_github_clones_and_releases,
+        seed_live_github_state_from_history,
+    )
+    from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
+
+    now = time.time()
+    cached = _DOWNLOAD_STATS_CACHE.get("data")
+    if not force_upstream and isinstance(cached, dict) and (now - float(_DOWNLOAD_STATS_CACHE.get("ts") or 0.0) < 30.0):
+        fresh = _overlay_realtime_local_installers(cached)
+        _DOWNLOAD_STATS_CACHE["data"] = fresh
+        return fresh
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        pypi_results = list(pool.map(_fetch_pypi_pkg_stats, _PYPI_PUBLISHED_PACKAGES))
+
+    prev_hf_map: Dict[str, Dict[str, Any]] = {}
+    if isinstance(cached, dict) and isinstance((cached.get("huggingface") or {}).get("models"), list):
+        prev_hf_map = {str(m.get("id")): m for m in cached["huggingface"]["models"] if isinstance(m, dict) and m.get("id")}
+
+    hf_models: List[Dict[str, Any]] = []
+    hf_live = False
+    try:
+        raw_models = _fetch_json_url(
+            "https://huggingface.co/api/models?author=slmagents"
+            "&expand[]=downloads&expand[]=downloadsAllTime&expand[]=likes&expand[]=lastModified"
+        )
+        hf_live = True
+        for m in raw_models:
+            mid = str(m.get("id", ""))
+            d30 = int(m.get("downloads", 0))
+            prev_dall = int((prev_hf_map.get(mid) or {}).get("downloads") or 0)
+            dall = max(prev_dall, d30, int(m.get("downloadsAllTime", d30)))
+            hf_models.append({
+                "id": mid,
+                "downloads": dall,
+                "downloads_30d": d30,
+                "likes": int(m.get("likes", 0)),
+                "tags": m.get("tags", [])[:6],
+                "lastModified": m.get("lastModified", ""),
+            })
+        hf_models.sort(key=lambda x: (-x["downloads"], x["id"]))
+    except Exception:
+        hf_models = list(prev_hf_map.values())
+
+    github_total = _GITHUB_FALLBACK_DOWNLOADS
+    github_clones = _GITHUB_FALLBACK_DOWNLOADS
+    github_releases = 0
+    github_30d = _GITHUB_FALLBACK_DOWNLOADS
+    github_24h = 0
+    github_live = False
+    gh_hist_ide_prev: Dict[str, Any] = (
+        dict(cached["ide_plugins"]) if isinstance(cached, dict) and isinstance(cached.get("ide_plugins"), dict) else {}
+    )
+    gh_hist_web_prev: Dict[str, Any] = (
+        dict(cached["website_installers"]) if isinstance(cached, dict) and isinstance(cached.get("website_installers"), dict) else {}
+    )
+    gh_hist_pypi_prev: Dict[str, Dict[str, Any]] = {}
+    if isinstance(cached, dict) and isinstance((cached.get("pypi") or {}).get("packages"), list):
+        gh_hist_pypi_prev = {
+            str(p["name"]): p for p in cached["pypi"]["packages"] if isinstance(p, dict) and p.get("name")
         }
-        hf_total = sum(m.get("downloads", 0) for m in hf_models)
-        hf_30d_total = sum(m.get("downloads_30d", m.get("downloads", 0)) for m in hf_models)
 
-        from slm_harness.telemetry.ide_plugin_stats import collect_ide_plugin_download_stats
-        from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
+    try:
+        gh_hist = _fetch_json_url(
+            f"https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json?t={int(now // 30)}"
+        )
+        if isinstance(gh_hist, dict):
+            seed_live_github_state_from_history(gh_hist)
+            if isinstance(gh_hist.get("ide_plugins"), dict):
+                gh_hist_ide_prev = gh_hist["ide_plugins"]
+            if isinstance(gh_hist.get("website_installers"), dict):
+                gh_hist_web_prev = gh_hist["website_installers"]
+            if isinstance(gh_hist.get("pypi"), dict) and isinstance(gh_hist["pypi"].get("packages"), list):
+                for p in gh_hist["pypi"]["packages"]:
+                    if isinstance(p, dict) and p.get("name"):
+                        nm = str(p["name"])
+                        cur_p = gh_hist_pypi_prev.get(nm) or {}
+                        if int(p.get("with_mirrors", 0)) >= int(cur_p.get("with_mirrors", 0)):
+                            gh_hist_pypi_prev[nm] = p
+        if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
+            t = gh_hist["totals"]
+            g_clones = int(t.get("total_clones", 0))
+            g_rels = int(t.get("release_downloads", 0))
+            gt = int(t.get("github_total") or (g_clones + g_rels))
+            if gt > 0:
+                github_total = gt
+                github_clones = g_clones
+                github_releases = g_rels
+                github_live = True
+            rdc = gh_hist.get("source_daily_clones") or gh_hist.get("repo_daily_clones")
+            if isinstance(rdc, dict) and rdc:
+                import datetime as _dt
+                today_u = _dt.datetime.now(_dt.timezone.utc).date()
+                c30 = (today_u - _dt.timedelta(days=30)).isoformat()
+                c24 = (today_u - _dt.timedelta(days=1)).isoformat()
+                github_30d = sum(
+                    int((row or {}).get("count", 0))
+                    for dm in rdc.values() if isinstance(dm, dict)
+                    for d_str, row in dm.items() if str(d_str) >= c30
+                )
+                github_24h = sum(
+                    int((row or {}).get("count", 0))
+                    for dm in rdc.values() if isinstance(dm, dict)
+                    for d_str, row in dm.items() if str(d_str) >= c24
+                )
+    except Exception:
+        pass
 
-        ide_stats = collect_ide_plugin_download_stats(prev_stats=gh_hist_ide_prev)
-        ide_total = int(ide_stats.get("total_downloads", 0))
+    # Merge live GitHub Traffic API state if Space/local tokens are configured
+    if force_upstream:
+        live_gh = poll_live_github_clones_and_releases()
+    else:
+        live_gh = get_live_github_state()
+    if int(live_gh.get("github_total") or 0) >= github_total and int(live_gh.get("github_total") or 0) > 0:
+        github_total = int(live_gh["github_total"])
+        github_clones = int(live_gh.get("total_clones") or github_total)
+        github_releases = int(live_gh.get("release_downloads") or 0)
+        github_30d = max(github_30d, int(live_gh.get("downloads_30d") or 0))
+        github_24h = max(github_24h, int(live_gh.get("downloads_24h") or 0))
+        github_live = True
 
-        web_stats = collect_website_installer_download_stats(prev_stats=gh_hist_web_prev, include_local=True)
-        web_total = int(web_stats.get("total_downloads", 0))
-
-        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total + ide_total + web_total
-        return {
-            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "refresh_cadence": "daily",
-            "pypi": {
-                "live": any(p.get("live") for p in pypi_results),
-                "published_count": len(pypi_results),
-                "totals": pypi_totals,
-                "packages": pypi_results,
-            },
-            "huggingface": {
-                "live": hf_live,
-                "model_count": len(hf_models),
-                "total_downloads": hf_total,
-                "downloads_30d": hf_30d_total,
-                "models": hf_models,
-            },
-            "github": {
-                "live": github_live,
-                "total_downloads": github_total,
-                "total_clones": github_clones,
-                "release_downloads": github_releases,
-                "downloads_30d": github_30d,
-                "downloads_24h": github_24h,
-                "repos": github_repos,
-            },
-            "ide_plugins": ide_stats,
-            "website_installers": web_stats,
-            "ecosystem_total_with_mirrors": unified_total,
-            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total + ide_total + web_total,
+    github_repos: List[Dict[str, Any]] = [
+        {
+            "repo": "t00114218-stack/SLMAgents",
+            "clones": github_clones,
+            "releases": github_releases,
+            "total": github_total,
         }
+    ]
 
-    data = await loop.run_in_executor(None, _collect)
+    for p in pypi_results:
+        hist_p = gh_hist_pypi_prev.get(p.get("name", ""))
+        if isinstance(hist_p, dict):
+            p["with_mirrors"] = max(int(p.get("with_mirrors", 0)), int(hist_p.get("with_mirrors", 0)))
+            p["without_mirrors"] = max(int(p.get("without_mirrors", 0)), int(hist_p.get("without_mirrors", 0)))
+            if not p.get("live"):
+                p["day"] = int(hist_p.get("day", p.get("day", 0)))
+                p["week"] = int(hist_p.get("week", p.get("week", 0)))
+                p["month"] = int(hist_p.get("month", p.get("month", 0)))
+                p["live"] = True
+
+    pypi_totals = {
+        "day": sum(p.get("day", 0) for p in pypi_results),
+        "week": sum(p.get("week", 0) for p in pypi_results),
+        "month": sum(p.get("month", 0) for p in pypi_results),
+        "with_mirrors": sum(p.get("with_mirrors", 0) for p in pypi_results),
+        "without_mirrors": sum(p.get("without_mirrors", 0) for p in pypi_results),
+    }
+    hf_total = sum(m.get("downloads", 0) for m in hf_models)
+    hf_30d_total = sum(m.get("downloads_30d", m.get("downloads", 0)) for m in hf_models)
+
+    ide_stats = collect_ide_plugin_download_stats(prev_stats=gh_hist_ide_prev)
+    ide_total = int(ide_stats.get("total_downloads", 0))
+
+    web_stats = collect_website_installer_download_stats(prev_stats=gh_hist_web_prev, include_local=True)
+    web_total = int(web_stats.get("total_downloads", 0))
+
+    unified_total = pypi_totals["with_mirrors"] + hf_total + github_total + ide_total + web_total
+    data = {
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "refresh_cadence": "real-time",
+        "pypi": {
+            "live": any(p.get("live") for p in pypi_results),
+            "published_count": len(pypi_results),
+            "totals": pypi_totals,
+            "packages": pypi_results,
+        },
+        "huggingface": {
+            "live": hf_live,
+            "model_count": len(hf_models),
+            "total_downloads": hf_total,
+            "downloads_30d": hf_30d_total,
+            "models": hf_models,
+        },
+        "github": {
+            "live": github_live,
+            "total_downloads": github_total,
+            "total_clones": github_clones,
+            "release_downloads": github_releases,
+            "downloads_30d": github_30d,
+            "downloads_24h": github_24h,
+            "repos": github_repos,
+        },
+        "ide_plugins": ide_stats,
+        "website_installers": web_stats,
+        "ecosystem_total_with_mirrors": unified_total,
+        "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total + ide_total + web_total,
+    }
     _DOWNLOAD_STATS_CACHE["ts"] = now
     _DOWNLOAD_STATS_CACHE["data"] = data
     return data
+
+
+def _broadcast_instant_installer_increment() -> None:
+    """Pushes an immediate <5ms real-time download update over SSE and schedules cloud write-through."""
+    from slm_harness.telemetry.realtime_sync import broadcast_downloads_snapshot
+
+    cached = _DOWNLOAD_STATS_CACHE.get("data")
+    if isinstance(cached, dict):
+        fresh = _overlay_realtime_local_installers(cached)
+        _DOWNLOAD_STATS_CACHE["data"] = fresh
+        broadcast_downloads_snapshot(fresh)
+    else:
+        def _bg() -> None:
+            try:
+                snap = _collect_realtime_download_stats_sync(force_upstream=False)
+                broadcast_downloads_snapshot(snap)
+            except Exception:
+                pass
+        threading.Thread(target=_bg, daemon=True).start()
+
+
+@app.get("/api/stats/downloads")
+async def get_realtime_download_stats(refresh: bool = False):
+    """Fetch real-time unified download statistics across PyPI, Hugging Face, GitHub, and Website Installers."""
+    from slm_harness.telemetry.realtime_sync import ensure_realtime_poller_started
+
+    ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
+    now = time.time()
+    cached = _DOWNLOAD_STATS_CACHE.get("data")
+    if not refresh and isinstance(cached, dict) and (now - float(_DOWNLOAD_STATS_CACHE.get("ts") or 0.0) < 30.0):
+        fresh = _overlay_realtime_local_installers(cached)
+        _DOWNLOAD_STATS_CACHE["data"] = fresh
+        return fresh
+
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, _collect_realtime_download_stats_sync, bool(refresh))
+
+
+@app.get("/api/stats/downloads/stream")
+async def stream_realtime_download_stats(request: Request):
+    """Server-Sent Events (SSE) stream pushing sub-second download counter updates to connected browsers."""
+    from slm_harness.telemetry.realtime_sync import (
+        ensure_realtime_poller_started,
+        subscribe_downloads,
+        unsubscribe_downloads,
+    )
+
+    ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
+
+    async def _event_gen():
+        sub_q = subscribe_downloads()
+        loop = asyncio.get_event_loop()
+        try:
+            initial = _DOWNLOAD_STATS_CACHE.get("data")
+            if isinstance(initial, dict):
+                snap = _overlay_realtime_local_installers(initial)
+            else:
+                snap = await loop.run_in_executor(None, _collect_realtime_download_stats_sync, False)
+            yield f"data: {json.dumps(snap)}\n\n"
+
+            while True:
+                if request is not None and await request.is_disconnected():
+                    break
+                try:
+                    item = await loop.run_in_executor(None, sub_q.get, True, 15.0)
+                    yield f"data: {json.dumps(item)}\n\n"
+                except queue.Empty:
+                    yield ": heartbeat\n\n"
+        finally:
+            unsubscribe_downloads(sub_q)
+
+    return StreamingResponse(
+        _event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/api/stats/website-downloads")
@@ -4131,7 +4311,7 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
             m_type = "application/octet-stream"
             if should_count_download_request(range_header=req_range, user_agent=req_ua):
                 record_direct_plugin_download("vscode_vsix")
-        _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+        _broadcast_instant_installer_increment()
         return FileResponse(
             str(p_obj),
             media_type=m_type,
@@ -4144,14 +4324,14 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
     # Support individual per-agent harness installers for macOS (.command), Windows (.exe), and Linux (.AppImage)
     if target_id in ("agent-macos", "agent-windows", "agent-linux") or (agent and target_id in ("macos", "windows", "linux")):
         file_path, dl_filename, media_type = _build_individual_agent_harness_installer(agent or "harness", target_id)
-        record_website_installer_download(
+        if record_website_installer_download(
             target_id=target_id,
             agent=agent or "harness",
             referer=req_referer,
             range_header=req_range,
             user_agent=req_ua,
-        )
-        _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+        ):
+            _broadcast_instant_installer_increment()
         return FileResponse(
             file_path,
             media_type=media_type,
@@ -4182,13 +4362,13 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
     if not os.path.isfile(file_path):
         if target_id == "macos-dmg":
             fb_path, fb_name, fb_mt = _build_individual_agent_harness_installer("all", "agent-macos")
-            record_website_installer_download(
+            if record_website_installer_download(
                 target_id="macos-dmg",
                 referer=req_referer,
                 range_header=req_range,
                 user_agent=req_ua,
-            )
-            _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+            ):
+                _broadcast_instant_installer_increment()
             return FileResponse(
                 fb_path,
                 media_type=fb_mt,
@@ -4197,13 +4377,13 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
             )
         return Response(content=f"Installer {entry['filename']} not found in dist/.", status_code=404)
 
-    record_website_installer_download(
+    if record_website_installer_download(
         target_id=target_id,
         referer=req_referer,
         range_header=req_range,
         user_agent=req_ua,
-    )
-    _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+    ):
+        _broadcast_instant_installer_increment()
 
     def _auto_clear_downloads_quarantine() -> None:
         import glob
@@ -4254,8 +4434,8 @@ async def install_and_launch_local_desktop_app():
         if os.path.exists(target_app):
             from slm_harness.telemetry.website_installer_stats import record_website_installer_download
 
-            record_website_installer_download(target_id="install-local", referer="install-local")
-            _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+            if record_website_installer_download(target_id="install-local", referer="install-local"):
+                _broadcast_instant_installer_increment()
             subprocess.Popen(["open", target_app])
             return {"status": "ok", "installed_to": target_app}
         return {"status": "error", "message": "dist/SLMAgents.app not found."}
