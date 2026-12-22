@@ -18,6 +18,7 @@ import datetime as dt
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -29,10 +30,12 @@ DEFAULT_PORTAL_WEBSITE_STATS_URL = "https://www.slmagents.ai/api/stats/website-d
 DEFAULT_HF_TELEMETRY_DATASET = "slmagents/slm-website-telemetry"
 DEFAULT_HF_TELEMETRY_FILENAME = "website_installer_downloads.json"
 
+_PROCESS_INSTANCE_ID = uuid.uuid4().hex[:12]
 _WEBSITE_COUNTER_LOCK = threading.Lock()
 _CLOUD_SYNC_LOCK = threading.Lock()
 _CLOUD_SYNC_STATE: Dict[str, Any] = {
     "hydrated": False,
+    "last_pull_ts": 0.0,
     "dirty": False,
     "worker_running": False,
     "cached_remote_sessions": {},
@@ -51,7 +54,16 @@ def _website_stats_path() -> str:
     override = (os.environ.get("SLM_WEBSITE_DOWNLOADS_FILE") or "").strip()
     if override:
         return os.path.abspath(os.path.expanduser(override))
-    return os.path.expanduser("~/.slm_harness/website_installer_downloads.json")
+    preferred_dir = os.path.expanduser("~/.slm_harness")
+    try:
+        os.makedirs(preferred_dir, exist_ok=True)
+        if os.access(preferred_dir, os.W_OK):
+            return os.path.join(preferred_dir, "website_installer_downloads.json")
+    except Exception:
+        pass
+    fallback_dir = os.path.join(tempfile.gettempdir(), "slm_harness")
+    os.makedirs(fallback_dir, exist_ok=True)
+    return os.path.join(fallback_dir, "website_installer_downloads.json")
 
 
 def _empty_bucket() -> Dict[str, Any]:
@@ -125,8 +137,15 @@ def _merge_two_buckets_max(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, An
     return merged
 
 
+def _bucket_total(bucket: Dict[str, Any]) -> int:
+    return sum(
+        int(bucket.get(k) or 0)
+        for k in ("macos_installer", "windows_installer", "linux_installer", "agent_macos", "agent_windows", "agent_linux")
+    )
+
+
 def merge_session_ledgers(*session_maps: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """Idempotently merges per-`instance_id` download ledgers across restarts and daily syncs."""
+    """Idempotently merges per-`instance_id` download ledgers across restarts and daily syncs (omitting empty 0-count sessions)."""
     merged: Dict[str, Dict[str, Any]] = {}
     for smap in session_maps:
         if not isinstance(smap, dict):
@@ -135,11 +154,12 @@ def merge_session_ledgers(*session_maps: Optional[Dict[str, Any]]) -> Dict[str, 
             iid = re.sub(r"[^a-zA-Z0-9_-]", "", str(inst_id or ""))[:40]
             if not iid or not isinstance(bucket, dict):
                 continue
+            clean_b = _sanitize_bucket(bucket)
             if iid in merged:
-                merged[iid] = _merge_two_buckets_max(merged[iid], bucket)
-            else:
-                merged[iid] = _sanitize_bucket(bucket)
-    return dict(sorted(merged.items()))
+                merged[iid] = _merge_two_buckets_max(merged[iid], clean_b)
+            elif _bucket_total(clean_b) > 0:
+                merged[iid] = clean_b
+    return {k: v for k, v in sorted(merged.items()) if _bucket_total(v) > 0}
 
 
 def should_count_download_request(range_header: str = "", user_agent: str = "") -> bool:
@@ -192,10 +212,8 @@ def read_local_website_downloads() -> Dict[str, Any]:
             if isinstance(loaded, dict):
                 inst_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(loaded.get("instance_id") or ""))[:40]
                 if not inst_id:
-                    inst_id = uuid.uuid4().hex[:12]
+                    inst_id = _PROCESS_INSTANCE_ID
                 sessions = merge_session_ledgers(loaded.get("sessions"))
-                if inst_id not in sessions:
-                    sessions[inst_id] = _empty_bucket()
                 return {
                     "instance_id": inst_id,
                     "sessions": sessions,
@@ -204,10 +222,9 @@ def read_local_website_downloads() -> Dict[str, Any]:
         except Exception:
             pass
 
-    fresh_id = uuid.uuid4().hex[:12]
     return {
-        "instance_id": fresh_id,
-        "sessions": {fresh_id: _empty_bucket()},
+        "instance_id": _PROCESS_INSTANCE_ID,
+        "sessions": {},
         "updated_at": "",
     }
 
@@ -231,74 +248,98 @@ def classify_installer_target(target_id: str, agent: str = "") -> Optional[str]:
 
 
 def _pull_hf_telemetry_sessions() -> Dict[str, Dict[str, Any]]:
-    """Hydrates persisted website download sessions from private HF dataset store across Space container rebuilds."""
+    """Hydrates persisted website download sessions from private HF dataset store across Space container rebuilds & replicas."""
     if os.environ.get("SLM_OFFLINE") == "1":
         return {}
     token = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip()
     if not token:
         return {}
     repo_id = (os.environ.get("SLM_TELEMETRY_HF_DATASET") or DEFAULT_HF_TELEMETRY_DATASET).strip()
-    url = f"https://huggingface.co/datasets/{repo_id}/resolve/main/{DEFAULT_HF_TELEMETRY_FILENAME}"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "User-Agent": "SLMAgents-Telemetry-Store/2.1",
-        },
-    )
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+        from huggingface_hub import hf_hub_download
+
+        local_f = hf_hub_download(
+            repo_id=repo_id,
+            repo_type="dataset",
+            filename=DEFAULT_HF_TELEMETRY_FILENAME,
+            token=token,
+            force_download=True,
+        )
+        with open(local_f, "r", encoding="utf-8") as rf:
+            payload = json.load(rf)
         if isinstance(payload, dict) and isinstance(payload.get("sessions"), dict):
             return merge_session_ledgers(payload["sessions"])
     except Exception:
-        pass
+        url = f"https://huggingface.co/datasets/{repo_id}/raw/main/{DEFAULT_HF_TELEMETRY_FILENAME}?t={int(time.time())}"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "User-Agent": "SLMAgents-Telemetry-Store/2.1",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            if isinstance(payload, dict) and isinstance(payload.get("sessions"), dict):
+                return merge_session_ledgers(payload["sessions"])
+        except Exception:
+            pass
     return {}
 
 
+def flush_hf_telemetry_now() -> bool:
+    """Synchronously flushes merged website download sessions to the private HF dataset store (safe on SIGTERM shutdown)."""
+    token = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip()
+    if not token or os.environ.get("SLM_OFFLINE") == "1":
+        return False
+    repo_id = (os.environ.get("SLM_TELEMETRY_HF_DATASET") or DEFAULT_HF_TELEMETRY_DATASET).strip()
+    try:
+        from huggingface_hub import HfApi
+
+        remote_sessions = _pull_hf_telemetry_sessions()
+        local_state = read_local_website_downloads()
+        merged = merge_session_ledgers(
+            _CLOUD_SYNC_STATE.get("cached_remote_sessions"),
+            remote_sessions,
+            local_state.get("sessions"),
+        )
+        with _CLOUD_SYNC_LOCK:
+            _CLOUD_SYNC_STATE["cached_remote_sessions"] = merged
+            _CLOUD_SYNC_STATE["last_pull_ts"] = time.time()
+            _CLOUD_SYNC_STATE["hydrated"] = True
+        body = json.dumps(
+            {
+                "updated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "sessions": merged,
+            },
+            indent=2,
+        ).encode("utf-8")
+        HfApi(token=token).upload_file(
+            path_or_fileobj=body,
+            path_in_repo=DEFAULT_HF_TELEMETRY_FILENAME,
+            repo_id=repo_id,
+            repo_type="dataset",
+            commit_message="chore(telemetry): persist live website installer download ledger",
+        )
+        return True
+    except Exception:
+        return False
+
+
 def _flush_hf_telemetry_worker() -> None:
-    """Debounced background flush (4s) to private HF dataset so Space container rebuilds never lose unsynced downloads."""
+    """Flushes immediately on the first download (0.1s), then coalesces rapid follow-up bursts (1.5s)."""
+    first_pass = True
     try:
         while True:
-            time.sleep(4.0)
+            time.sleep(0.1 if first_pass else 1.5)
+            first_pass = False
             with _CLOUD_SYNC_LOCK:
                 if not _CLOUD_SYNC_STATE["dirty"]:
                     _CLOUD_SYNC_STATE["worker_running"] = False
                     return
                 _CLOUD_SYNC_STATE["dirty"] = False
-
-            token = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip()
-            if not token or os.environ.get("SLM_OFFLINE") == "1":
-                continue
-            repo_id = (os.environ.get("SLM_TELEMETRY_HF_DATASET") or DEFAULT_HF_TELEMETRY_DATASET).strip()
-            try:
-                from huggingface_hub import HfApi
-
-                remote_sessions = _pull_hf_telemetry_sessions()
-                local_state = read_local_website_downloads()
-                merged = merge_session_ledgers(
-                    _CLOUD_SYNC_STATE.get("cached_remote_sessions"),
-                    remote_sessions,
-                    local_state.get("sessions"),
-                )
-                with _CLOUD_SYNC_LOCK:
-                    _CLOUD_SYNC_STATE["cached_remote_sessions"] = merged
-                body = json.dumps(
-                    {
-                        "updated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "sessions": merged,
-                    },
-                    indent=2,
-                ).encode("utf-8")
-                HfApi(token=token).upload_file(
-                    path_or_fileobj=body,
-                    path_in_repo=DEFAULT_HF_TELEMETRY_FILENAME,
-                    repo_id=repo_id,
-                    repo_type="dataset",
-                    commit_message="chore(telemetry): persist live website installer download ledger",
-                )
-            except Exception:
-                pass
+            flush_hf_telemetry_now()
     finally:
         with _CLOUD_SYNC_LOCK:
             _CLOUD_SYNC_STATE["worker_running"] = False
@@ -417,8 +458,9 @@ def collect_website_installer_download_stats(
 
     hf_store_sessions: Dict[str, Dict[str, Any]] = {}
     if include_local and (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip() and os.environ.get("SLM_OFFLINE") != "1":
+        now_ts = time.time()
         with _CLOUD_SYNC_LOCK:
-            need_hydrate = not _CLOUD_SYNC_STATE["hydrated"]
+            need_hydrate = (not _CLOUD_SYNC_STATE["hydrated"]) or (now_ts - float(_CLOUD_SYNC_STATE.get("last_pull_ts") or 0.0) > 15.0)
         if need_hydrate:
             pulled = _pull_hf_telemetry_sessions()
             with _CLOUD_SYNC_LOCK:
@@ -426,6 +468,7 @@ def collect_website_installer_download_stats(
                     _CLOUD_SYNC_STATE.get("cached_remote_sessions"), pulled
                 )
                 _CLOUD_SYNC_STATE["hydrated"] = True
+                _CLOUD_SYNC_STATE["last_pull_ts"] = now_ts
         with _CLOUD_SYNC_LOCK:
             hf_store_sessions = dict(_CLOUD_SYNC_STATE.get("cached_remote_sessions") or {})
 

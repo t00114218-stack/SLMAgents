@@ -136,6 +136,15 @@ if FastAPI is not None:
     @app.on_event("startup")
     async def startup_event():
         prewarm_all_models()
+
+    @app.on_event("shutdown")
+    async def shutdown_event():
+        try:
+            from slm_harness.telemetry.website_installer_stats import flush_hf_telemetry_now
+
+            flush_hf_telemetry_now()
+        except Exception:
+            pass
 else:
     app = None
 
