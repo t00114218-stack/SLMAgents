@@ -76,7 +76,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                 self.assertIsNotNone(ident)
                 self.assertEqual(ident.attrib.get("Id"), "slmagents-coding-studio")
                 self.assertEqual(ident.attrib.get("Publisher"), "slmagents")
-                self.assertEqual(ident.attrib.get("Version"), "0.2.1")
+                self.assertEqual(ident.attrib.get("Version"), "0.2.2")
 
                 pkg_json = json.loads(zf.read("extension/package.json").decode("utf-8"))
                 cmd_ids = {c["command"] for c in pkg_json["contributes"]["commands"]}
@@ -479,6 +479,81 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                       assert.ok(html.includes("SLMAgents-Text2SQL-R1-1.5B"));
                       assert.ok(html.includes("SLMAgents-HSPNet"));
                       assert.strictEqual(/qwen|llama|whisper|minilm|mxbai|florence|moondream/i.test(html), false);
+
+                      // 2a. Compile AND execute the REAL <script> inside webview.html in Node vm, simulating typing "hi" + pressing Enter AND clicking Send button!
+                      const vm = require("vm");
+                      const scriptMatch = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
+                      assert.ok(scriptMatch && scriptMatch[1], "Expected <script> block in webview HTML");
+                      const compiledScript = new vm.Script(scriptMatch[1], {{ filename: "webview-inline.js" }});
+
+                      const domListeners = {{}};
+                      const makeEl = (id) => ({{
+                        id,
+                        value: "",
+                        textContent: "",
+                        innerHTML: "",
+                        title: "",
+                        className: "",
+                        scrollHeight: 40,
+                        scrollTop: 0,
+                        style: {{}},
+                        classList: {{ toggle: () => {{}} }},
+                        children: [],
+                        appendChild(child) {{ this.children.push(child); }},
+                        querySelectorAll: () => [],
+                        getAttribute: () => "",
+                        addEventListener(ev, fn) {{
+                          domListeners[id + ":" + ev] = fn;
+                        }},
+                      }});
+                      const els = {{
+                        "thread": makeEl("thread"),
+                        "welcome": makeEl("welcome"),
+                        "chat-input": makeEl("chat-input"),
+                        "send-btn": makeEl("send-btn"),
+                        "mode-btn": makeEl("mode-btn"),
+                        "ctx-pill": makeEl("ctx-pill"),
+                        "new-chat-btn": makeEl("new-chat-btn"),
+                        "thinking": makeEl("thinking"),
+                      }};
+                      const webviewSentToExt = [];
+                      let winMsgHandler = null;
+                      const sandbox = {{
+                        acquireVsCodeApi: () => ({{
+                          postMessage: (m) => webviewSentToExt.push(m),
+                        }}),
+                        document: {{
+                          getElementById: (id) => els[id] || makeEl(id),
+                          createElement: (tag) => makeEl(tag),
+                          querySelectorAll: () => [],
+                        }},
+                        window: {{
+                          addEventListener: (ev, fn) => {{ if (ev === "message") winMsgHandler = fn; }},
+                        }},
+                        console,
+                      }};
+                      compiledScript.runInNewContext(sandbox);
+                      assert.strictEqual(webviewSentToExt[0].type, "ready");
+
+                      // Simulate user typing "hi" and pressing Enter in #chat-input!
+                      els["chat-input"].value = "hi";
+                      let prevented = false;
+                      domListeners["chat-input:keydown"]({{
+                        key: "Enter",
+                        keyCode: 13,
+                        shiftKey: false,
+                        isComposing: false,
+                        preventDefault: () => {{ prevented = true; }},
+                      }});
+                      assert.strictEqual(prevented, true);
+                      const chatFromEnter = webviewSentToExt.find((m) => m.type === "chat" && m.text === "hi");
+                      assert.ok(chatFromEnter, "Pressing Enter must dispatch chat message 'hi'");
+                      // Deliver backend result back into webview window & verify send button resets and user can click ↑ too!
+                      winMsgHandler({{ data: {{ type: "result", data: {{ ok: true, reply: "Hello from CPU!", model_label: "SLM Core Engine" }} }} }});
+                      els["chat-input"].value = "/test";
+                      domListeners["send-btn:click"]();
+                      const chatFromClick = webviewSentToExt.find((m) => m.type === "chat" && m.text === "/test");
+                      assert.ok(chatFromClick, "Clicking ↑ send button must dispatch chat message '/test'");
 
                       // 2b. Send "hi" through the single chat box with zero slmRepoPath config (exact user screenshot scenario!)
                       await onWebviewMsg({{ type: "chat", text: "hi", mode: "agent", includeActiveFile: true }});

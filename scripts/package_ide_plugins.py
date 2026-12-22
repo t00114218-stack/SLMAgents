@@ -117,6 +117,7 @@ def _build_content_types_xml() -> str:
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
         '  <Default Extension=".json" ContentType="application/json"/>\n'
         '  <Default Extension=".js" ContentType="application/javascript"/>\n'
+        '  <Default Extension=".html" ContentType="text/html"/>\n'
         '  <Default Extension=".md" ContentType="text/markdown"/>\n'
         '  <Default Extension=".png" ContentType="image/png"/>\n'
         '  <Default Extension=".svg" ContentType="image/svg+xml"/>\n'

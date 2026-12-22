@@ -1,7 +1,7 @@
 {
   "name": "slmagents",
   "displayName": "SLMAgents — Pure-CPU Coding Agent & Test Verifier",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Build, test, diagnose, and auto-repair applications 100% locally on standard CPUs using the SLMAgents 10-Plane Harness, SLMAgents-HSPNet RAG, and SLMAgents-Text2SQL-R1-1.5B.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
