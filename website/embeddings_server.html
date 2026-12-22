@@ -176,7 +176,7 @@
 <span style="color:#34d399;">$</span> pip install -e ./slm_harness -e ./slm_embeddings
 
 <span style="color:#64748b;"># Option B: Run directly through the Unified 10-Plane Pure-CPU Harness CLI (./slm)</span>
-<span style="color:#34d399;">$</span> ./slm serve --port 7860  # Exposes /v1/embeddings (1024-d INT8 mxbai-embed-large)
+<span style="color:#34d399;">$</span> ./slm serve --port 7860  # Exposes /v1/embeddings (1024-d INT8 SLM Embeddings Engine)
 <span style="color:#34d399;">$</span> ./slm chat   <span style="color:#64748b;"># Interactive Rich TUI with 18 slash commands (/trace, /models, /arena, /undo)</span>
 <span style="color:#34d399;">$</span> ./slm serve  <span style="color:#64748b;"># 100% Offline Web AI Studio + OpenAI /v1 API at http://127.0.0.1:7860</span></pre>
             </div>
@@ -200,7 +200,7 @@
               <tr>
                 <td><strong>Plane 2 &amp; 5</strong></td>
                 <td><code>MemoryArena</code> &amp; Hybrid CPU Runtime</td>
-                <td>Specialist Role: <code>embeddings (mxbai-embed-large-v1 1024-d INT8) + reranker (bge-reranker-base INT8)</code>. Managed inside Watermark LRU <code>MemoryArena</code> (<code>lite</code> 2.6 GB / <code>balanced</code> 4.7 GB / <code>power</code> 8.2 GB) with zero-copy session sharing and automatic OOM tier step-down (<code>8B -&gt; 4B -&gt; 3B -&gt; 0.8B</code>).</td>
+                <td>Specialist Role: <code>embeddings (SLM Embeddings Engine 1024-d INT8) + reranker (SLM Reranker Engine INT8)</code>. Managed inside Watermark LRU <code>MemoryArena</code> (<code>lite</code> 2.6 GB / <code>balanced</code> 4.7 GB / <code>power</code> 8.2 GB) with zero-copy session sharing and automatic OOM tier step-down (<code>8B -&gt; 4B -&gt; 3B -&gt; 0.8B</code>).</td>
               </tr>
               <tr>
                 <td><strong>Plane 7 &amp; 8</strong></td>

@@ -122,7 +122,7 @@
           
           <h3 style="margin-top: 1.5rem; font-size: 1.15rem; color: #0f172a; font-weight: 700;">Key Features</h3>
           <ul style="padding-left: 1.5rem; color: #334155; font-weight: 500; line-height: 1.7;">
-            <li><strong>Offline 1024-d (mxbai-embed-large) &amp; 384-d CPU embedding generation + cross-encoder reranking via the 10-Plane Harness</strong></li>
+            <li><strong>Offline 1024-d &amp; 384-d CPU embedding generation (SLM Embeddings Engine + SLMAgents-HSPNet) + cross-encoder reranking via the 10-Plane Harness</strong></li>
 <li><strong>Local vector similarity indexing</strong></li>
 <li><strong>Grounded factual document question answering</strong></li>
 <li><strong>Strict context window enforcement</strong></li>
@@ -203,7 +203,7 @@
               <tr>
                 <td><strong>Plane 2 &amp; 5</strong></td>
                 <td><code>MemoryArena</code> &amp; Hybrid CPU Runtime</td>
-                <td>Specialist Role: <code>embeddings (mxbai-embed-large INT8) + reranker (bge-reranker-base) + primary (Qwen3-4B GGUF Q4_K_M / Llama-3.2-3B INT4)</code>. Managed inside Watermark LRU <code>MemoryArena</code> (<code>lite</code> 2.6 GB / <code>balanced</code> 4.7 GB / <code>power</code> 8.2 GB) with zero-copy session sharing and automatic OOM tier step-down (<code>8B -&gt; 4B -&gt; 3B -&gt; 0.8B</code>).</td>
+                <td>Specialist Role: <code>embeddings (SLM Embeddings Engine INT8) + reranker (SLMAgents-HSPNet / SLM Reranker Engine) + primary (SLM Core Engine)</code>. Managed inside Watermark LRU <code>MemoryArena</code> (<code>lite</code> 2.6 GB / <code>balanced</code> 4.7 GB / <code>power</code> 8.2 GB) with zero-copy session sharing and automatic OOM tier step-down (<code>8B -&gt; 4B -&gt; 3B -&gt; 0.8B</code>).</td>
               </tr>
               <tr>
                 <td><strong>Plane 7 &amp; 8</strong></td>

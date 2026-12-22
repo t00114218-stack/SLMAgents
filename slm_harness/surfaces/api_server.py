@@ -43,7 +43,13 @@ from fastapi.responses import (
 )
 from pydantic import BaseModel, Field
 
-from ..config import ApprovalPolicy, MODEL_CATALOG, get_config
+from ..config import (
+    ApprovalPolicy,
+    MODEL_CATALOG,
+    get_config,
+    public_model_label,
+    sanitize_public_model_names,
+)
 from ..context.artifacts import get_artifact_store
 from ..context.compactor import compact_session_history
 from ..governance.brokers import get_approval_broker, get_clarification_broker
@@ -470,7 +476,7 @@ def _human_routing_thought(primary_agent: str, user_message: str) -> str:
     if any(w in q_low for w in (".mp4", ".mov", ".webm", ".mkv", ".avi", "analyze video", "analyse video")):
         return "Inspecting video stream keyframes, running RapidOCR on visual frames, and transcribing audio..."
     if any(w in q_low for w in (".wav", ".mp3", ".m4a", ".ogg", ".flac", "analyze audio", "analyse audio", "transcribe")):
-        return "Analyzing audio signal telemetry and running Whisper ONNX speech-to-text transcription..."
+        return "Analyzing audio signal telemetry and running SLM Speech Engine speech-to-text transcription..."
     if any(w in q_low for w in ("read this document", "read document", "analyze document", "give me all details", "don't have to go through")):
         return "Performing zero-omission deep document extraction across all pages, metrics, and sections..."
     if any(w in q_low for w in ("ppt", "pptx", "powerpoint", "presentation", "slide deck")):
@@ -586,6 +592,8 @@ def build_harness_chat_streaming_response(
             if tok:
                 recorded_tokens.append(tok)
 
+        if msg_to_add:
+            msg_to_add = sanitize_public_model_names(msg_to_add)
         if msg_to_add and msg_to_add not in recorded_thoughts:
             recorded_thoughts.append(msg_to_add)
         state_entry = _RUN_STATE_CACHE.get(run_id)
@@ -706,12 +714,12 @@ def build_harness_chat_streaming_response(
                 "response": final_response_text,
                 "reasoning": merged_reasoning,
                 "routed_agent": str(getattr(outcome, "agent_used", "") or pinned or "SLMOrchestrator"),
-                "thoughts": merged_thoughts,
+                "thoughts": [sanitize_public_model_names(t) for t in merged_thoughts],
                 "citations": getattr(outcome, "citations", None) or [],
                 "artifacts": getattr(outcome, "artifacts", None) or [],
                 "structured_output": getattr(outcome, "structured_output", None),
                 "mode": getattr(outcome, "mode", ""),
-                "model_id": getattr(outcome, "model_id", ""),
+                "model_id": public_model_label(getattr(outcome, "model_id", "")),
                 "ttft_ms": getattr(outcome, "ttft_ms", 0.0),
                 "tok_per_sec": getattr(outcome, "tok_per_sec", 0.0),
                 "total_ms": getattr(outcome, "total_ms", 0.0),
@@ -785,7 +793,7 @@ def build_harness_chat_streaming_response(
                 "session_id": sid,
                 "profile": cfg.profile.value,
                 "reasoning_effort": eff_norm,
-                "primary_model": cfg.resolve_model_for_reasoning("primary", eff_norm).model_id,
+                "primary_model": public_model_label(cfg.resolve_model_for_reasoning("primary", eff_norm).model_id),
                 "rss_mb": get_process_rss_mb(),
             }
         )
@@ -846,7 +854,7 @@ def build_harness_chat_streaming_response(
                         )
 
                     elif et in (EventType.STEP_STARTED, EventType.STEP_COMPLETED):
-                        msg = str(p.get("message") or f"Executing {p.get('agent', 'step')} on CPU...")
+                        msg = sanitize_public_model_names(str(p.get("message") or f"Executing {p.get('agent', 'step')} on CPU..."))
                         if msg and msg not in all_thoughts:
                             all_thoughts.append(msg)
                         yield _sse(
@@ -1015,7 +1023,7 @@ def build_harness_chat_streaming_response(
                                     "token": tok,
                                     "ttft_ms": p.get("ttft_ms"),
                                     "tok_per_sec": p.get("tok_per_sec"),
-                                    "model_id": p.get("model_id"),
+                                    "model_id": public_model_label(p.get("model_id")),
                                     "session_id": sid,
                                     "req_id": run_id,
                                     "run_id": run_id,
@@ -1078,7 +1086,7 @@ def build_harness_chat_streaming_response(
                                 "artifacts": p.get("artifacts") or [],
                                 "structured_output": p.get("structured_output"),
                                 "mode": p.get("mode"),
-                                "model_id": p.get("model_id"),
+                                "model_id": public_model_label(p.get("model_id")),
                                 "ttft_ms": p.get("ttft_ms", 0.0),
                                 "tok_per_sec": p.get("tok_per_sec", 0.0),
                                 "total_ms": p.get("total_ms", 0.0),
@@ -1497,7 +1505,12 @@ def mount_harness_routes(app: FastAPI) -> None:
         rt = get_runtime()
         cfg = get_config()
         topo = rt.topology
-        arena = rt.arena.status()
+        arena = dict(rt.arena.status())
+        if isinstance(arena.get("loaded_models"), list):
+            arena["loaded_models"] = [
+                {**m, "model_id": public_model_label(m.get("model_id"))} if isinstance(m, dict) else public_model_label(str(m))
+                for m in arena["loaded_models"]
+            ]
         primary_spec = cfg.resolve_model_spec("primary")
         return {
             "healthy": True,
@@ -1507,7 +1520,7 @@ def mount_harness_routes(app: FastAPI) -> None:
             "preferred_backend": cfg.preferred_backend,
             "approval_policy": cfg.approval_policy.value,
             "primary_model": {
-                "model_id": primary_spec.model_id,
+                "model_id": public_model_label(primary_spec.model_id),
                 "backend": primary_spec.backend,
                 "quantization": primary_spec.quantization,
                 "est_ram_mb": primary_spec.est_ram_mb,

@@ -121,7 +121,7 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 | **Plane 2** | **Constrained Decoding & Tools** (`runtime/constrained.py`, `tools/`) | JSON Schema → GBNF (`LlamaGrammar`), ONNX Token-Trie `ONNXPrefixEnumMasker`, RFC 8259 JSON repair, semantic `ToolRegistry`, MCP client & stdio server |
 | **Plane 3** | **Context Engineering** (`context/`) | Static-prefix KV-cache `ContextCompiler`, content-addressed `ArtifactStore` (`artifact://<sha12>`), 256-token chunked prefill, `/compact` episodic summarizer |
 | **Plane 4** | **4-Tier Cognitive Memory** (`memory/`) | T1 `TurnBlackboard`, T2 SQLite WAL `SessionMemoryManager`, T3 `HybridVectorFTS` (FTS5 BM25 + dense ONNX embeddings + RRF + INT8 reranker), T4 `ProceduralMemory` (`SLM.md`) |
-| **Plane 5** | **Pure-CPU Compute & Multimodal** (`runtime/`) | P-core/SIMD thread auto-tuner, LRU `MemoryArena` RAM Governor with OOM tier step-down (`8B → 4B → 3B → 0.8B`), `<40ms` `CancellationToken`, `GGUFCPUBackend`, `ONNXCPUBackend`, `CPUWhisperEngine` (STT), `CPUVisionEngine` (RapidOCR + Qwen2-VL) |
+| **Plane 5** | **Pure-CPU Compute & Multimodal** (`runtime/`) | P-core/SIMD thread auto-tuner, LRU `MemoryArena` RAM Governor with OOM tier step-down (`8B → 4B → 3B → 0.8B`), `<40ms` `CancellationToken`, `GGUFCPUBackend`, `ONNXCPUBackend`, `SLM Speech Engine` (STT), `SLM Vision Engine` (OCR + Vision) |
 | **Plane 6** | **Cascade Router & DAG** (`orchestrator/`) | `<35ms` 4-stage `CascadeRouter`, topological `DAGScheduler`, declarative `.slm/skills/*/SKILL.md` loader, 27 standalone `slm_*` specialists |
 | **Plane 7** | **Self-Healing Verifiers** (`verifiers/`) | `StreamDegenerationGuard`, sandboxed Python AST/exec verifier, live read-only SQLite verifier with Levenshtein column auto-suggestions, JSON Schema verifier, `[1]` RAG citation grounder, SymPy verifier, Playwright UI Critic |
 | **Plane 8** | **Governance & HITL** (`governance/`) | `L0_PURE`–`L4_SYSTEM_OR_NET` risk policy, `WorkspaceJail`, POSIX `rlimit` subprocess sandbox, secret/PII scrubber (API keys, HF/PyPI tokens, SSN, Luhn cards), interactive `ApprovalBroker` & `ClarificationBroker` |
@@ -130,11 +130,11 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 
 ### Pure-CPU RAM Profiles
 
-| Profile | Hard RAM Cap | Primary Reasoning Model | Target Hardware |
+| Profile | Hard RAM Cap | Runtime Engine Tier | Target Hardware |
 | :--- | :--- | :--- | :--- |
-| **`lite`** | **2.6 GB** | `qwen3.5-0.8b-onnx` / `qwen2.5-1.5b-onnx` | 8 GB RAM laptops, CI runners, edge VMs |
-| **`balanced`** *(default)* | **4.7 GB** | `qwen3-4b-gguf` (`Q4_K_M`, ~24–26 tok/s CPU) | 16 GB RAM laptops & workstations |
-| **`power`** | **8.2 GB** | `qwen3-8b-gguf` (`Q4_K_M` hybrid thinking) | 24 GB+ RAM multi-core desktops |
+| **`lite`** | **2.6 GB** | **SLM Fast Engine** (`0.8B–1.5B` INT4 ONNX) + **HSPNet** / **SLMAgents-Text2SQL-R1-1.5B** | 8 GB RAM laptops, CI runners, edge VMs |
+| **`balanced`** *(default)* | **4.7 GB** | **SLM Core Engine** (`3B–4B` Quantized CPU, ~24–26 tok/s) + **HSPNet** / **SLMAgents-Text2SQL-R1-1.5B** | 16 GB RAM laptops & workstations |
+| **`power`** | **8.2 GB** | **SLM Power Engine** (`8B` Quantized CPU, hybrid reasoning) + **HSPNet** / **SLMAgents-Text2SQL-R1-1.5B** | 24 GB+ RAM multi-core desktops |
 
 ---
 
@@ -165,7 +165,7 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 | [**`slm_task_planner`**](./slm_task_planner) | Goal decomposition into ordered multi-agent task DAGs | `pip install -e ./slm_task_planner` |
 | [**`slm_email`**](./slm_email) | PII-scrubbed email triage, spam/phishing detection, action extraction & drafting | `pip install -e ./slm_email` |
 | [**`slm_meeting`**](./slm_meeting) | Speaker-attributed transcript distillation into Markdown action/decision tables | `pip install -e ./slm_meeting` |
-| [**`slm_voice`**](./slm_voice) | Local Whisper ONNX speech-to-text & voice command pipeline | `pip install -e ./slm_voice` |
+| [**`slm_voice`**](./slm_voice) | Local quantized ONNX speech-to-text & voice command pipeline | `pip install -e ./slm_voice` |
 | [**`slm_translation`**](./slm_translation) | Offline multilingual translation across global & Indian languages | `pip install -e ./slm_translation` |
 | [**`slm_web_agent`**](./slm_web_agent) | Headless Playwright browser automation & interactive DOM extraction | `pip install -e ./slm_web_agent` |
 | [**`slm_web_scraper`**](./slm_web_scraper) | Noise-filtering HTML cleaner & schema-based structured extractor | `pip install -e ./slm_web_scraper` |

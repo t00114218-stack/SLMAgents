@@ -844,6 +844,59 @@ class TestHarnessCodingAgentAndContext(unittest.TestCase):
             swm.cleanup_session(sid_code)
             perm_mgr.set_active_folder(None)
 
+    def test_11_public_model_label_masking_preserves_only_custom_slmagents_models(self):
+        """
+        Verifies third-party model names are never exposed in runtime thoughts, status APIs,
+        or chat metadata while custom SLMAgents models (HSPNet & SLMAgents-Text2SQL-R1-1.5B)
+        remain explicitly visible.
+        """
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        from slm_harness.config import public_model_label, sanitize_public_model_names
+        from slm_harness.surfaces.api_server import mount_harness_routes
+
+        # Custom SLMAgents models preserved
+        self.assertEqual(public_model_label("qwen2.5-text2sql-onnx"), "SLMAgents-Text2SQL-R1-1.5B")
+        self.assertEqual(public_model_label("slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX"), "SLMAgents-Text2SQL-R1-1.5B")
+        self.assertEqual(public_model_label("slm-hspnet-sentence-pointer-onnx"), "SLMAgents-HSPNet")
+
+        # Third-party models covered cleanly
+        for raw_id in (
+            "qwen3-8b-gguf",
+            "qwen3-4b-gguf",
+            "qwen2.5-coder-3b-onnx",
+            "qwen2.5-coder-1.5b-onnx",
+            "qwen3.5-0.8b-onnx",
+            "mxbai-embed-large-onnx",
+            "minilm-embed-onnx",
+            "bge-reranker-int8-onnx",
+            "whisper-small-int8-onnx",
+            "qwen2-vl-2b-onnx",
+        ):
+            masked = public_model_label(raw_id)
+            self.assertTrue(masked.startswith("SLM "), f"Expected masked SLM label for {raw_id}, got {masked}")
+            for banned in ("qwen", "mxbai", "minilm", "bge", "whisper", "llama", "florence", "moondream"):
+                self.assertNotIn(banned, masked.lower())
+
+        # Thought process & markdown strings scrubbed
+        sample_thought = "Synthesizing Loan Calculator App (index.html) — 234 tokens (25s · 9.6 tok/s) via qwen2.5-coder-1.5b-onnx..."
+        clean_thought = sanitize_public_model_names(sample_thought)
+        self.assertIn("SLM Fast Engine", clean_thought)
+        self.assertNotIn("qwen", clean_thought.lower())
+
+        # /api/harness/status masks primary_model & arena loaded_models
+        app = FastAPI()
+        mount_harness_routes(app)
+        client = TestClient(app)
+        resp = client.get("/api/harness/status")
+        self.assertEqual(resp.status_code, 200)
+        st = resp.json()
+        prim_id = (st.get("primary_model") or {}).get("model_id", "")
+        self.assertTrue(prim_id)
+        for banned in ("qwen", "llama", "mxbai", "minilm", "bge", "whisper"):
+            self.assertNotIn(banned, prim_id.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

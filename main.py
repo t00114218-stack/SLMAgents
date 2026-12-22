@@ -3078,7 +3078,7 @@ def chat_endpoint(req: ChatRequest):
                 try:
                     from slm_vision_parser import SLMVisionParser
                     vision = SLMVisionParser()
-                    thought_queue.put("Analyzing visual layout and OCR via Moondream2 ONNX...")
+                    thought_queue.put("Analyzing visual layout and OCR via SLM Vision Engine...")
                     
                     vision_result = vision.describe_image(
                         image_path=tmp_img_path,
@@ -3087,7 +3087,7 @@ def chat_endpoint(req: ChatRequest):
                     )
                     thought_queue.put("Visual understanding complete")
                     result_container["result"] = vision_result
-                    result_container["routed_agent"] = "SLMVisionParser (Moondream2 ONNX)"
+                    result_container["routed_agent"] = "SLMVisionParser"
                     memory_mgr.record_turn(req.session_id, query_text, str(vision_result), "SLMVisionParser")
                     return
                 finally:
@@ -3384,13 +3384,13 @@ async def get_system_stats():
     if ram_pct is None:
         ram_pct = round((used_gb / total_gb) * 100, 1)
 
-    active_model_label = "Qwen3 4B GGUF / Qwen2.5 ONNX (Pure CPU)"
+    active_model_label = "SLM Core Engine (Pure CPU)"
     profile_val = "balanced"
     hard_limit_mb = 4700
     loaded_models = []
     cpu_brand = "CPU Neural Engine"
     try:
-        from slm_harness.config import get_config
+        from slm_harness.config import get_config, public_model_label
         from slm_harness.runtime import get_process_rss_mb, get_runtime
 
         rt = get_runtime()
@@ -3400,9 +3400,13 @@ async def get_system_stats():
         hard_limit_mb = cfg.ram_hard_limit_mb
         cpu_brand = f"{rt.topology.brand} ({rt.topology.recommended_inference_threads}T CPU)"
         arena_st = rt.arena.status()
-        loaded_models = arena_st.get("loaded_models", [])
+        raw_loaded = arena_st.get("loaded_models", [])
+        loaded_models = [
+            {**m, "model_id": public_model_label(m.get("model_id"))} if isinstance(m, dict) else public_model_label(str(m))
+            for m in raw_loaded
+        ]
         prim = cfg.resolve_model_spec("primary")
-        active_model_label = f"{prim.model_id} ({prim.backend.upper()} {prim.quantization})"
+        active_model_label = f"{public_model_label(prim.model_id)} ({prim.backend.upper()} {prim.quantization})"
         # In containerized deployments (e.g. HF Spaces / 2T Xeon where /proc/meminfo reflects the 128 GB shared host),
         # report container / process RSS against container RAM ceiling so the UI never shows host-tenant 89% noise
         if (

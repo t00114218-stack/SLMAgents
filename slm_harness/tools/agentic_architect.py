@@ -50,7 +50,7 @@ import zipfile
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from ..config import CPUProfile, get_config
+from ..config import CPUProfile, get_config, public_model_label
 from ..governance.policy import (
     SecurityViolationError,
     get_default_external_projects_root,
@@ -1440,7 +1440,7 @@ class AgenticSoftwareArchitect:
                         last_hb = now
                         self._step_callback(
                             "slm_code_interpreter",
-                            f"{label} — prefilled {ch.prefill_done}/{ch.prefill_total} tokens ({elapsed:.0f}s) on {model_id or 'local SLM'}...",
+                            f"{label} — prefilled {ch.prefill_done}/{ch.prefill_total} tokens ({elapsed:.0f}s) on {public_model_label(model_id) or 'SLM Core Engine'}...",
                         )
                 elif ch.kind == "reasoning":
                     if ch.text:
@@ -1470,7 +1470,7 @@ class AgenticSoftwareArchitect:
                         rate_str = f" · {tps:.1f} tok/s" if tps > 0 else ""
                         self._step_callback(
                             "slm_code_interpreter",
-                            f"{label} — {tok_count} tokens ({elapsed:.0f}s{rate_str}) via {model_id or 'local SLM'}...",
+                            f"{label} — {tok_count} tokens ({elapsed:.0f}s{rate_str}) via {public_model_label(model_id) or 'SLM Core Engine'}...",
                         )
                     if elapsed >= deadline_sec and (len(pieces) >= 16 or elapsed >= deadline_sec + 15.0):
                         if self._step_callback:
@@ -4407,7 +4407,7 @@ class AgenticSoftwareArchitect:
             md = [
                 f"## ✅ Phase {completed_now} of {total_phases} Built & Verified: **{last_ph_built['title']}**",
                 "",
-                f"Synthesized from scratch by `{last_model_id}` in {ws_storage_desc} and verified with `unittest` (`{latest_tests_run}` tests in `{latest_test_ms:.1f} ms`). You can inspect the generated code and test output right now in the **Code & Terminal Canvas**.",
+                f"Synthesized from scratch by `{public_model_label(last_model_id) or 'SLM Core Engine'}` in {ws_storage_desc} and verified with `unittest` (`{latest_tests_run}` tests in `{latest_test_ms:.1f} ms`). You can inspect the generated code and test output right now in the **Code & Terminal Canvas**.",
                 "",
                 f"### 📁 Workspace Files After Phase {completed_now}/{total_phases}",
                 "| File | Lines | Size | SHA-256 |",
@@ -4783,7 +4783,7 @@ class AgenticSoftwareArchitect:
             md_done = [
                 f"## ✅ Built & Verified: **{proj_name}**",
                 "",
-                f"Synthesized directly as a fast, self-contained interactive Web UI (`index.html`) by `{model_id or 'local SLM'}` in {ws_storage_desc}.",
+                f"Synthesized directly as a fast, self-contained interactive Web UI (`index.html`) by `{public_model_label(model_id) or 'SLM Fast Engine'}` in {ws_storage_desc}.",
                 "",
                 f"- **Live Interactive Preview:** `{live_url}` *(open in Split-Screen Canvas)*",
                 f"- **Workspace Storage:** {ws_storage_desc}",

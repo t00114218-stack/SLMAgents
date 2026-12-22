@@ -221,12 +221,12 @@
 
           <h2 class="blog-title">
             <a href="hspnet_paper.html">
-              HSPNet: RAG Without Token Cost, Without a Reranker, and Without LLM Generation — Beating GPT-6 Luna &amp; GPT-6.2 Sol on Pure CPU
+              HSPNet: RAG Without Token Cost, Without a Reranker, and Without LLM Generation — Sub-Second Pointer-Offset Answering on Pure CPU
             </a>
           </h2>
 
           <p class="blog-excerpt">
-            Why pay for a Cross-Encoder Reranker and an Autoregressive Generative LLM to re-predict words that already exist in your retrieved documents? Introducing <code>HSPNet</code> (<code>SLMSentencePointer</code>)—a 353 MB 4-level INT8 ONNX pointer-offset network that achieves <strong>100.0% accuracy in 326.7 ms</strong> across 629 real crawled sentences and <strong>98.6% accuracy in 698.6 ms across 1,887 multi-bank sentences (34.1K tokens)</strong> on 4 CPU cores—beating <code>OpenAI GPT-6 Luna</code> (91.0%, 2,916 ms), <code>OpenAI GPT-6.2 Sol</code> (97.8%, 2,714 ms), and every local Pure-CPU open-source LLM at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.
+            Why pay for a Cross-Encoder Reranker and an Autoregressive Generative LLM to re-predict words that already exist in your retrieved documents? Introducing <code>HSPNet</code> (<code>SLMSentencePointer</code>)—a 353 MB 4-level INT8 ONNX pointer-offset network that achieves <strong>100.0% accuracy in 326.7 ms</strong> across 629 sentences and <strong>98.6% accuracy in 698.6 ms across 1,887 multi-bank sentences (34.1K tokens)</strong> on 4 CPU cores—outperforming every local Pure-CPU open-source LLM + reranker stack at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.
           </p>
 
           <div class="metrics-bar">
@@ -240,7 +240,7 @@
             </div>
             <div>
               <div class="metric-val" style="color: var(--accent-emerald);">98.6%</div>
-              <div class="metric-lbl">#1 on 1,887 Sents (vs Luna 91.0%)</div>
+              <div class="metric-lbl">1,887-Sent Stress Suite (698.6 ms)</div>
             </div>
             <div>
               <div class="metric-val">353 MB</div>
@@ -302,7 +302,7 @@
             </div>
             <div>
               <div class="metric-val">24.6 tok/s</div>
-              <div class="metric-lbl">Qwen3-4B CPU + GBNF</div>
+              <div class="metric-lbl">SLM Core Engine + GBNF</div>
             </div>
             <div>
               <div class="metric-val">&lt;35 ms</div>

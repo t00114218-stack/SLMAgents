@@ -1332,9 +1332,9 @@ class MediaDocIntelligenceEngine:
         except Exception as exc:
             _think(f"Video frame probe notice: {exc}", "slm_vision_parser")
 
-        # Step 3: Audio Track Extraction & Whisper ONNX Speech-to-Text
+        # Step 3: Audio Track Extraction & SLM Speech Engine Speech-to-Text
         _think(
-            f"Step 3 — Extracting Audio Track & Running Whisper ONNX Speech-to-Text on '{fname}'...",
+            f"Step 3 — Extracting Audio Track & Running SLM Speech Engine Speech-to-Text on '{fname}'...",
             "slm_voice",
         )
         audio_segments: List[Tuple[str, str]] = []
@@ -1398,14 +1398,14 @@ class MediaDocIntelligenceEngine:
             f"| **Resolution & Frame Rate** | `{width} × {height}` px @ `{fps:.2f} FPS` |\n"
             f"| **Duration & Total Frames** | `{_format_mmss(duration_sec)}` (`{duration_sec:.1f}s` · `{frame_count:,}` frames) |\n"
             f"| **Keyframes Inspected** | `{len(keyframes_info)}` frames (RapidOCR + Visual Scene Telemetry) |\n"
-            f"| **Audio Speech Transcript** | `{len(full_spoken_transcript.split()):,} words` (Whisper Small INT8 ONNX) |\n\n"
+            f"| **Audio Speech Transcript** | `{len(full_spoken_transcript.split()):,} words` (SLM Speech Engine) |\n\n"
             f"#### ⚡ Executive Video Summary\n"
             f"{summary_md}\n\n"
             f"#### 🖼️ Visual Keyframe & On-Screen Text (OCR) Timeline\n"
             f"| Timestamp | Visual Scene & Lighting Profile | On-Screen Text / Slide OCR Extracted |\n"
             f"| :--- | :--- | :--- |\n"
             f"{kf_rows}\n\n"
-            f"#### 🎙️ Spoken Audio Track Transcript (`Whisper ONNX`)\n"
+            f"#### 🎙️ Spoken Audio Track Transcript (`SLM Speech Engine`)\n"
             f"{spoken_md}"
         )
 
@@ -1750,7 +1750,7 @@ class MediaDocIntelligenceEngine:
                 voice_profile_label = f"Harmonic / Acoustic Signal (Dominant `{dom_freq_hz} Hz`)"
 
         _think(
-            f"Step 2 — Running Whisper Small INT8 ONNX Speech-to-Text: Duration {_format_mmss(duration_sec)} "
+            f"Step 2 — Running SLM Speech Engine Speech-to-Text: Duration {_format_mmss(duration_sec)} "
             f"(RMS {rms_db} dBFS, Peak {peak_db} dBFS, Active Audio {active_ratio_pct}%, Pitch F0 {f0_pitch_hz or dom_freq_hz} Hz)...",
             "slm_voice",
         )
@@ -1800,11 +1800,11 @@ class MediaDocIntelligenceEngine:
             f"| **Amplitude & Dynamic Range** | RMS: `{rms_db} dBFS` · Peak: `{peak_db} dBFS` · Crest Factor: `{crest_factor_db} dB` |\n"
             f"| **Pitch ($F_0$) & Voice Register** | {voice_profile_label} |\n"
             f"| **Spectral Brightness & ZCR** | Spectral Centroid: `{spectral_centroid_hz} Hz` · Dominant FFT: `{dom_freq_hz} Hz` · ZCR: `{zcr_rate}/s` |\n"
-            f"| **Speech Transcription (`Whisper ONNX`)** | **`{len(words):,}` words** transcribed" + (f" (Speaking Rate: **`{speaking_rate_wpm} WPM`**)" if speaking_rate_wpm else "") + " |\n\n"
+            f"| **Speech Transcription (`SLM Speech Engine`)** | **`{len(words):,}` words** transcribed" + (f" (Speaking Rate: **`{speaking_rate_wpm} WPM`**)" if speaking_rate_wpm else "") + " |\n\n"
             + (f"#### 🎯 Direct Answer to Your Question\n{specific_answer}\n\n" if specific_answer else "")
             + f"#### ⚡ Executive Voice & Audio Summary\n"
             f"{summary_md}\n\n"
-            f"#### 🎙️ Verbatim Speech Transcript (`Whisper Small INT8 ONNX`)\n"
+            f"#### 🎙️ Verbatim Speech Transcript (`SLM Speech Engine`)\n"
             + (
                 f"```text\n{transcript}\n```"
                 if transcript
@@ -1898,9 +1898,9 @@ class MediaDocIntelligenceEngine:
             "- **Plane 1 — Multi-Surface Gateway**: CLI (`./slm`), FastAPI SSE Server (`/v1/chat/completions`, `/v1/runs`), Web UI (`chat.html`), and Native macOS/Windows/Linux Desktop Studio (`SLMAgents.app`).\n"
             "- **Plane 2 — Turn State Machine Kernel**: Event-driven state machine (`TurnStateMachine`) with `FAST_DIRECT`, `EVALUATOR_OPTIMIZER`, `REACT_LOOP`, and `PLAN_DAG` execution modes plus a built-in Self-Critique Quality Recovery Loop.\n"
             "- **Plane 3 — 4-Stage Cascade Router**: Deterministic regex/intent rules (<1ms), semantic embedding router (23ms), domain classifier, and LLM fallback achieving 100.0% Stage-1 routing accuracy.\n"
-            "- **Plane 4 — Unified Pure-CPU Runtime & Memory Arena**: Supports GGUF (`llama.cpp`), ONNX INT8 (`RapidOCR`, `Whisper Small`, `BGE-Small`), and OpenVINO with automatic LRU eviction under strict 8 GB RAM budgets.\n"
-            "- **Plane 5 — 3-Tier Context & Memory Hierarchy**: Session DAG checkpoints, Blackboard key-value store, Procedural Memory, and Hybrid RAG (`SQLite FTS5 BM25 + HNSW Dense + BGE INT8 Cross-Encoder Reranker`).\n"
-            "- **Plane 6 — Multimodal & Deep Document Intelligence**: Zero-omission analysis of PDFs, Word/PowerPoint/Excel, Markdown, images, audio (`Whisper ONNX`), local video, and YouTube streams.\n"
+            "- **Plane 4 — Unified Pure-CPU Runtime & Memory Arena**: Supports GGUF and quantized INT4/INT8 ONNX engines (OCR, Speech, Embeddings) with automatic LRU eviction under strict 8 GB RAM budgets.\n"
+            "- **Plane 5 — 3-Tier Context & Memory Hierarchy**: Session DAG checkpoints, Blackboard key-value store, Procedural Memory, and Hybrid RAG (`SQLite FTS5 BM25 + HNSW Dense + INT8 Cross-Encoder Reranker` + custom **HSPNet**).\n"
+            "- **Plane 6 — Multimodal & Deep Document Intelligence**: Zero-omission analysis of PDFs, Word/PowerPoint/Excel, Markdown, images, audio (`SLM Speech Engine`), local video, and YouTube streams.\n"
             "- **Plane 7 — Deterministic Verifiers & Sandbox**: AST/pytest execution sandbox, SymPy math verifier, SQLite dry-run validator, JSON schema repair, and RAG citation auditor.\n"
             "- **Plane 8 — Declarative Skill Repository**: Self-evolving `.slm/skills/*/SKILL.md` playbooks with autonomous skill synthesis and versioning.\n"
             "- **Plane 9 — Opt-In Personalization & Machine Control**: Consent-gated Personal Concierge (Chrome/Safari/X/LinkedIn/GitHub local vault) and cross-platform OS automation.\n"

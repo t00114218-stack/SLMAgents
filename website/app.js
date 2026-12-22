@@ -2722,12 +2722,67 @@ const HUMAN_MODE_NAMES = {
   evaluator_optimizer: "Verified Synthesis"
 };
 
+function formatPublicModelLabel(rawModel) {
+  const s = String(rawModel || "").trim();
+  if (!s) return "";
+  const low = s.toLowerCase();
+  if (low.includes("hspnet") || low.includes("hsp-nano") || low.includes("sentence-pointer") || low.includes("sentence_pointer")) {
+    return "SLMAgents-HSPNet";
+  }
+  if (low.includes("text2sql") || low.includes("slmagents-text2sql")) {
+    return "SLMAgents-Text2SQL-R1-1.5B";
+  }
+  if (low.includes("qwen2-vl") || low.includes("moondream") || low.includes("florence")) {
+    return "SLM Vision Engine";
+  }
+  if (low.includes("whisper") || low.includes("kokoro") || low.includes("piper") || low.includes("moonshine")) {
+    return "SLM Speech Engine";
+  }
+  if (low.includes("mxbai") || low.includes("minilm") || low.includes("bge-small") || low.includes("bge-micro")) {
+    return "SLM Embeddings Engine";
+  }
+  if (low.includes("reranker") || low.includes("bge-rerank")) {
+    return "SLM Reranker Engine";
+  }
+  if (/(qwen|llama|phi-?3|phi-?4|gemma|mistral|deepseek|smollm|granite|deberta|bartowski|unsloth|prem-1b|aya-23)/i.test(s)) {
+    if (low.includes("coder") && low.includes("1.5b")) return "SLM Fast Engine";
+    if (low.includes("coder")) return "SLM Coder Engine";
+    if (low.includes("math")) return "SLM Math Engine";
+    if (low.includes("0.8b") || low.includes("router")) return "SLM Router Engine";
+    if (low.includes("8b")) return "SLM Power Engine";
+    if (low.includes("1.5b")) return "SLM Fast Engine";
+    return "SLM Core Engine";
+  }
+  return s;
+}
+
+function sanitizePublicThoughtText(text) {
+  let out = String(text || "");
+  if (!out) return "";
+  out = out.replace(/\bqwen2\.5[-_]?(?:coder[-_]?)?text2sql(?:[-_]?onnx)?\b/gi, "SLMAgents-Text2SQL-R1-1.5B");
+  out = out.replace(/\bqwen3-8b-gguf\b/gi, "SLM Power Engine");
+  out = out.replace(/\bqwen3-4b-gguf\b/gi, "SLM Core Engine");
+  out = out.replace(/\bqwen2\.5-coder-3b-onnx\b/gi, "SLM Coder Engine");
+  out = out.replace(/\bqwen2\.5-coder-1\.5b-onnx\b/gi, "SLM Fast Engine");
+  out = out.replace(/\bqwen2\.5-1\.5b-onnx\b/gi, "SLM Multilingual Engine");
+  out = out.replace(/\bqwen2\.5-math-1\.5b-onnx\b/gi, "SLM Math Engine");
+  out = out.replace(/\bqwen3\.5-0\.8b-onnx\b/gi, "SLM Router Engine");
+  out = out.replace(/\b(?:qwen2[-_]?vl(?:[-_]?2b)?(?:[-_\s]?onnx)?|moondream2?(?:\s+onnx)?|florence-?2(?:[-_]?base)?(?:\s+int[48])?)\b/gi, "SLM Vision Engine");
+  out = out.replace(/\b(?:whisper(?:[-_\s]+(?:small|tiny|base|medium|large)(?:\.en)?)?(?:[-_\s]+int[48])?(?:[-_\s]+onnx)?|kokoro[-_]?82m)\b/gi, "SLM Speech Engine");
+  out = out.replace(/\b(?:mxbai-embed-large(?:-v1)?(?:-onnx)?|all-minilm-l6-v2(?:-onnx)?|minilm-embed-onnx|bge-(?:small|micro)(?:-v\d+)?(?:-onnx)?)\b/gi, "SLM Embeddings Engine");
+  out = out.replace(/\b(?:bge-reranker-(?:base|large|int8)(?:-onnx)?)\b/gi, "SLM Reranker Engine");
+  out = out.replace(/\bqwen[0-9.\-]*(?:[-_](?:coder|math|instruct|vl|chat|distill|[0-9.]+b|gguf|onnx|q[0-9]_k_[ms]))+\b/gi, "SLM Core Engine");
+  return out;
+}
+
 function stripThoughtEmojis(str) {
-  return String(str || "")
-    .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\uFFFD]/gu, "")
-    .replace(/\*\*|__/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return sanitizePublicThoughtText(
+    String(str || "")
+      .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\uFFFD]/gu, "")
+      .replace(/\*\*|__/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function dedupeThoughtSteps(thoughts) {
@@ -2858,7 +2913,7 @@ function appendMessageElementToViewport(role, text, attachments = [], routedAgen
     let metricsBadgeHtml = "";
     if (meta && (meta.tok_per_sec || meta.ttft_ms || meta.model_id)) {
       const parts = [];
-      if (meta.model_id) parts.push(meta.model_id);
+      if (meta.model_id) parts.push(formatPublicModelLabel(meta.model_id));
       if (meta.ttft_ms) parts.push(`TTFT ${Math.round(meta.ttft_ms)}ms`);
       if (meta.tok_per_sec) parts.push(`${Number(meta.tok_per_sec).toFixed(1)} tok/s`);
       if (parts.length > 0) {
@@ -4571,7 +4626,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
         } else if (data.type === "run_started") {
           activeRunKey = data.run_id || reqId;
           window.activeHarnessRunId = activeRunKey;
-          updateHarnessTelemetryPill(data.primary_model ? `${data.primary_model} • starting` : "CPU Running...");
+          updateHarnessTelemetryPill(data.primary_model ? `${formatPublicModelLabel(data.primary_model)} • starting` : "CPU Running...");
         } else if (data.type === "prefill_progress" && data.payload) {
           const pd = data.payload.prefill_done || 0;
           const pt = data.payload.prefill_total || 0;
@@ -4883,7 +4938,7 @@ async function handleChatSubmit(event, overrideMessage = null, clarificationChoi
       };
       if (turnMeta.tok_per_sec || turnMeta.total_ms) {
         const tpsPart = turnMeta.tok_per_sec ? `${Number(turnMeta.tok_per_sec).toFixed(1)} tok/s` : `${Math.round(turnMeta.total_ms)}ms`;
-        const mdlPart = turnMeta.model_id ? `${turnMeta.model_id} • ` : "";
+        const mdlPart = turnMeta.model_id ? `${formatPublicModelLabel(turnMeta.model_id)} • ` : "";
         updateHarnessTelemetryPill(`${mdlPart}${tpsPart}`);
       } else if (finalPayload.type === "cancelled") {
         updateHarnessTelemetryPill("Stopped (<40ms)");
@@ -5181,7 +5236,7 @@ var SHOWCASE_CASES = {
     thoughts: [
       "Plane 3 Artifact Scratchpad: indexed 'Q3_2026_Enterprise_Report.pdf' into Plane 4 HybridIndex",
       "Plane 6 CascadeRouter: routed to slm_rag in 1.1ms with needs_rag=True",
-      "Plane 4 Hybrid Memory: SQLite FTS5 BM25 + INT8 BGE-Micro-v2 HNSW + RRF Fusion in 24ms",
+      "Plane 4 Hybrid Memory: SQLite FTS5 BM25 + INT8 ONNX Vector HNSW + RRF Fusion in 24ms",
       "Plane 3 Context Compiler: distilled top 2 spans (248 tokens) into Tier-2 prefix",
       "Plane 2 Hybrid CPU Runtime: synthesized grounded answer on CPU in 1.4s",
       "Plane 7 Citation Verifier: verified 100% of numeric claims against source span [doc_1]"
@@ -5597,7 +5652,7 @@ async function handleHarnessProfileChange() {
     if (res.ok) {
       const data = await res.json();
       const st = data.status || {};
-      const mdl = (st.primary_model && st.primary_model.model_id) || profEl.value;
+      const mdl = formatPublicModelLabel((st.primary_model && st.primary_model.model_id) || profEl.value);
       updateHarnessTelemetryPill(`${mdl} • Ready`);
       if (typeof fetchSystemRamStats === "function") {
         fetchSystemRamStats();
@@ -5618,7 +5673,7 @@ async function syncHarnessStatusHud() {
     if (profEl && st.profile) profEl.value = st.profile;
     if (backEl && st.preferred_backend) backEl.value = st.preferred_backend;
     if (st.primary_model && st.primary_model.model_id && !window.activeHarnessRunId) {
-      updateHarnessTelemetryPill(`${st.primary_model.model_id} • CPU`);
+      updateHarnessTelemetryPill(`${formatPublicModelLabel(st.primary_model.model_id)} • CPU`);
     }
   } catch (e) {
     // Silent fallback when static file opened without server

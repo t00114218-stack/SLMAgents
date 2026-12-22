@@ -977,7 +977,7 @@ class TurnStateMachine:
                         rid,
                         session_id,
                         agent="slm_voice",
-                        message=f"Inspecting audio attachment '{doc_names}' (acoustic waveform, pitch F0 & Whisper ONNX STT)...",
+                        message=f"Inspecting audio attachment '{doc_names}' (acoustic waveform, pitch F0 & SLM Speech Engine STT)...",
                     )
                 elif first_kind == "video":
                     self.bus.emit(
@@ -985,7 +985,7 @@ class TurnStateMachine:
                         rid,
                         session_id,
                         agent="slm_vision_parser",
-                        message=f"Inspecting video attachment '{doc_names}' (keyframe OCR, scene lighting & Whisper audio track)...",
+                        message=f"Inspecting video attachment '{doc_names}' (keyframe OCR, scene lighting & SLM Speech Engine audio track)...",
                     )
                 else:
                     self.bus.emit(

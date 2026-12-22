@@ -228,7 +228,7 @@
             <tr>
               <td><strong>Plane 4</strong></td>
               <td><strong>4-Tier Cognitive Memory</strong> (<code>memory/</code>)</td>
-              <td>T1 <code>TurnBlackboard</code>, T2 SQLite Session Tree, T3 <code>HybridVectorFTS</code> (FTS5 BM25 + INT8 ONNX Embeddings + RRF + <code>bge-reranker-base</code>), T4 <code>ProceduralMemory</code> (<code>SLM.md</code>).</td>
+              <td>T1 <code>TurnBlackboard</code>, T2 SQLite Session Tree, T3 <code>HybridVectorFTS</code> (FTS5 BM25 + INT8 ONNX Embeddings + RRF + <code>SLM Reranker Engine</code>), T4 <code>ProceduralMemory</code> (<code>SLM.md</code>).</td>
             </tr>
             <tr>
               <td><strong>Plane 5</strong></td>
@@ -264,7 +264,7 @@
         </table>
 
         <h2>02 / The <code>&lt;35ms</code> 4-Stage Cascade Router &amp; Token-Trie Masking</h2>
-        <p>In <code>slm_harness/orchestrator/cascade_router.py</code>, our <strong>4-Stage Calibrated Cascade Router</strong> resolves over 90% of routing decisions across all 26 specialists in <strong>under 12 milliseconds</strong> on CPU (via MIME inspection, regex/AST signatures, and 1024-d INT8 ONNX embedding margins). When semantic margins are ambiguous, it invokes <code>qwen3.5-0.8b-onnx</code> constrained by <code>ONNXPrefixEnumMasker</code>, achieving <strong>267.56 tokens/sec on CPU</strong> with 0% label hallucination:</p>
+        <p>In <code>slm_harness/orchestrator/cascade_router.py</code>, our <strong>4-Stage Calibrated Cascade Router</strong> resolves over 90% of routing decisions across all 26 specialists in <strong>under 12 milliseconds</strong> on CPU (via MIME inspection, regex/AST signatures, and 1024-d INT8 ONNX embedding margins). When semantic margins are ambiguous, it invokes the <code>SLM Router Engine</code> (0.8B INT4 ONNX) constrained by <code>ONNXPrefixEnumMasker</code>, achieving <strong>267.56 tokens/sec on CPU</strong> with 0% label hallucination:</p>
 
         <pre><code>class ONNXPrefixEnumMasker:
     def mask_logits(self, logits: np.ndarray, generated_ids: Sequence[int]) -> np.ndarray:
@@ -295,7 +295,7 @@
           <tbody>
             <tr>
               <td><strong>Embeddings (1024-d)</strong></td>
-              <td><code>mxbai-embed-large</code></td>
+              <td><code>SLM Embeddings Engine</code></td>
               <td><code>onnx_embed</code></td>
               <td><code>0.03 ms</code> (warm)</td>
               <td><code>dim = 1024</code></td>
@@ -303,7 +303,7 @@
             </tr>
             <tr>
               <td><strong>Primary LLM + GBNF JSON</strong></td>
-              <td><code>qwen3-4b-gguf (Q4_K_M)</code></td>
+              <td><code>SLM Core Engine (Q4_K_M)</code></td>
               <td><code>gguf</code></td>
               <td><code>1143.0 ms</code> TTFT</td>
               <td><strong><code>24.57 tok/s</code></strong></td>
@@ -311,7 +311,7 @@
             </tr>
             <tr>
               <td><strong>ONNX Enum Trie Router</strong></td>
-              <td><code>qwen3.5-0.8b-onnx</code></td>
+              <td><code>SLM Router Engine (INT4)</code></td>
               <td><code>onnx (INT4)</code></td>
               <td><code>1249.0 ms</code> TTFT</td>
               <td><strong><code>267.56 tok/s</code></strong></td>
