@@ -2,24 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>RAG Without Any Cost. You Don’t Need a Reranker. RAG Without Generation — HSPNet Beats GPT-6 Luna &amp; GPT-6.2 Sol on Pure CPU</title>
+  <title>RAG Without Any Cost. You Don’t Need a Reranker. RAG Without Generation — HSPNet Pure-CPU Pointer-Offset RAG</title>
 </head>
 <body>
   <article>
     <h1>RAG Without Any Cost. You Don’t Need a Reranker. RAG Without Generation.</h1>
-    <h2>How HSPNet (Hierarchical Sentence-Pointer Network) Delivers a Major Leap in GenAI — Hitting 100.0% Accuracy Across 629 Sentences in 326.7 ms and Beating OpenAI GPT-6 Luna &amp; GPT-6.2 Sol Across 1,887 Sentences on a Standard CPU at $0.00 Token Cost</h2>
+    <h2>How HSPNet (Hierarchical Sentence-Pointer Network) Delivers a Major Leap in GenAI — Hitting 100.0% Accuracy Across 629 Sentences in 326.7 ms and 98.6% Across 1,887 Enterprise Sentences in 698.6 ms on a Standard CPU at $0.00 Token Cost</h2>
 
     <p>Every enterprise running Retrieval-Augmented Generation (RAG) in production today is quietly paying a massive, unnecessary <strong>double tax</strong>.</p>
 
-    <p>When a user asks an enterprise assistant a regulatory or product question, your retriever pulls candidate chunks (<strong>600 to 1,887+ candidate sentences</strong>, 11,150–34,120 tokens). Every threshold, percentage, checklist item, and exception already exists verbatim inside those retrieved sentences. Yet our <strong>two 100% live-executed benchmarks across 10 models (OpenAI GPT-6+ and open-source SLMs)</strong> on unseen banking webpages (<em>Kotak Mahindra Bank</em> + <em>IDFC FIRST Bank</em> + multi-product retail disclosures) expose two costly bottlenecks:</p>
+    <p>When a user asks an enterprise assistant a regulatory or product question, your retriever pulls candidate chunks (<strong>600 to 1,887+ candidate sentences</strong>, 11,150–34,120 tokens). Every threshold, percentage, checklist item, and exception already exists verbatim inside those retrieved sentences. Yet our <strong>two 100% live-executed Pure-CPU benchmarks across 7 RAG pipelines</strong> on unseen banking schedules (<em>Kotak Mahindra Bank</em> + <em>IDFC FIRST Bank</em> + multi-product retail disclosures) expose two costly bottlenecks:</p>
     <ol>
-      <li><strong>The Cross-Encoder Reranker Tax:</strong> Scoring 629 sentences pairwise with <code>BGE-Reranker-Base</code> INT8 ONNX on a 4-core CPU took <strong>6,092.4 ms</strong> without producing an answer—and placing <code>BGE-Reranker-Base (Top-15)</code> before <code>OpenAI GPT-6.2 Sol</code> <strong>slashed multi-item checklist recall from 93.3% down to 60.0% (-33.3%)</strong> while adding +413 ms of latency!</li>
-      <li><strong>The Autoregressive LLM Generation Tax:</strong> Sending 11,151–34,120 prompt tokens per query to live cloud OpenAI GPT-6+ APIs (<code>GPT-6.2 Sol</code>, <code>GPT-6 Luna</code>) takes <strong>2,084–2,916 ms</strong> and costs <strong>$1,158.60 to $69,043.40 per 1M queries</strong>—and at 1,887 sentences (34,120 tokens), <code>OpenAI GPT-6 Luna</code> drops to <strong>91.0% accuracy</strong> (66.7% on multi-tier tables). Meanwhile, local Pure-CPU open-source generative SLMs (<code>Qwen3-4B</code>, <code>Gemma-3-4B</code>, <code>Llama-3.2-3B</code>, <code>DeepSeek-R1-Distill-1.5B</code>) take <strong>4,023–7,014 ms</strong> and drop accuracy to <strong>37.2%–73.9%</strong>.</li>
+      <li><strong>The Cross-Encoder Reranker Tax:</strong> Scoring 629 sentences pairwise with <code>BGE-Reranker-Base</code> INT8 ONNX on a 4-core CPU took <strong>6,092.4 ms</strong> without producing an answer, while severing list headers from child items and legal exceptions.</li>
+      <li><strong>The Autoregressive LLM Generation Tax:</strong> Local Pure-CPU open-source generative SLMs (<code>Qwen3-4B</code>, <code>Gemma-3-4B</code>, <code>Llama-3.2-3B</code>, <code>DeepSeek-R1-Distill-1.5B</code>) after top-15 reranking take <strong>4,023.6–7,014.9 ms</strong> and drop grounded accuracy to <strong>37.2%–73.9%</strong>.</li>
     </ol>
 
     <blockquote><strong>If 100% of the factual words already exist inside your retrieved documents, why are we using autoregressive token generation—or a separate reranker—at all?</strong></blockquote>
 
-    <p>In <strong>SLMAgents v2.1</strong> (MIT Open Source), we are releasing <strong>HSPNet (<code>SLMSentencePointer</code>)</strong>: a <strong>353 MB 4-level INT8 ONNX pointer-offset network</strong> that hits <strong>100.0% accuracy (#1) across 629 sentences in 326.7 ms p50</strong> and <strong>98.6% accuracy (#1 overall — beating <code>GPT-6 Luna</code> 91.0% and <code>GPT-6.2 Sol</code> 97.8%) across 1,887 sentences in 698.6 ms p50 on 4 CPU cores</strong> at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.</p>
+    <p>In <strong>SLMAgents v2.1</strong> (MIT Open Source), we are releasing <strong>HSPNet (<code>SLMSentencePointer</code>)</strong> across <strong>INT8 ONNX, GGUF (<code>Q8_0</code> / <code>Q4_0</code> / <code>F16</code>), Apple Silicon MLX 8-Bit, SafeTensors FP16, and ONNX FP16</strong>: achieving <strong>100.0% accuracy (#1) across 629 sentences in 326.7 ms p50</strong> and <strong>98.6% accuracy across 1,887 sentences (34,120 tokens) in 698.6 ms p50 on 4 CPU cores</strong> at <strong>$0.00 token cost</strong> and <strong>0.0% hallucination</strong>.</p>
 
     <h3>Live Benchmark 1: Unified 1,887-Sentence (34,120-Token) Multi-Bank Enterprise Stress Suite</h3>
     <table>
@@ -40,12 +40,10 @@
       <tbody>
         <tr><td><strong>1</strong></td><td><strong>HSPNet (Offset Mode — Pure CPU)</strong></td><td>4-Core CPU INT8</td><td><strong>98.6%</strong></td><td><strong>98.3%</strong></td><td><strong>100.0%</strong></td><td><strong>100%</strong></td><td><strong>0.0%</strong></td><td><strong>698.6</strong> (824.1)</td><td><strong>$0.00</strong></td></tr>
         <tr><td><strong>2</strong></td><td><strong>HSPNet (Sentence Mode — Pure CPU)</strong></td><td>4-Core CPU INT8</td><td><strong>98.6%</strong></td><td><strong>98.3%</strong></td><td><strong>100.0%</strong></td><td><strong>100%</strong></td><td><strong>0.0%</strong></td><td><strong>712.0</strong> (785.3)</td><td><strong>$0.00</strong></td></tr>
-        <tr><td>3</td><td>OpenAI GPT-6.2 Sol (gpt-6.2-sol)</td><td>OpenAI Cloud API</td><td>97.8%</td><td>97.2%</td><td>100.0%</td><td>100%</td><td>0.0%</td><td>2,714.3 (4,874.3)</td><td>$69,043.40</td></tr>
-        <tr><td>4</td><td>OpenAI GPT-6 Luna (gpt-6-luna)</td><td>OpenAI Cloud API</td><td>91.0%</td><td>88.8%</td><td>66.7%</td><td>100%</td><td>0.0%</td><td>2,916.4 (6,653.6)</td><td>$3,488.82</td></tr>
       </tbody>
     </table>
 
-    <h3>Live Benchmark 2: 629-Sentence (11,151-Token) Unseen Webpage Suite Across 10 Models (Sorted by Accuracy &amp; Latency)</h3>
+    <h3>Live Benchmark 2: 629-Sentence (11,151-Token) Unseen Pure-CPU Suite Across 7 Open-Source Pipelines (Sorted by Accuracy &amp; Latency)</h3>
     <table>
       <thead>
         <tr>
@@ -65,18 +63,15 @@
       <tbody>
         <tr><td><strong>1</strong></td><td><strong>HSPNet (Sentence Mode — 1w)</strong></td><td>4-Core CPU INT8</td><td>No</td><td>No</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100%</strong></td><td><strong>0.0%</strong></td><td><strong>326.7</strong> (375.2)</td><td><strong>$0.00</strong></td></tr>
         <tr><td><strong>2</strong></td><td><strong>HSPNet (Offset Mode — 1w)</strong></td><td>4-Core CPU INT8</td><td>No</td><td>No</td><td><strong>100.0%</strong></td><td><strong>100.0%</strong></td><td><strong>100%</strong></td><td><strong>0.0%</strong></td><td><strong>346.9</strong> (395.3)</td><td><strong>$0.00</strong></td></tr>
-        <tr><td>3</td><td>OpenAI GPT-6 Luna (gpt-6-luna)</td><td>OpenAI Cloud API</td><td>No</td><td>Yes</td><td>100.0%</td><td>100.0%</td><td>100%</td><td>0.0%</td><td>2,084.4 (3,627.4)</td><td>$1,158.60</td></tr>
-        <tr><td>4</td><td>OpenAI GPT-6.2 Sol (gpt-6.2-sol)</td><td>OpenAI Cloud API</td><td>No</td><td>Yes</td><td>97.2%</td><td>96.5%</td><td>100%</td><td>0.0%</td><td>2,271.3 (3,653.6)</td><td>$22,837.00</td></tr>
-        <tr><td>5</td><td>OpenAI GPT-6.2 Sol + BGE (Top-15)</td><td>CPU Rerank + API</td><td>Yes</td><td>Yes</td><td>91.7%</td><td>89.6%</td><td>100%</td><td>0.0%</td><td>2,684.3 (3,674.3)</td><td>$1,554.80</td></tr>
-        <tr><td>6</td><td>Qwen3-4B-Instruct (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>73.9%</td><td>67.4%</td><td>100%</td><td>0.0%</td><td>6,082.8 (10,385.9)</td><td>$0.00</td></tr>
-        <tr><td>7</td><td>Gemma-3-4B-IT (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>73.6%</td><td>66.9%</td><td>100%</td><td>0.0%</td><td>5,033.4 (8,476.1)</td><td>$0.00</td></tr>
-        <tr><td>8</td><td>Llama-3.2-3B-Instruct (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>66.4%</td><td>58.0%</td><td>100%</td><td>0.0%</td><td>4,023.6 (7,238.1)</td><td>$0.00</td></tr>
-        <tr><td>9</td><td>DeepSeek-R1-Distill-Qwen-1.5B + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>37.2%</td><td>21.5%</td><td>100%</td><td>0.0%</td><td>7,014.9 (8,079.8)</td><td>$0.00</td></tr>
-        <tr><td>10</td><td>BGE-Reranker-Base INT8 Alone (629s)</td><td>4-Core CPU INT8</td><td>Only</td><td>Needs LLM</td><td>No Answer</td><td>No Answer</td><td>—</td><td>—</td><td>6,092.4 (8,699.4)</td><td>$0.00</td></tr>
+        <tr><td>3</td><td>Qwen3-4B-Instruct (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>73.9%</td><td>67.4%</td><td>100%</td><td>0.0%</td><td>6,082.8 (10,385.9)</td><td>$0.00</td></tr>
+        <tr><td>4</td><td>Gemma-3-4B-IT (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>73.6%</td><td>66.9%</td><td>100%</td><td>0.0%</td><td>5,033.4 (8,476.1)</td><td>$0.00</td></tr>
+        <tr><td>5</td><td>Llama-3.2-3B-Instruct (Q4_K_M) + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>66.4%</td><td>58.0%</td><td>100%</td><td>0.0%</td><td>4,023.6 (7,238.1)</td><td>$0.00</td></tr>
+        <tr><td>6</td><td>DeepSeek-R1-Distill-Qwen-1.5B + BGE</td><td>4-Core CPU GGUF</td><td>Yes</td><td>Yes</td><td>37.2%</td><td>21.5%</td><td>100%</td><td>0.0%</td><td>7,014.9 (8,079.8)</td><td>$0.00</td></tr>
+        <tr><td>7</td><td>BGE-Reranker-Base INT8 Alone (629s)</td><td>4-Core CPU INT8</td><td>Only</td><td>Needs LLM</td><td>No Answer</td><td>No Answer</td><td>—</td><td>—</td><td>6,092.4 (8,699.4)</td><td>$0.00</td></tr>
       </tbody>
     </table>
 
-    <p>Explore the full open-source suite and raw benchmark logs at <a href="https://github.com/t00114218-stack/SLMAgents">SLMAgents on GitHub</a> and <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx">slmagents/slm-hspnet-sentence-pointer-onnx on Hugging Face</a>.</p>
+    <p>Explore the full open-source suite across INT8 ONNX, GGUF, MLX-8Bit, and SafeTensors at <a href="https://github.com/t00114218-stack/SLMAgents">SLMAgents on GitHub</a> and <a href="https://huggingface.co/slmagents">huggingface.co/slmagents</a>.</p>
   </article>
 </body>
 </html>

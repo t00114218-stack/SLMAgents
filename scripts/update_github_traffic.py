@@ -56,14 +56,12 @@ PYPI_PACKAGES = [
 ]
 
 HF_AUTHOR = "slmagents"
-GITHUB_USERS_TO_SCAN = ["SuryaprakashCV", "t00114218-stack"]
+GITHUB_USERS_TO_SCAN = ["t00114218-stack", "SuryaprakashCV"]
 REMOTE_TRAFFIC_URLS = [
     "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json",
-    "https://raw.githubusercontent.com/SuryaprakashCV/SLMAgents/traffic-data/traffic_history.json",
 ]
 PUBLIC_RELEASE_REPOS = [
     "t00114218-stack/SLMAgents",
-    "SuryaprakashCV/SLMAgents",
 ]
 BASE_REPO_ABOUT = (
     "Run 27 autonomous local AI agents 100% offline on standard CPUs "
@@ -225,7 +223,7 @@ def render_markdown(data: Dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Daily unified download & Git clone refresh")
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "SuryaprakashCV/SLMAgents"))
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "t00114218-stack/SLMAgents"))
     parser.add_argument("--out-dir", default=".")
     args = parser.parse_args()
 

@@ -208,7 +208,7 @@ def fetch_vscode_marketplace_stats(
 
 
 def fetch_github_plugin_release_downloads(
-    repos: Sequence[str] = ("t00114218-stack/SLMAgents", "SuryaprakashCV/SLMAgents"),
+    repos: Sequence[str] = ("t00114218-stack/SLMAgents",),
     token: str = "",
     timeout: int = 8,
 ) -> Dict[str, Any]:
