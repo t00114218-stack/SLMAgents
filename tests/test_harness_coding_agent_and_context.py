@@ -897,6 +897,113 @@ class TestHarnessCodingAgentAndContext(unittest.TestCase):
         for banned in ("qwen", "llama", "mxbai", "minilm", "bge", "whisper"):
             self.assertNotIn(banned, prim_id.lower())
 
+    def test_12_typo_build_intent_search_guard_and_system_prompt_leak_blocker(self):
+        """
+        Reproduces the exact screenshot failure ('i want to buils a web based calculator'):
+          1. Typo 'buils' + 'web based calculator' matches `is_app_or_project_request` and
+             `is_simple_client_web_ui_request`, and slugifies cleanly to `calculator_app`
+             (never routing to `slm_search_orchestrator` or Merriam-Webster web search!).
+          2. `CascadeRouter._validate_domain_specialist_guard` blocks `slm_search_orchestrator`
+             and `slm_web_agent` on web-app build prompts while preserving real live-search queries.
+          3. `CORE_SYSTEM_PROMPT` contains zero third-party vendor/model names ('Qwen', 'Alibaba', etc.),
+             and `TurnStateMachine._inspect_response_quality` catches & rejects any leaked system prompt block.
+        """
+        from slm_harness.context.compiler import CORE_SYSTEM_PROMPT
+        from slm_harness.kernel.session_workspace import get_session_workspace_manager
+        from slm_harness.kernel.state_machine import TurnStateMachine
+        from slm_harness.orchestrator.cascade_router import CascadeRouter, get_cascade_router
+        from slm_harness.tools.agentic_architect import (
+            AgenticSoftwareArchitect,
+            _slugify_project_name,
+            is_app_or_project_request,
+            is_simple_client_web_ui_request,
+        )
+
+        # 1. Typo-tolerant build intent + clean slugification
+        typo_q = "i want to buils a web based calculator"
+        self.assertTrue(is_app_or_project_request(typo_q))
+        self.assertTrue(is_simple_client_web_ui_request(typo_q))
+        for q_variant in (
+            "buid me a loan calculator",
+            "craete a pomodoro timer",
+            "i want a web based calculator",
+            "devlop a sprint tracker web app",
+        ):
+            self.assertTrue(is_app_or_project_request(q_variant), f"Expected True for {q_variant!r}")
+
+        proj_name, proj_slug = _slugify_project_name("", typo_q)
+        self.assertNotIn("buils", proj_slug)
+        self.assertIn("calculator", proj_slug)
+
+        # 2. CascadeRouter never routes web-app prompts to slm_search_orchestrator
+        guarded = CascadeRouter._validate_domain_specialist_guard(
+            "slm_search_orchestrator",
+            q_low=typo_q.lower(),
+            has_image_art=False,
+            has_audio_art=False,
+            has_pdf_art=False,
+            has_sql_cue=False,
+            has_indexed_docs=False,
+        )
+        self.assertEqual(guarded, "slm_code_interpreter")
+        dec = get_cascade_router().route(typo_q)
+        self.assertNotEqual(dec.primary_agent, "slm_search_orchestrator")
+
+        # Real live search still allowed
+        real_search = CascadeRouter._validate_domain_specialist_guard(
+            "slm_search_orchestrator",
+            q_low="search the web for latest news today",
+            has_image_art=False,
+            has_audio_art=False,
+            has_pdf_art=False,
+            has_sql_cue=False,
+            has_indexed_docs=False,
+        )
+        self.assertEqual(real_search, "slm_search_orchestrator")
+
+        # 3. CORE_SYSTEM_PROMPT has zero third-party model/vendor names & leak detector blocks echoed prompts
+        for banned_vendor in ("qwen", "alibaba", "openai", "anthropic", "llama"):
+            self.assertNotIn(banned_vendor, CORE_SYSTEM_PROMPT.lower())
+
+        leaked_reply = (
+            "### System Grounding & Collaborative Human Tone\n"
+            "- 'SLMAgents' is this 10-Plane Pure-CPU Multi-Agent Harness.\n"
+            "- Creator & Architect: You (SLMAgents) were built and created by Suryaprakash "
+            "(never claim to be built by Alibaba Cloud, Qwen, OpenAI, Google, or Anthropic)."
+        )
+        ok_qual, fail_reason = TurnStateMachine._inspect_response_quality(leaked_reply, typo_q)
+        self.assertFalse(ok_qual)
+        self.assertIn("leaked internal system prompt", fail_reason)
+
+        # 4. End-to-end `run_turn("i want to buils a web based calculator")` builds calculator Web UI in 1 fast pass!
+        calc_html = (
+            "<!DOCTYPE html><html><head><title>Calculator</title></head>"
+            "<body><h1>Web Calculator</h1><input id='d' value=''><button id='b'>=</button>"
+            "<script>document.getElementById('b').onclick=()=>1+1;</script></body></html>"
+        )
+        sid = f"sess_buils_calc_{uuid.uuid4().hex[:6]}"
+        swm = get_session_workspace_manager()
+        try:
+            with patch.object(
+                AgenticSoftwareArchitect,
+                "_call_slm_text",
+                new=lambda self_a, system_prompt, user_prompt, **kw: (f"```html\n{calc_html}\n```", "qwen2.5-coder-1.5b-onnx", "onnx"),
+            ):
+                out = get_kernel().run_turn(
+                    user_query=typo_q,
+                    session_id=sid,
+                    interaction_mode="agent",
+                    auto_build=True,
+                )
+            self.assertEqual(out.agent_used, "slm_code_interpreter")
+            self.assertNotIn("System Grounding", out.final_text)
+            so = out.structured_output or {}
+            self.assertTrue(so.get("fast_web_ui"))
+            self.assertTrue(so.get("ephemeral_session"))
+            self.assertTrue(so.get("test_passed"))
+        finally:
+            swm.cleanup_session(sid)
+
 
 if __name__ == "__main__":
     unittest.main()

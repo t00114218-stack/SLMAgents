@@ -17,7 +17,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
-from ..config import HarnessConfig, get_config
+from ..config import HarnessConfig, get_config, public_model_label
 from ..context.artifacts import ArtifactEntry, get_artifact_store
 from ..context.compiler import (
     FILE_EXPORT_PROMPT_ADDON,
@@ -1220,22 +1220,31 @@ class TurnStateMachine:
                 )
                 run_web = False
             else:
+                _is_app_or_ui_build_q = bool(
+                    is_app_or_project_request(user_query)
+                    or re.search(
+                        r"\b(?:web[\s\-]*based|web\s*app|webapp|web\s+ui|calculator|timer|converter|html|css|javascript)\b",
+                        q_lower,
+                    )
+                )
                 run_web = (
                     not _is_skill_only
                     and not _is_fast_export_turn
                     and not _is_concierge_pre
+                    and not _is_app_or_ui_build_q
                     and not detect_machine_control_intent(user_query)
                     and not extract_video_or_media_url(user_query)
                     and route_dec.primary_agent != "slm_math"
                     and (
-                        explicit_live_url_or_web
+                        bool(web_search)
+                        or explicit_live_url_or_web
                         or route_dec.primary_agent in ("slm_web_agent", "slm_web_scraper", "slm_search_orchestrator")
                         or (
                             effort != "low"
                             and not is_hosted_2vcpu
                             and should_run_web_search(
                                 user_query,
-                                explicit_web_search=False,
+                                explicit_web_search=bool(web_search),
                                 has_attached_docs=bool(artifacts),
                             )
                         )
@@ -1473,14 +1482,6 @@ class TurnStateMachine:
                 q_low_sys,
             ):
                 extra_sys = f"{extra_sys}\n\n{FILE_EXPORT_PROMPT_ADDON}".strip()
-
-            # Brand & Entity Grounding + Concise Human Engineering Partner Style
-            extra_sys = (
-                f"{extra_sys}\n\n"
-                "### System Grounding & Collaborative Partner Tone\n"
-                "- 'SLMAgents' (also written 'slmagents', 'slm agents', 'SLM-Agents', or 'slm_harness') is this local CPU Multi-Agent Harness created by Suryaprakash. Never misspell it as 'SlimeMinds'.\n"
-                "- Answer directly, accurately, and concisely like a senior human coding partner. Remember context from earlier turns and focus strictly on what the user asked."
-            ).strip()
 
             # Strictly Opt-In Personalization Context (ONLY injected on Desktop App when user has explicitly granted consent)
             try:
@@ -1912,7 +1913,7 @@ class TurnStateMachine:
                             rid,
                             session_id,
                             agent=route_dec.primary_agent,
-                            message=f"Compiled context window ({compiled.estimated_tokens:,} tokens) — running local CPU synthesis on {target_spec.model_id} (reasoning={effort})...",
+                            message=f"Compiled context window ({compiled.estimated_tokens:,} tokens) — running local CPU synthesis on {public_model_label(target_spec.model_id)} (reasoning={effort})...",
                         )
 
                         wants_reasoning = bool(
@@ -1948,7 +1949,7 @@ class TurnStateMachine:
                     rid,
                     session_id,
                     agent=route_dec.primary_agent,
-                    message=f"Running verified {route_dec.primary_agent} ({target_spec.model_id}, reasoning={effort}) with Plane-7 sandbox & self-review verifier...",
+                    message=f"Running verified {route_dec.primary_agent} ({public_model_label(target_spec.model_id)}, reasoning={effort}) with Plane-7 sandbox & self-review verifier...",
                 )
                 with tracer.span(rid, f"verified:{route_dec.primary_agent}", "verifier", parent_id=root_span.span_id) as v_span:
                     env = get_subagent_runner().run_specialist_verified(
@@ -2350,6 +2351,15 @@ class TurnStateMachine:
                             message=f"Local CPU prefill complete ({round(ch.ttft_ms)}ms) — streaming structured response...",
                         )
                     pieces.append(ch.text)
+                    if len(pieces) <= 32:
+                        early_head = "".join(pieces).lower()
+                        if (
+                            "system grounding &" in early_head
+                            or "collaborative human tone" in early_head
+                            or "collaborative partner tone" in early_head
+                            or "core principles:\n1. identity:" in early_head
+                        ):
+                            break
                     self.bus.emit(
                         EventType.TOKEN_DELTA,
                         run_id,
@@ -2948,6 +2958,18 @@ class TurnStateMachine:
         if "zero-template" not in q_low_clean and "zero-template software engineering" in low_text:
             return False, "leaked internal methodology lecture instead of answering the user's request"
 
+        # 8b. Detect leaked internal system prompt blocks / echoed instructions
+        if re.search(
+            r"system\s+grounding\s*&|collaborative\s+(?:human|partner)\s+tone|"
+            r"never\s+misspell(?:\s+or\s+rename)?\s+slmagents|"
+            r"creator\s*&\s*architect:\s*you\s*\(slmagents\)|"
+            r"never\s+claim\s+(?:to\s+be\s+built\s+by\s+)?alibaba\s+cloud|"
+            r"core\s+principles:\s*\n\s*1\.\s*identity:",
+            stripped,
+            re.IGNORECASE,
+        ):
+            return False, "leaked internal system prompt instead of answering the user's request"
+
         # 9. Detect overly brief / truncated stub responses or degenerate repetition on substantive queries
         is_valid_json_obj = stripped.startswith("{") and stripped.endswith("}")
         if not is_valid_json_obj and len(stripped) < 65 and len(q_clean.split()) >= 4:
@@ -3019,6 +3041,30 @@ class TurnStateMachine:
 
         if "creator identity" in reason:
             return self._build_creator_identity_response(), True
+
+        if "leaked internal system prompt" in reason:
+            try:
+                clean_msgs = [
+                    {
+                        "role": "system",
+                        "content": "Answer the user's request directly, helpfully, and concisely. Provide working code or a direct explanation.",
+                    },
+                    {"role": "user", "content": q_clean},
+                ]
+                res_clean = get_runtime().generate(
+                    role=route_dec.model_role or "primary",
+                    reasoning_effort=reasoning_effort,
+                    messages=clean_msgs,
+                    max_tokens=1024,
+                    temperature=0.15,
+                    cancel_token=cancel_token,
+                )
+                rep_txt = clean_export_content(res_clean.text or "").strip()
+                ok_rep, _ = self._inspect_response_quality(rep_txt, q_clean)
+                if ok_rep:
+                    return rep_txt, True
+            except Exception:
+                pass
 
         if "personalization" in reason:
             try:

@@ -633,6 +633,36 @@ class CascadeRouter:
             r"\b(?:scrape|scraper|scraping|html|dom|xpath|css\s+selector|beautifulsoup)\b", q_low
         ):
             return "direct_assistant"
+        if agent == "slm_web_agent" and not (
+            "http://" in q_low
+            or "https://" in q_low
+            or re.search(
+                r"\b(?:playwright|selenium|headless\s+browser|automate\s+browser|browser\s+workflow|navigate\s+to|visit\s+(?:the\s+)?(?:url|site|page)|click\s+(?:the\s+)?button\s+on)\b",
+                q_low,
+            )
+        ):
+            if re.search(r"\b(?:web[\s\-]*based|web\s*app|webapp|web\s+ui|website|calculator|html|css|javascript|app|project)\b", q_low):
+                return "slm_code_interpreter"
+            return "direct_assistant"
+        if agent == "slm_search_orchestrator":
+            is_web_app_build = bool(
+                re.search(
+                    r"\b(?:web[\s\-]*based|web\s*app|webapp|web\s+application|web\s+ui|build|buils|buid|biuld|create|craete|make|develop|calculator|timer|converter|dashboard|tracker)\b",
+                    q_low,
+                )
+            )
+            has_explicit_live_search = bool(
+                "http://" in q_low
+                or "https://" in q_low
+                or re.search(
+                    r"\b(?:search\s+(?:the\s+)?(?:web|internet|online)|web\s+search|look\s+up\s+online|research\s+online|"
+                    r"latest\s+news|breaking\s+news|current\s+(?:news|price|weather|events)|today'?s\s+news|"
+                    r"stock\s+price|exchange\s+rate|live\s+score|who\s+won|duckduckgo|google\s+search)\b",
+                    q_low,
+                )
+            )
+            if not has_explicit_live_search:
+                return "slm_code_interpreter" if is_web_app_build else "direct_assistant"
         return agent
 
     def _select_mode(

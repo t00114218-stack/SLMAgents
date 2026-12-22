@@ -92,16 +92,27 @@ from .file_exporter import _downloads_root
 # Intent & Lifecycle Reply Classifiers
 # ---------------------------------------------------------------------------
 
+_BUILD_ACTION_VERB_PAT = (
+    r"(?:build|buils|buil|buid|biuld|buikd|bulid|buiid|bild|"
+    r"create|craete|creat|cretae|creae|"
+    r"develop|devlop|develp|devleop|"
+    r"architect|implement|scaffold|construct|"
+    r"make|mkae|maek|design|desgin|desing|engineer)"
+)
+
 _APP_OR_PROJECT_BUILD_RE = re.compile(
-    r"\b(?:build|create|develop|architect|implement|scaffold|construct|make|design|engineer)\b"
-    r".*\b(?:website|web\s*app|webapp|web\s+application|application|app|platform|dashboard|portal|"
+    rf"\b{_BUILD_ACTION_VERB_PAT}\b"
+    r".*\b(?:website|web[\s\-]*based|web\s*app|webapp|web\s+application|web\s+ui|application|app|platform|dashboard|portal|"
     r"test\s+suite|testing\s+studio|test\s+studio|autotest|studio|workbench|playground|microservice|"
     r"service|backend|frontend|fullstack|full[\s\-]*stack|system|project|tool|cli|tracker|calculator|"
     r"manager|organizer|board|kanban|game|editor|analyzer|scanner|inspector|monitor|scheduler|bot|api|"
     r"timer|stopwatch|pomodoro|converter|generator|planner|notes|notepad|notebook|journal|todo|"
     r"checklist|calendar|portfolio|blog|store|shop|ecommerce|crm|chat|messenger|viewer|quiz|flashcards|"
     r"habit|workout|fitness|budget|expense|invoice|booking|weather|recipe|gallery|landing\s+page|wiki|clone)\b"
-    r"|\b(?:build|create|make)\s+(?:me\s+)?something\s+(?:that|to|for)\b",
+    rf"|\b{_BUILD_ACTION_VERB_PAT}\s+(?:me\s+)?something\s+(?:that|to|for)\b"
+    r"|\b(?:i\s+(?:want|need)|i'?d\s+like|looking\s+for)\s+(?:to\s+[a-z]{3,8}\s+)?(?:a|an|one)\s+"
+    r"(?:web[\s\-]*based|web|interactive|online|local|simple|custom)\s+"
+    r"(?:calculator|converter|timer|stopwatch|pomodoro|app|application|website|tool|dashboard|tracker|game|editor|quiz|planner|studio|portal)\b",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -124,10 +135,10 @@ _FULL_MULTI_FILE_APP_CUE_RE = re.compile(
 _EXPLICIT_NEW_APP_BUILD_RE = re.compile(
     r"^\s*(?:/(?:plan|goal|agent|low|medium|high|fast|deep|boost)\s+)*"
     r"(?:(?:please|can\s+you|could\s+you|help\s+me|i\s+want\s+(?:you\s+)?to|i'?d\s+like\s+(?:you\s+)?to|let'?s)\s+)*"
-    r"(?:build|create|develop|architect|scaffold|construct|make|design|engineer)\s+"
-    r"(?:me\s+)?(?:a\s+|an\s+|brand[\s\-]*new\s+|a\s+new\s+|an?\s+brand[\s\-]*new\s+)"
-    r".*\b(?:website|web\s*app|webapp|web\s+application|application|app|platform|portal|"
-    r"microservice|fullstack|full[\s\-]*stack|system|project|game|cli|bot|studio|workbench|playground)\b",
+    rf"{_BUILD_ACTION_VERB_PAT}\s+"
+    r"(?:me\s+)?(?:a\s+|an\s+|one\s+|brand[\s\-]*new\s+|a\s+new\s+|an?\s+brand[\s\-]*new\s+)"
+    r".*\b(?:website|web[\s\-]*based|web\s*app|webapp|web\s+application|web\s+ui|application|app|platform|portal|"
+    r"microservice|fullstack|full[\s\-]*stack|system|project|game|cli|bot|studio|workbench|playground|calculator|converter|timer)\b",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -818,7 +829,9 @@ def _slugify_project_name(name: str, fallback_query: str = "") -> Tuple[str, str
     raw = (name or "").strip().strip("\"'`")
     if not raw:
         stop = {
-            "i", "want", "to", "build", "create", "develop", "make", "a", "an", "the",
+            "i", "want", "need", "to", "build", "buils", "buil", "buid", "biuld", "bulid", "bild",
+            "create", "craete", "creat", "cretae", "develop", "devlop", "develp", "make", "mkae", "maek",
+            "design", "desgin", "a", "an", "one", "the", "based", "ui",
             "for", "which", "that", "and", "or", "with", "in", "on", "of", "can", "you",
             "please", "app", "application", "web", "website", "project", "system",
         }
