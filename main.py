@@ -3644,6 +3644,13 @@ async def get_realtime_download_stats(refresh: bool = False):
         github_releases = 0
         github_30d = _GITHUB_FALLBACK_DOWNLOADS
         github_24h = 0
+        github_repos: List[Dict[str, Any]] = [
+            {"repo": "SuryaprakashCV/SLMAgents", "clones": 65, "releases": 0, "total": 65},
+            {"repo": "SuryaprakashCV/SLM---Orchestrator", "clones": 12, "releases": 0, "total": 12},
+            {"repo": "SuryaprakashCV/SLM-RAG", "clones": 12, "releases": 0, "total": 12},
+            {"repo": "t00114218-stack/SLMAgents", "clones": 11, "releases": 0, "total": 11},
+            {"repo": "t00114218-stack/SLMAgentsPortal", "clones": 3, "releases": 0, "total": 3},
+        ]
         github_live = False
         try:
             gh_hist = _fetch_json_url(
@@ -3659,8 +3666,9 @@ async def get_realtime_download_stats(refresh: bool = False):
                     github_clones = g_clones
                     github_releases = g_rels
                     github_live = True
-                # Compute exact 30d & 24h GitHub clone velocity from daily map when available
+                # Compute exact 30d & 24h GitHub clone velocity and per-repo breakdown
                 rdc = gh_hist.get("repo_daily_clones")
+                rrd = gh_hist.get("repo_release_downloads") or {}
                 if isinstance(rdc, dict) and rdc:
                     import datetime as _dt
                     today_u = _dt.datetime.now(_dt.timezone.utc).date()
@@ -3676,6 +3684,16 @@ async def get_realtime_download_stats(refresh: bool = False):
                         for dm in rdc.values() if isinstance(dm, dict)
                         for d_str, row in dm.items() if str(d_str) >= c24
                     )
+                    parsed_repos = []
+                    for r_name in sorted(set(list(rdc.keys()) + list(rrd.keys()))):
+                        dm = rdc.get(r_name) if isinstance(rdc.get(r_name), dict) else {}
+                        rc = sum(int((row or {}).get("count", 0)) for row in dm.values())
+                        rr = int(rrd.get(r_name) or 0)
+                        if rc + rr > 0:
+                            parsed_repos.append({"repo": r_name, "clones": rc, "releases": rr, "total": rc + rr})
+                    if parsed_repos:
+                        parsed_repos.sort(key=lambda x: (-x["total"], x["repo"]))
+                        github_repos = parsed_repos
         except Exception:
             pass
 
@@ -3712,6 +3730,7 @@ async def get_realtime_download_stats(refresh: bool = False):
                 "release_downloads": github_releases,
                 "downloads_30d": github_30d,
                 "downloads_24h": github_24h,
+                "repos": github_repos,
             },
             "ecosystem_total_with_mirrors": unified_total,
             "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total,

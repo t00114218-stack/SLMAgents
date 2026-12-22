@@ -300,6 +300,17 @@
                 </div>
                 <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
+
+              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+                <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                  <div>
+                    <strong style="font-size: 0.95rem; color: var(--text-primary);">🐙 GitHub Clones &amp; Releases (<code>git clone</code>)</strong>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-gh-total">103</span> cumulative Git clones &amp; release downloads</div>
+                  </div>
+                  <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View GitHub &rarr;</a>
+                </div>
+                <div id="eco-gh-list" style="padding: 0.5rem 1.15rem;"></div>
+              </div>
             </div>
 
             <!-- Releases & Research Papers Spotlight Row -->
@@ -1596,6 +1607,13 @@ print(answer)</code></pre>
       githubTotal: 103,
       github30d: 103,
       github24h: 0,
+      githubRepos: [
+        { repo: 'SuryaprakashCV/SLMAgents', clones: 65, releases: 0, total: 65 },
+        { repo: 'SuryaprakashCV/SLM---Orchestrator', clones: 12, releases: 0, total: 12 },
+        { repo: 'SuryaprakashCV/SLM-RAG', clones: 12, releases: 0, total: 12 },
+        { repo: 't00114218-stack/SLMAgents', clones: 11, releases: 0, total: 11 },
+        { repo: 't00114218-stack/SLMAgentsPortal', clones: 3, releases: 0, total: 3 }
+      ],
       pypi: [
         { name: 'slm-orchestrator', day: 82, week: 103, month: 116, with_mirrors: 2809, without_mirrors: 686 },
         { name: 'slm-rag', day: 85, week: 106, month: 134, with_mirrors: 2720, without_mirrors: 722 },
@@ -1726,6 +1744,25 @@ print(answer)</code></pre>
           '</div>';
         }).join('');
       }
+
+      var ghTotalEl = document.getElementById('eco-gh-total');
+      if (ghTotalEl) ghTotalEl.textContent = fmtNum(githubTotal);
+      var ghList = document.getElementById('eco-gh-list');
+      if (ghList) {
+        var repos = Array.isArray(ECO_STATE.githubRepos) ? ECO_STATE.githubRepos : [];
+        ghList.innerHTML = repos.map(function(r) {
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9;">' +
+            '<div style="min-width:0;">' +
+              '<a href="https://github.com/' + r.repo + '" target="_blank" style="font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + r.repo + '</a>' +
+              '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">clones: ' + fmtNum(r.clones) + ' · releases: ' + fmtNum(r.releases) + '</div>' +
+            '</div>' +
+            '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
+              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(r.total) + '</div>' +
+              '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
     }
 
     function loadEcosystemDownloads(forceRefresh) {
@@ -1752,6 +1789,7 @@ print(answer)</code></pre>
             ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
             if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
             if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
+            if (Array.isArray(data.github.repos) && data.github.repos.length) ECO_STATE.githubRepos = data.github.repos;
             ECO_STATE.githubLive = Boolean(data.github.live);
           }
           renderEcosystemDownloads();
@@ -1776,6 +1814,16 @@ print(answer)</code></pre>
               if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
                 ECO_STATE.githubTotal = Number(hist.totals.github_total);
                 ECO_STATE.githubLive = true;
+              }
+              if (hist && hist.repo_daily_clones && typeof hist.repo_daily_clones === 'object') {
+                var rrd = hist.repo_release_downloads || {};
+                var parsedRepos = Object.keys(hist.repo_daily_clones).map(function(rn) {
+                  var dm = hist.repo_daily_clones[rn] || {};
+                  var c = Object.keys(dm).reduce(function(acc, d) { return acc + Number((dm[d] && dm[d].count) || 0); }, 0);
+                  var rel = Number(rrd[rn] || 0);
+                  return { repo: rn, clones: c, releases: rel, total: c + rel };
+                }).filter(function(x) { return x.total > 0; }).sort(function(a, b) { return b.total - a.total; });
+                if (parsedRepos.length) ECO_STATE.githubRepos = parsedRepos;
               }
               renderEcosystemDownloads();
             })
