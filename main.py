@@ -3572,7 +3572,7 @@ _PYPI_FALLBACK_BASELINE = {
     "slm-embeddings": {"day": 103, "week": 103, "month": 103, "with_mirrors": 330, "without_mirrors": 103},
     "slm-math": {"day": 97, "week": 97, "month": 97, "with_mirrors": 338, "without_mirrors": 97},
 }
-_GITHUB_FALLBACK_DOWNLOADS = 112
+_GITHUB_FALLBACK_DOWNLOADS = 103
 
 
 def _fetch_json_url(url: str, timeout: int = 8) -> Any:
@@ -3649,8 +3649,9 @@ async def get_realtime_download_stats(refresh: bool = False):
                 gt = int(gh_hist["totals"].get("github_total") or (
                     int(gh_hist["totals"].get("total_clones", 0)) + int(gh_hist["totals"].get("release_downloads", 0))
                 ))
-                github_total = max(_GITHUB_FALLBACK_DOWNLOADS, gt)
-                github_live = True
+                if gt > 0:
+                    github_total = gt
+                    github_live = True
         except Exception:
             pass
 

@@ -237,10 +237,10 @@
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads &middot; Daily Refresh</div>
-                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,283</div>
+                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,274</div>
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,727 last 30d &middot; +958 last 24h &middot; Daily refresh</div>
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,729 last 30d &middot; +958 last 24h &middot; Daily refresh</div>
                 <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">Downloads across PyPI, Hugging Face &amp; GitHub</div>
               </div>
             </div>
@@ -1593,7 +1593,7 @@ print(answer)</code></pre>
       pypiLive: false,
       hfLive: false,
       githubLive: false,
-      githubTotal: 112,
+      githubTotal: 103,
       pypi: [
         { name: 'slm-orchestrator', day: 82, week: 103, month: 116, with_mirrors: 2809, without_mirrors: 686 },
         { name: 'slm-rag', day: 85, week: 106, month: 134, with_mirrors: 2720, without_mirrors: 722 },
@@ -1745,7 +1745,7 @@ print(answer)</code></pre>
             ECO_STATE.hfLive = Boolean(data.huggingface.live);
           }
           if (data && data.github && typeof data.github.total_downloads === 'number') {
-            ECO_STATE.githubTotal = Math.max(112, Number(data.github.total_downloads || 0));
+            ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
             ECO_STATE.githubLive = Boolean(data.github.live);
           }
           renderEcosystemDownloads();
@@ -1768,7 +1768,7 @@ print(answer)</code></pre>
                 ECO_STATE.hfLive = true;
               }
               if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
-                ECO_STATE.githubTotal = Math.max(112, Number(hist.totals.github_total));
+                ECO_STATE.githubTotal = Number(hist.totals.github_total);
                 ECO_STATE.githubLive = true;
               }
               renderEcosystemDownloads();

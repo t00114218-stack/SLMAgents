@@ -57,6 +57,12 @@ BASE_REPO_ABOUT = (
 )
 
 
+def is_slm_repo(full_name: str) -> bool:
+    """Keep strictly SLMAgents / SLM ecosystem repositories (exclude unrelated repos like clearnlp or GATE plugins)."""
+    repo_short = str(full_name or "").split("/")[-1].lower()
+    return "slm" in repo_short
+
+
 def http_get_json(url: str, headers: Optional[Dict[str, str]] = None, timeout: int = 20) -> Any:
     req_headers = {"User-Agent": "SLMAgents-Daily-Downloads-Tracker/2.1"}
     if headers:
@@ -236,10 +242,17 @@ def main() -> int:
     hf_all_time = sum(int(m["downloads_all_time"]) for m in hf_models)
     hf_30d = sum(int(m["downloads_30d"]) for m in hf_models)
 
-    # 3. Cumulative GitHub Clones + Release Asset Downloads
-    repo_daily_clones: Dict[str, Dict[str, Dict[str, int]]] = dict(history.get("repo_daily_clones") or {})
+    # 3. Cumulative GitHub Clones + Release Asset Downloads (strictly SLM-related repos only)
+    repo_daily_clones: Dict[str, Dict[str, Dict[str, int]]] = {
+        rn: dm for rn, dm in (history.get("repo_daily_clones") or {}).items() if is_slm_repo(rn)
+    }
     # Migrate legacy single-repo `daily_clones` if present
-    if history.get("daily_clones") and history.get("repo") and history["repo"] not in repo_daily_clones:
+    if (
+        history.get("daily_clones")
+        and history.get("repo")
+        and is_slm_repo(history["repo"])
+        and history["repo"] not in repo_daily_clones
+    ):
         repo_daily_clones[history["repo"]] = merge_daily_dict({}, history["daily_clones"])
 
     # Merge cumulative traffic-data from both primary & mirror repos if reachable
@@ -249,26 +262,28 @@ def main() -> int:
             if isinstance(remote_hist, dict):
                 if isinstance(remote_hist.get("repo_daily_clones"), dict):
                     for r_name, d_map in remote_hist["repo_daily_clones"].items():
-                        if isinstance(d_map, dict):
+                        if is_slm_repo(r_name) and isinstance(d_map, dict):
                             repo_daily_clones[r_name] = merge_daily_dict(
                                 repo_daily_clones.get(r_name) or {}, d_map
                             )
                 if remote_hist.get("daily_clones"):
                     up_repo = str(remote_hist.get("repo") or "t00114218-stack/SLMAgents")
-                    repo_daily_clones[up_repo] = merge_daily_dict(
-                        repo_daily_clones.get(up_repo) or {}, remote_hist["daily_clones"]
-                    )
+                    if is_slm_repo(up_repo):
+                        repo_daily_clones[up_repo] = merge_daily_dict(
+                            repo_daily_clones.get(up_repo) or {}, remote_hist["daily_clones"]
+                        )
         except Exception:
             pass
 
-    candidate_repos = set(PUBLIC_RELEASE_REPOS)
-    candidate_repos.add(args.repo)
+    candidate_repos = {r for r in PUBLIC_RELEASE_REPOS if is_slm_repo(r)}
+    if is_slm_repo(args.repo):
+        candidate_repos.add(args.repo)
     for owner in GITHUB_USERS_TO_SCAN:
         try:
             repos_resp = gh_get(f"/users/{owner}/repos?per_page=100", token=token)
             for r in repos_resp or []:
                 fn = r.get("full_name")
-                if fn:
+                if fn and is_slm_repo(str(fn)):
                     candidate_repos.add(str(fn))
         except Exception:
             pass
@@ -285,8 +300,10 @@ def main() -> int:
                 # Token may belong to the other GitHub account; try next token or keep stored history
                 pass
 
-    # Fetch release asset download counts across all candidate repos
-    repo_release_downloads: Dict[str, int] = dict(history.get("repo_release_downloads") or {})
+    # Fetch release asset download counts across all SLM candidate repos
+    repo_release_downloads: Dict[str, int] = {
+        rn: int(v) for rn, v in (history.get("repo_release_downloads") or {}).items() if is_slm_repo(rn)
+    }
     for repo_name in sorted(candidate_repos):
         try:
             rels = gh_get(f"/repos/{repo_name}/releases?per_page=100", token=token)
