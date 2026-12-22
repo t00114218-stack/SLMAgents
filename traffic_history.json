@@ -2,12 +2,12 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-22T12:13:54Z",
+  "updated_at": "2026-12-22T14:39:46Z",
   "totals": {
-    "unified_total_downloads": 13731,
-    "recent_30d_downloads": 2185,
+    "unified_total_downloads": 13741,
+    "recent_30d_downloads": 2195,
     "recent_7d_downloads": 1041,
-    "recent_24h_downloads": 1192,
+    "recent_24h_downloads": 1202,
     "total_clones": 285,
     "total_unique_cloners_sum": 124,
     "release_downloads": 0,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 707,
     "huggingface_30d": 688,
     "ide_plugins_total": 3,
-    "website_installers_total": 52,
+    "website_installers_total": 62,
     "stars": 5,
     "forks": 2,
     "watchers": 4
@@ -32,7 +32,7 @@
         "month": 116,
         "with_mirrors": 2809,
         "without_mirrors": 686,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-rag",
@@ -41,7 +41,7 @@
         "month": 134,
         "with_mirrors": 2720,
         "without_mirrors": 722,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-summarizer",
@@ -50,7 +50,7 @@
         "month": 97,
         "with_mirrors": 1382,
         "without_mirrors": 355,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-cli-agent",
@@ -59,7 +59,7 @@
         "month": 119,
         "with_mirrors": 1200,
         "without_mirrors": 353,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-document-parser",
@@ -68,7 +68,7 @@
         "month": 105,
         "with_mirrors": 1117,
         "without_mirrors": 294,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-code-interpreter",
@@ -77,7 +77,7 @@
         "month": 90,
         "with_mirrors": 1072,
         "without_mirrors": 268,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-db-migration",
@@ -86,7 +86,7 @@
         "month": 102,
         "with_mirrors": 1074,
         "without_mirrors": 273,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-sentence-pointer",
@@ -95,7 +95,7 @@
         "month": 95,
         "with_mirrors": 313,
         "without_mirrors": 95,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-text-to-sql",
@@ -104,7 +104,7 @@
         "month": 102,
         "with_mirrors": 329,
         "without_mirrors": 102,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-embeddings",
@@ -113,7 +113,7 @@
         "month": 103,
         "with_mirrors": 330,
         "without_mirrors": 103,
-        "live": false
+        "live": true
       },
       {
         "name": "slm-math",
@@ -122,7 +122,7 @@
         "month": 97,
         "with_mirrors": 338,
         "without_mirrors": 97,
-        "live": false
+        "live": true
       }
     ]
   },
@@ -141,7 +141,7 @@
         "downloads_30d": 139,
         "downloads_all_time": 139,
         "likes": 0,
-        "lastModified": "2026-12-21T10:17:26.000Z"
+        "lastModified": "2026-12-22T12:18:24.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B",
@@ -169,28 +169,28 @@
         "downloads_30d": 33,
         "downloads_all_time": 33,
         "likes": 0,
-        "lastModified": "2026-12-22T04:22:22.000Z"
+        "lastModified": "2026-12-22T12:18:22.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer",
         "downloads_30d": 26,
         "downloads_all_time": 26,
         "likes": 0,
-        "lastModified": "2026-12-21T10:17:24.000Z"
+        "lastModified": "2026-12-22T12:18:17.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx-fp16",
         "downloads_30d": 4,
         "downloads_all_time": 4,
         "likes": 0,
-        "lastModified": "2026-12-22T04:22:21.000Z"
+        "lastModified": "2026-12-22T12:18:21.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
         "downloads_30d": 3,
         "downloads_all_time": 3,
         "likes": 0,
-        "lastModified": "2026-12-22T04:22:20.000Z"
+        "lastModified": "2026-12-22T12:18:19.000Z"
       }
     ]
   },
@@ -238,22 +238,25 @@
   "website_installers": {
     "live": true,
     "instance_id": "",
-    "updated_at": "2026-12-22T12:13:52Z",
-    "total_downloads": 52,
-    "downloads_30d": 52,
-    "downloads_24h": 52,
-    "macos_installer": 1,
-    "windows_installer": 0,
-    "linux_installer": 1,
-    "agent_installers": 50,
-    "agent_macos": 18,
-    "agent_windows": 20,
-    "agent_linux": 12,
+    "updated_at": "2026-12-22T14:39:45Z",
+    "total_downloads": 62,
+    "downloads_30d": 62,
+    "downloads_24h": 62,
+    "macos_installer": 3,
+    "windows_installer": 2,
+    "linux_installer": 2,
+    "agent_installers": 55,
+    "agent_macos": 20,
+    "agent_windows": 22,
+    "agent_linux": 13,
     "by_agent": {
+      "orchestrator": 4,
+      "rag": 4,
       "code_interpreter": 3,
       "meeting_summarizer": 3,
       "search_orchestrator": 3,
       "security_audit": 3,
+      "sql": 3,
       "summarizer": 3,
       "web_scraper": 3,
       "cli": 2,
@@ -263,10 +266,7 @@
       "git_repo_manager": 2,
       "math_agent": 2,
       "memory_manager": 2,
-      "orchestrator": 2,
       "pdf_chat": 2,
-      "rag": 2,
-      "sql": 2,
       "task_planner": 2,
       "translation_hub": 2,
       "vision_parser": 2,
@@ -276,10 +276,11 @@
       "voice_agent": 1
     },
     "by_page": {
-      "direct": 52
+      "direct": 52,
+      "index.html": 10
     },
     "daily": {
-      "2026-12-22": 52
+      "2026-12-22": 62
     },
     "sessions": {
       "14a0ec25111b": {
@@ -321,6 +322,47 @@
         "daily": {
           "2026-12-22": 52
         }
+      },
+      "96dd6f43aeae": {
+        "macos_installer": 0,
+        "windows_installer": 0,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 0,
+        "by_agent": {},
+        "by_page": {},
+        "daily": {}
+      },
+      "b7f0b2ad8d56": {
+        "macos_installer": 2,
+        "windows_installer": 2,
+        "linux_installer": 1,
+        "agent_macos": 2,
+        "agent_windows": 2,
+        "agent_linux": 1,
+        "by_agent": {
+          "orchestrator": 2,
+          "rag": 2,
+          "sql": 1
+        },
+        "by_page": {
+          "index.html": 10
+        },
+        "daily": {
+          "2026-12-22": 10
+        }
+      },
+      "d8d4714a14ee": {
+        "macos_installer": 0,
+        "windows_installer": 0,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 0,
+        "by_agent": {},
+        "by_page": {},
+        "daily": {}
       }
     },
     "channels": [
@@ -328,28 +370,28 @@
         "id": "macos-installer",
         "name": "macOS Standalone Installer",
         "slug": ".dmg / .command \u00b7 Apple Silicon & Intel",
-        "downloads": 1,
+        "downloads": 3,
         "url": "#os-installers"
       },
       {
         "id": "windows-installer",
         "name": "Windows 10 / 11 Setup",
         "slug": ".exe \u00b7 64-bit Portable Runtime",
-        "downloads": 0,
+        "downloads": 2,
         "url": "#os-installers"
       },
       {
         "id": "linux-installer",
         "name": "Linux Standalone AppImage",
         "slug": ".AppImage \u00b7 Ubuntu / Debian / Fedora",
-        "downloads": 1,
+        "downloads": 2,
         "url": "#os-installers"
       },
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (18) \u00b7 Win (20) \u00b7 Linux (12)",
-        "downloads": 50,
+        "slug": "macOS (20) \u00b7 Win (22) \u00b7 Linux (13)",
+        "downloads": 55,
         "url": "#os-installers"
       }
     ]
