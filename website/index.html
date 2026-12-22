@@ -237,10 +237,10 @@
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
                 <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
-                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,274</div>
+                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,307</div>
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,731 last 30d &middot; +958 last 24h</div>
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,761 last 30d &middot; +988 last 24h</div>
               </div>
             </div>
 
@@ -304,7 +304,7 @@
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🐙 GitHub Clones &amp; Releases (<code>git clone</code>)</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-gh-total">103</span> cumulative Git clones &amp; release downloads</div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-gh-total">133</span> cumulative Git clones &amp; release downloads</div>
                   </div>
                   <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View GitHub &rarr;</a>
                 </div>
@@ -1652,15 +1652,11 @@ print(answer)</code></pre>
       pypiLive: false,
       hfLive: false,
       githubLive: false,
-      githubTotal: 103,
-      github30d: 103,
+      githubTotal: 133,
+      github30d: 133,
       github24h: 0,
       githubRepos: [
-        { repo: 'SuryaprakashCV/SLMAgents', clones: 65, releases: 0, total: 65 },
-        { repo: 'SuryaprakashCV/SLM---Orchestrator', clones: 12, releases: 0, total: 12 },
-        { repo: 'SuryaprakashCV/SLM-RAG', clones: 12, releases: 0, total: 12 },
-        { repo: 't00114218-stack/SLMAgents', clones: 11, releases: 0, total: 11 },
-        { repo: 't00114218-stack/SLMAgentsPortal', clones: 3, releases: 0, total: 3 }
+        { repo: 't00114218-stack/SLMAgents', clones: 133, releases: 0, total: 133 }
       ],
       idePluginsLive: false,
       idePluginsTotal: 0,
@@ -1900,7 +1896,11 @@ print(answer)</code></pre>
             ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
             if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
             if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
-            if (Array.isArray(data.github.repos) && data.github.repos.length) ECO_STATE.githubRepos = data.github.repos;
+            var gClones = typeof data.github.total_clones === 'number' ? Number(data.github.total_clones) : ECO_STATE.githubTotal;
+            var gRels = typeof data.github.release_downloads === 'number' ? Number(data.github.release_downloads) : 0;
+            ECO_STATE.githubRepos = [
+              { repo: 't00114218-stack/SLMAgents', clones: gClones, releases: gRels, total: ECO_STATE.githubTotal }
+            ];
             ECO_STATE.githubLive = Boolean(data.github.live);
           }
           if (data && data.ide_plugins && typeof data.ide_plugins.total_downloads === 'number') {
@@ -1938,6 +1938,11 @@ print(answer)</code></pre>
               }
               if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
                 ECO_STATE.githubTotal = Number(hist.totals.github_total);
+                var histClones = typeof hist.totals.total_clones === 'number' ? Number(hist.totals.total_clones) : ECO_STATE.githubTotal;
+                var histRels = typeof hist.totals.release_downloads === 'number' ? Number(hist.totals.release_downloads) : 0;
+                ECO_STATE.githubRepos = [
+                  { repo: 't00114218-stack/SLMAgents', clones: histClones, releases: histRels, total: ECO_STATE.githubTotal }
+                ];
                 ECO_STATE.githubLive = true;
               }
               if (hist && hist.ide_plugins && typeof hist.ide_plugins.total_downloads === 'number') {
@@ -1955,16 +1960,6 @@ print(answer)</code></pre>
                   ECO_STATE.webInstallersChannels = hist.website_installers.channels;
                 }
                 ECO_STATE.webInstallersLive = true;
-              }
-              if (hist && hist.repo_daily_clones && typeof hist.repo_daily_clones === 'object') {
-                var rrd = hist.repo_release_downloads || {};
-                var parsedRepos = Object.keys(hist.repo_daily_clones).map(function(rn) {
-                  var dm = hist.repo_daily_clones[rn] || {};
-                  var c = Object.keys(dm).reduce(function(acc, d) { return acc + Number((dm[d] && dm[d].count) || 0); }, 0);
-                  var rel = Number(rrd[rn] || 0);
-                  return { repo: rn, clones: c, releases: rel, total: c + rel };
-                }).filter(function(x) { return x.total > 0; }).sort(function(a, b) { return b.total - a.total; });
-                if (parsedRepos.length) ECO_STATE.githubRepos = parsedRepos;
               }
               renderEcosystemDownloads();
             })
