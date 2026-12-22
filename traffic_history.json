@@ -2,22 +2,22 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-22T10:21:01Z",
+  "updated_at": "2026-12-22T12:13:54Z",
   "totals": {
-    "unified_total_downloads": 13307,
-    "recent_30d_downloads": 1761,
+    "unified_total_downloads": 13731,
+    "recent_30d_downloads": 2185,
     "recent_7d_downloads": 1041,
-    "recent_24h_downloads": 988,
-    "total_clones": 133,
-    "total_unique_cloners_sum": 73,
+    "recent_24h_downloads": 1192,
+    "total_clones": 285,
+    "total_unique_cloners_sum": 124,
     "release_downloads": 0,
-    "github_total": 133,
+    "github_total": 285,
     "pypi_with_mirrors": 12684,
     "pypi_without_mirrors": 3348,
-    "huggingface_all_time": 487,
-    "huggingface_30d": 468,
+    "huggingface_all_time": 707,
+    "huggingface_30d": 688,
     "ide_plugins_total": 3,
-    "website_installers_total": 0,
+    "website_installers_total": 52,
     "stars": 5,
     "forks": 2,
     "watchers": 4
@@ -32,7 +32,7 @@
         "month": 116,
         "with_mirrors": 2809,
         "without_mirrors": 686,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-rag",
@@ -41,7 +41,7 @@
         "month": 134,
         "with_mirrors": 2720,
         "without_mirrors": 722,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-summarizer",
@@ -50,7 +50,7 @@
         "month": 97,
         "with_mirrors": 1382,
         "without_mirrors": 355,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-cli-agent",
@@ -59,7 +59,7 @@
         "month": 119,
         "with_mirrors": 1200,
         "without_mirrors": 353,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-document-parser",
@@ -68,7 +68,7 @@
         "month": 105,
         "with_mirrors": 1117,
         "without_mirrors": 294,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-code-interpreter",
@@ -77,7 +77,7 @@
         "month": 90,
         "with_mirrors": 1072,
         "without_mirrors": 268,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-db-migration",
@@ -86,7 +86,7 @@
         "month": 102,
         "with_mirrors": 1074,
         "without_mirrors": 273,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-sentence-pointer",
@@ -95,7 +95,7 @@
         "month": 95,
         "with_mirrors": 313,
         "without_mirrors": 95,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-text-to-sql",
@@ -104,7 +104,7 @@
         "month": 102,
         "with_mirrors": 329,
         "without_mirrors": 102,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-embeddings",
@@ -113,7 +113,7 @@
         "month": 103,
         "with_mirrors": 330,
         "without_mirrors": 103,
-        "live": true
+        "live": false
       },
       {
         "name": "slm-math",
@@ -122,7 +122,7 @@
         "month": 97,
         "with_mirrors": 338,
         "without_mirrors": 97,
-        "live": true
+        "live": false
       }
     ]
   },
@@ -131,66 +131,66 @@
     "models": [
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF",
-        "downloads_30d": 349,
-        "downloads_all_time": 349,
+        "downloads_30d": 351,
+        "downloads_all_time": 351,
         "likes": 0,
         "lastModified": "2026-12-18T15:25:09.000Z"
       },
       {
+        "id": "slmagents/slm-hspnet-sentence-pointer-gguf",
+        "downloads_30d": 139,
+        "downloads_all_time": 139,
+        "likes": 0,
+        "lastModified": "2026-12-21T10:17:26.000Z"
+      },
+      {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B",
-        "downloads_30d": 54,
-        "downloads_all_time": 54,
+        "downloads_30d": 58,
+        "downloads_all_time": 58,
         "likes": 0,
         "lastModified": "2026-12-18T15:25:07.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
-        "downloads_30d": 30,
-        "downloads_all_time": 49,
+        "downloads_30d": 36,
+        "downloads_all_time": 55,
         "likes": 0,
         "lastModified": "2026-12-18T15:25:12.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit",
-        "downloads_30d": 35,
-        "downloads_all_time": 35,
+        "downloads_30d": 38,
+        "downloads_all_time": 38,
         "likes": 0,
         "lastModified": "2026-12-18T15:25:11.000Z"
       },
       {
-        "id": "slmagents/slm-hspnet-sentence-pointer",
-        "downloads_30d": 0,
-        "downloads_all_time": 0,
-        "likes": 0,
-        "lastModified": "2026-12-21T10:17:24.000Z"
-      },
-      {
-        "id": "slmagents/slm-hspnet-sentence-pointer-gguf",
-        "downloads_30d": 0,
-        "downloads_all_time": 0,
-        "likes": 0,
-        "lastModified": "2026-12-21T10:17:26.000Z"
-      },
-      {
         "id": "slmagents/slm-hspnet-sentence-pointer-mlx-8bit",
-        "downloads_30d": 0,
-        "downloads_all_time": 0,
+        "downloads_30d": 33,
+        "downloads_all_time": 33,
         "likes": 0,
         "lastModified": "2026-12-22T04:22:22.000Z"
       },
       {
-        "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
-        "downloads_30d": 0,
-        "downloads_all_time": 0,
+        "id": "slmagents/slm-hspnet-sentence-pointer",
+        "downloads_30d": 26,
+        "downloads_all_time": 26,
         "likes": 0,
-        "lastModified": "2026-12-22T04:22:20.000Z"
+        "lastModified": "2026-12-21T10:17:24.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx-fp16",
-        "downloads_30d": 0,
-        "downloads_all_time": 0,
+        "downloads_30d": 4,
+        "downloads_all_time": 4,
         "likes": 0,
         "lastModified": "2026-12-22T04:22:21.000Z"
+      },
+      {
+        "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
+        "downloads_30d": 3,
+        "downloads_all_time": 3,
+        "likes": 0,
+        "lastModified": "2026-12-22T04:22:20.000Z"
       }
     ]
   },
@@ -236,29 +236,99 @@
     ]
   },
   "website_installers": {
-    "live": false,
+    "live": true,
     "instance_id": "",
-    "updated_at": "2026-12-22T10:20:59Z",
-    "total_downloads": 0,
-    "downloads_30d": 0,
-    "downloads_24h": 0,
-    "macos_installer": 0,
+    "updated_at": "2026-12-22T12:13:52Z",
+    "total_downloads": 52,
+    "downloads_30d": 52,
+    "downloads_24h": 52,
+    "macos_installer": 1,
     "windows_installer": 0,
-    "linux_installer": 0,
-    "agent_installers": 0,
-    "agent_macos": 0,
-    "agent_windows": 0,
-    "agent_linux": 0,
-    "by_agent": {},
-    "by_page": {},
-    "daily": {},
-    "sessions": {},
+    "linux_installer": 1,
+    "agent_installers": 50,
+    "agent_macos": 18,
+    "agent_windows": 20,
+    "agent_linux": 12,
+    "by_agent": {
+      "code_interpreter": 3,
+      "meeting_summarizer": 3,
+      "search_orchestrator": 3,
+      "security_audit": 3,
+      "summarizer": 3,
+      "web_scraper": 3,
+      "cli": 2,
+      "data_analyst": 2,
+      "database_migrator": 2,
+      "document_parser": 2,
+      "git_repo_manager": 2,
+      "math_agent": 2,
+      "memory_manager": 2,
+      "orchestrator": 2,
+      "pdf_chat": 2,
+      "rag": 2,
+      "sql": 2,
+      "task_planner": 2,
+      "translation_hub": 2,
+      "vision_parser": 2,
+      "email_assistant": 1,
+      "embeddings_server": 1,
+      "pkb_agent": 1,
+      "voice_agent": 1
+    },
+    "by_page": {
+      "direct": 52
+    },
+    "daily": {
+      "2026-12-22": 52
+    },
+    "sessions": {
+      "14a0ec25111b": {
+        "macos_installer": 1,
+        "windows_installer": 0,
+        "linux_installer": 1,
+        "agent_macos": 18,
+        "agent_windows": 20,
+        "agent_linux": 12,
+        "by_agent": {
+          "cli": 2,
+          "code_interpreter": 3,
+          "data_analyst": 2,
+          "database_migrator": 2,
+          "document_parser": 2,
+          "email_assistant": 1,
+          "embeddings_server": 1,
+          "git_repo_manager": 2,
+          "math_agent": 2,
+          "meeting_summarizer": 3,
+          "memory_manager": 2,
+          "orchestrator": 2,
+          "pdf_chat": 2,
+          "pkb_agent": 1,
+          "rag": 2,
+          "search_orchestrator": 3,
+          "security_audit": 3,
+          "sql": 2,
+          "summarizer": 3,
+          "task_planner": 2,
+          "translation_hub": 2,
+          "vision_parser": 2,
+          "voice_agent": 1,
+          "web_scraper": 3
+        },
+        "by_page": {
+          "direct": 52
+        },
+        "daily": {
+          "2026-12-22": 52
+        }
+      }
+    },
     "channels": [
       {
         "id": "macos-installer",
         "name": "macOS Standalone Installer",
         "slug": ".dmg / .command \u00b7 Apple Silicon & Intel",
-        "downloads": 0,
+        "downloads": 1,
         "url": "#os-installers"
       },
       {
@@ -272,144 +342,28 @@
         "id": "linux-installer",
         "name": "Linux Standalone AppImage",
         "slug": ".AppImage \u00b7 Ubuntu / Debian / Fedora",
-        "downloads": 0,
+        "downloads": 1,
         "url": "#os-installers"
       },
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (0) \u00b7 Win (0) \u00b7 Linux (0)",
-        "downloads": 0,
+        "slug": "macOS (18) \u00b7 Win (20) \u00b7 Linux (12)",
+        "downloads": 50,
         "url": "#os-installers"
       }
     ]
   },
-  "repo_daily_clones": {
-    "t00114218-stack/SLMAgents": {
-      "2026-12-06": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-07": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-11": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 3,
-        "uniques": 3
-      },
-      "2026-12-14": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-15": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-16": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-20": {
-        "count": 0,
-        "uniques": 0
-      }
-    },
-    "SuryaprakashCV/SLM---Orchestrator": {
-      "2026-12-07": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-08": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-09": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-10": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-11": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-12": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-13": {
-        "count": 6,
-        "uniques": 4
-      },
-      "2026-12-14": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-15": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-16": {
-        "count": 2,
-        "uniques": 2
-      },
-      "2026-12-17": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-18": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-19": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-20": {
-        "count": 1,
-        "uniques": 1
-      },
-      "2026-12-21": {
-        "count": 3,
-        "uniques": 1
-      }
-    },
-    "SuryaprakashCV/SLM-RAG": {
+  "github_repos": [
+    {
+      "repo": "t00114218-stack/SLMAgents",
+      "clones": 285,
+      "releases": 0,
+      "total": 285
+    }
+  ],
+  "source_daily_clones": {
+    "src_0a132410089a": {
       "2026-12-07": {
         "count": 0,
         "uniques": 0
@@ -471,7 +425,131 @@
         "uniques": 2
       }
     },
-    "SuryaprakashCV/SLMAgents": {
+    "src_1a26637c5cd9": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-21": {
+        "count": 1,
+        "uniques": 1
+      }
+    },
+    "src_5398d13c20bc": {
+      "2026-12-07": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 6,
+        "uniques": 4
+      },
+      "2026-12-14": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-21": {
+        "count": 3,
+        "uniques": 1
+      }
+    },
+    "src_85adc2d0ee6c": {
       "2026-12-07": {
         "count": 0,
         "uniques": 0
@@ -533,7 +611,11 @@
         "uniques": 5
       }
     },
-    "t00114218-stack/SLMAgentsPortal": {
+    "src_ce18019ff1b7": {
+      "2026-12-06": {
+        "count": 1,
+        "uniques": 1
+      },
       "2026-12-07": {
         "count": 0,
         "uniques": 0
@@ -543,8 +625,8 @@
         "uniques": 0
       },
       "2026-12-09": {
-        "count": 1,
-        "uniques": 1
+        "count": 0,
+        "uniques": 0
       },
       "2026-12-10": {
         "count": 0,
@@ -559,20 +641,20 @@
         "uniques": 0
       },
       "2026-12-13": {
-        "count": 0,
-        "uniques": 0
+        "count": 3,
+        "uniques": 3
       },
       "2026-12-14": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-15": {
-        "count": 0,
-        "uniques": 0
-      },
-      "2026-12-16": {
         "count": 2,
         "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-16": {
+        "count": 1,
+        "uniques": 1
       },
       "2026-12-17": {
         "count": 0,
@@ -583,27 +665,31 @@
         "uniques": 0
       },
       "2026-12-19": {
-        "count": 0,
-        "uniques": 0
+        "count": 2,
+        "uniques": 2
       },
       "2026-12-20": {
         "count": 0,
         "uniques": 0
+      },
+      "2026-12-21": {
+        "count": 151,
+        "uniques": 50
       }
     }
   },
-  "repo_release_downloads": {
-    "SuryaprakashCV/SLM---Orchestrator": 0,
-    "SuryaprakashCV/SLM-RAG": 0,
-    "SuryaprakashCV/SLMAgents": 0,
-    "t00114218-stack/SLMAgents": 0,
-    "t00114218-stack/SLMAgentsPortal": 0
+  "source_release_downloads": {
+    "src_0a132410089a": 0,
+    "src_1a26637c5cd9": 0,
+    "src_5398d13c20bc": 0,
+    "src_85adc2d0ee6c": 0,
+    "src_ce18019ff1b7": 0
   },
-  "repo_plugin_release_downloads": {
-    "SuryaprakashCV/SLM---Orchestrator": 0,
-    "SuryaprakashCV/SLM-RAG": 0,
-    "SuryaprakashCV/SLMAgents": 0,
-    "t00114218-stack/SLMAgents": 0,
-    "t00114218-stack/SLMAgentsPortal": 0
+  "source_plugin_release_downloads": {
+    "src_0a132410089a": 0,
+    "src_1a26637c5cd9": 0,
+    "src_5398d13c20bc": 0,
+    "src_85adc2d0ee6c": 0,
+    "src_ce18019ff1b7": 0
   }
 }
