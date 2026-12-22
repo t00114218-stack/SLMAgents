@@ -6783,6 +6783,9 @@ window.installAndOpenMacApp = async function installAndOpenMacApp(btn) {
     const data = await res.json();
     if (data.status === "ok") {
       btn.textContent = "✓ Opened in /Applications";
+      if (typeof window.loadEcosystemDownloads === "function") {
+        setTimeout(() => window.loadEcosystemDownloads(false), 350);
+      }
     } else {
       btn.textContent = "Use Download .dmg";
     }

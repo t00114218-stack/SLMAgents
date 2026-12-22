@@ -11,7 +11,7 @@ github_repo: t00114218-stack/SLMAgents
 
 # SLMAgents — Autonomous Local AI Agents on Standard CPUs
 
-[![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=3600&url=https%3A%2F%2Fraw.githubusercontent.com%2Ft00114218-stack%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
+[![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Ft00114218-stack%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Pure CPU](https://img.shields.io/badge/Hardware-Pure%20CPU%20(0%20GPU)-09090b?style=flat-square)](#pure-cpu-ram-profiles)

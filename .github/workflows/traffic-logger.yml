@@ -1,9 +1,9 @@
-name: Daily Ecosystem Downloads & Git Clones Refresh
+name: Real-Time & Hourly Ecosystem Downloads Sync
 
 on:
   schedule:
-    # Refreshes every day at 00:15 UTC across PyPI, Hugging Face, Git Clones & Releases
-    - cron: "15 0 * * *"
+    # Hourly catch-up sync across PyPI, Hugging Face, Git Clones/Releases & Website Installers
+    - cron: "15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,7 @@ jobs:
         env:
           TRAFFIC_PAT: ${{ secrets.TRAFFIC_PAT }}
           SURYAPRAKASH_PAT: ${{ secrets.SURYAPRAKASH_PAT }}
+          SLM_TELEMETRY_HF_TOKEN: ${{ secrets.SLM_TELEMETRY_HF_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |

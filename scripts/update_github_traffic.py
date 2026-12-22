@@ -394,8 +394,22 @@ def main() -> int:
     ide_plugins_24h = int(ide_plugin_stats.get("downloads_24h") or 0)
 
     # 5. Direct Website OS & Individual Agent Installer Downloads (`www.slmagents.ai`)
+    # Pull persisted website installer ledger from private HF dataset store if token is available
+    hf_tel_tok = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or os.environ.get("HF_TOKEN") or "").strip()
+    prev_web_stats = history.get("website_installers") if isinstance(history.get("website_installers"), dict) else {}
+    if hf_tel_tok:
+        try:
+            hf_ds_url = "https://huggingface.co/datasets/slmagents/slm-website-telemetry/resolve/main/website_installer_downloads.json"
+            hf_ds_payload = http_get_json(hf_ds_url, headers={"Authorization": f"Bearer {hf_tel_tok}"}, timeout=10)
+            if isinstance(hf_ds_payload, dict) and isinstance(hf_ds_payload.get("sessions"), dict):
+                from slm_harness.telemetry.website_installer_stats import merge_session_ledgers
+                prev_web_stats = dict(prev_web_stats)
+                prev_web_stats["sessions"] = merge_session_ledgers(prev_web_stats.get("sessions"), hf_ds_payload["sessions"])
+        except Exception:
+            pass
+
     website_installer_stats = collect_website_installer_download_stats(
-        prev_stats=history.get("website_installers") if isinstance(history.get("website_installers"), dict) else None,
+        prev_stats=prev_web_stats,
         include_local=False,
         fetch_remote_portal=True,
     )
@@ -507,6 +521,26 @@ def main() -> int:
     json_path.write_text(json.dumps(output_data, indent=2) + "\n", encoding="utf-8")
     badge_path.write_text(json.dumps(badge_payload, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(render_markdown(output_data), encoding="utf-8")
+
+    if token:
+        about_text = f"📥 {unified_total:,} Downloads · {BASE_REPO_ABOUT}"
+        try:
+            body = json.dumps({"description": about_text}).encode("utf-8")
+            req = urllib.request.Request(
+                f"https://api.github.com/repos/{CANONICAL_GITHUB_REPO}",
+                data=body,
+                method="PATCH",
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": "SLMAgents-Daily-Downloads-Tracker/2.1",
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15):
+                pass
+        except Exception:
+            pass
 
     print(f"Refreshed unified downloads ({now_iso}): total={unified_total:,}")
     return 0

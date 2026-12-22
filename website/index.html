@@ -1808,12 +1808,29 @@ print(answer)</code></pre>
       var pypiCountEl = document.getElementById('eco-pypi-count');
       var badge = document.getElementById('eco-live-badge');
 
-      if (kpiTotal) kpiTotal.textContent = fmtNum(unifiedTotal);
+      var prevRenderedTotal = Number(ECO_STATE._lastRenderedTotal || 0);
+      if (kpiTotal) {
+        kpiTotal.textContent = fmtNum(unifiedTotal);
+        if (prevRenderedTotal > 0 && unifiedTotal > prevRenderedTotal) {
+          kpiTotal.style.transition = 'color 0.25s ease, transform 0.25s ease';
+          kpiTotal.style.color = '#059669';
+          kpiTotal.style.transform = 'scale(1.035)';
+          setTimeout(function() {
+            kpiTotal.style.color = '#064e3b';
+            kpiTotal.style.transform = 'scale(1)';
+          }, 900);
+        }
+      }
+      ECO_STATE._lastRenderedTotal = unifiedTotal;
       if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d + ide30d + web30d) + ' last 30d · +' + fmtNum(pypiDay + github24h + ide24h + web24h) + ' last 24h';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
-        if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive) {
+        if (ECO_STATE.sseConnected) {
+          badge.textContent = '● REAL-TIME LIVE';
+          badge.style.background = '#ecfdf5';
+          badge.style.color = '#047857';
+        } else if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive || ECO_STATE.webInstallersLive) {
           badge.textContent = '● LIVE';
           badge.style.background = '#ecfdf5';
           badge.style.color = '#047857';
@@ -1924,6 +1941,44 @@ print(answer)</code></pre>
       }
     }
 
+    function applyRealtimeStatsPayload(data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.pypi && Array.isArray(data.pypi.packages) && data.pypi.packages.length) {
+        ECO_STATE.pypi = data.pypi.packages;
+        ECO_STATE.pypiLive = Boolean(data.pypi.live);
+      }
+      if (data.huggingface && Array.isArray(data.huggingface.models) && data.huggingface.models.length) {
+        ECO_STATE.hf = data.huggingface.models;
+        ECO_STATE.hfLive = Boolean(data.huggingface.live);
+      }
+      if (data.github && typeof data.github.total_downloads === 'number') {
+        ECO_STATE.githubTotal = Math.max(Number(ECO_STATE.githubTotal || 0), Number(data.github.total_downloads || 0));
+        if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
+        if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
+        var gClones = typeof data.github.total_clones === 'number' ? Number(data.github.total_clones) : ECO_STATE.githubTotal;
+        var gRels = typeof data.github.release_downloads === 'number' ? Number(data.github.release_downloads) : 0;
+        ECO_STATE.githubRepos = [
+          { repo: 't00114218-stack/SLMAgents', clones: gClones, releases: gRels, total: ECO_STATE.githubTotal }
+        ];
+        ECO_STATE.githubLive = Boolean(data.github.live);
+      }
+      if (data.ide_plugins && typeof data.ide_plugins.total_downloads === 'number') {
+        ECO_STATE.idePluginsTotal = Math.max(Number(ECO_STATE.idePluginsTotal || 0), Number(data.ide_plugins.total_downloads || 0));
+        if (typeof data.ide_plugins.downloads_30d === 'number') ECO_STATE.idePlugins30d = Number(data.ide_plugins.downloads_30d);
+        if (typeof data.ide_plugins.downloads_24h === 'number') ECO_STATE.idePlugins24h = Number(data.ide_plugins.downloads_24h);
+        if (Array.isArray(data.ide_plugins.channels) && data.ide_plugins.channels.length) ECO_STATE.idePluginsChannels = data.ide_plugins.channels;
+        ECO_STATE.idePluginsLive = Boolean(data.ide_plugins.live);
+      }
+      if (data.website_installers && typeof data.website_installers.total_downloads === 'number') {
+        ECO_STATE.webInstallersTotal = Math.max(Number(ECO_STATE.webInstallersTotal || 0), Number(data.website_installers.total_downloads || 0));
+        if (typeof data.website_installers.downloads_30d === 'number') ECO_STATE.webInstallers30d = Number(data.website_installers.downloads_30d);
+        if (typeof data.website_installers.downloads_24h === 'number') ECO_STATE.webInstallers24h = Number(data.website_installers.downloads_24h);
+        if (Array.isArray(data.website_installers.channels) && data.website_installers.channels.length) ECO_STATE.webInstallersChannels = data.website_installers.channels;
+        ECO_STATE.webInstallersLive = Boolean(data.website_installers.live);
+      }
+      renderEcosystemDownloads();
+    }
+
     function loadEcosystemDownloads(forceRefresh) {
       var badge = document.getElementById('eco-live-badge');
       if (badge && forceRefresh) {
@@ -1936,40 +1991,7 @@ print(answer)</code></pre>
           return r.json();
         })
         .then(function(data) {
-          if (data && data.pypi && Array.isArray(data.pypi.packages) && data.pypi.packages.length) {
-            ECO_STATE.pypi = data.pypi.packages;
-            ECO_STATE.pypiLive = Boolean(data.pypi.live);
-          }
-          if (data && data.huggingface && Array.isArray(data.huggingface.models) && data.huggingface.models.length) {
-            ECO_STATE.hf = data.huggingface.models;
-            ECO_STATE.hfLive = Boolean(data.huggingface.live);
-          }
-          if (data && data.github && typeof data.github.total_downloads === 'number') {
-            ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
-            if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
-            if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
-            var gClones = typeof data.github.total_clones === 'number' ? Number(data.github.total_clones) : ECO_STATE.githubTotal;
-            var gRels = typeof data.github.release_downloads === 'number' ? Number(data.github.release_downloads) : 0;
-            ECO_STATE.githubRepos = [
-              { repo: 't00114218-stack/SLMAgents', clones: gClones, releases: gRels, total: ECO_STATE.githubTotal }
-            ];
-            ECO_STATE.githubLive = Boolean(data.github.live);
-          }
-          if (data && data.ide_plugins && typeof data.ide_plugins.total_downloads === 'number') {
-            ECO_STATE.idePluginsTotal = Number(data.ide_plugins.total_downloads || 0);
-            if (typeof data.ide_plugins.downloads_30d === 'number') ECO_STATE.idePlugins30d = Number(data.ide_plugins.downloads_30d);
-            if (typeof data.ide_plugins.downloads_24h === 'number') ECO_STATE.idePlugins24h = Number(data.ide_plugins.downloads_24h);
-            if (Array.isArray(data.ide_plugins.channels) && data.ide_plugins.channels.length) ECO_STATE.idePluginsChannels = data.ide_plugins.channels;
-            ECO_STATE.idePluginsLive = Boolean(data.ide_plugins.live);
-          }
-          if (data && data.website_installers && typeof data.website_installers.total_downloads === 'number') {
-            ECO_STATE.webInstallersTotal = Number(data.website_installers.total_downloads || 0);
-            if (typeof data.website_installers.downloads_30d === 'number') ECO_STATE.webInstallers30d = Number(data.website_installers.downloads_30d);
-            if (typeof data.website_installers.downloads_24h === 'number') ECO_STATE.webInstallers24h = Number(data.website_installers.downloads_24h);
-            if (Array.isArray(data.website_installers.channels) && data.website_installers.channels.length) ECO_STATE.webInstallersChannels = data.website_installers.channels;
-            ECO_STATE.webInstallersLive = Boolean(data.website_installers.live);
-          }
-          renderEcosystemDownloads();
+          applyRealtimeStatsPayload(data);
         })
         .catch(function() {
           fetch('https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json')
@@ -2021,17 +2043,50 @@ print(answer)</code></pre>
         });
     }
 
+    function connectRealtimeDownloadStream() {
+      if (typeof window.EventSource !== 'function') return;
+      try {
+        var es = new EventSource('/api/stats/downloads/stream');
+        es.onopen = function() {
+          ECO_STATE.sseConnected = true;
+          renderEcosystemDownloads();
+        };
+        es.onmessage = function(ev) {
+          if (!ev || !ev.data) return;
+          try {
+            var payload = JSON.parse(ev.data);
+            ECO_STATE.sseConnected = true;
+            applyRealtimeStatsPayload(payload);
+          } catch (e) {}
+        };
+        es.onerror = function() {
+          ECO_STATE.sseConnected = false;
+          try { es.close(); } catch (e) {}
+          setTimeout(connectRealtimeDownloadStream, 8000);
+        };
+      } catch (e) {}
+    }
+
+    window.loadEcosystemDownloads = loadEcosystemDownloads;
     renderEcosystemDownloads();
     loadEcosystemDownloads(false);
-    // Refresh live counter right after a visitor clicks any OS/Agent/IDE installer download link
+    connectRealtimeDownloadStream();
+
+    // Instant refresh right after clicking any OS/Agent/Modal installer download link
     document.addEventListener('click', function(ev) {
       var anchor = ev.target && ev.target.closest ? ev.target.closest('a[href*="/api/installers/download/"]') : null;
       if (anchor) {
-        setTimeout(function() { loadEcosystemDownloads(true); }, 1200);
+        setTimeout(function() { loadEcosystemDownloads(false); }, 450);
+        setTimeout(function() { loadEcosystemDownloads(false); }, 1600);
       }
     });
-    // Daily / periodic auto-refresh for long-lived browser sessions
-    setInterval(function() { loadEcosystemDownloads(true); }, 24 * 60 * 60 * 1000);
+    // Real-time fallback polling every 20s when tab is active + on tab focus
+    setInterval(function() {
+      if (!document.hidden) loadEcosystemDownloads(false);
+    }, 20 * 1000);
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) loadEcosystemDownloads(false);
+    });
   </script>
 </body>
 </html>

@@ -88,6 +88,27 @@ class TestWebsiteInstallerStats(unittest.TestCase):
         self.assertEqual(after_new_dl["linux_installer"], 1)
         self.assertEqual(after_new_dl["macos_installer"], 1)
 
+    def test_realtime_sse_pub_sub_broadcast(self) -> None:
+        from slm_harness.telemetry.realtime_sync import (
+            broadcast_downloads_snapshot,
+            subscribe_downloads,
+            unsubscribe_downloads,
+        )
+
+        os.environ["SLM_OFFLINE"] = "1"
+        sub_q = subscribe_downloads()
+        try:
+            record_website_installer_download("windows", referer="https://www.slmagents.ai/", user_agent="Mozilla/5.0")
+            stats = collect_website_installer_download_stats(include_local=True, fetch_remote_portal=False)
+            payload = {"ecosystem_total_with_mirrors": 13741 + stats["total_downloads"], "website_installers": stats}
+            broadcast_downloads_snapshot(payload)
+            received = sub_q.get(timeout=1.0)
+            self.assertEqual(received["ecosystem_total_with_mirrors"], 13742)
+            self.assertEqual(received["website_installers"]["windows_installer"], 1)
+        finally:
+            unsubscribe_downloads(sub_q)
+            os.environ.pop("SLM_OFFLINE", None)
+
 
 if __name__ == "__main__":
     unittest.main()
