@@ -76,7 +76,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                 self.assertIsNotNone(ident)
                 self.assertEqual(ident.attrib.get("Id"), "slmagents-coding-studio")
                 self.assertEqual(ident.attrib.get("Publisher"), "slmagents")
-                self.assertEqual(ident.attrib.get("Version"), "0.2.0")
+                self.assertEqual(ident.attrib.get("Version"), "0.2.1")
 
                 pkg_json = json.loads(zf.read("extension/package.json").decode("utf-8"))
                 cmd_ids = {c["command"] for c in pkg_json["contributes"]["commands"]}
@@ -170,6 +170,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
             resp2 = json.loads(body_bytes.decode("utf-8"))
             tool_names = {t["name"] for t in resp2["result"]["tools"]}
             for required_tool in (
+                "slm_ide_chat",
                 "slm_build_app",
                 "slm_diagnose_and_test_app",
                 "slm_generate_unit_tests",
@@ -415,8 +416,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                         getConfiguration: () => ({{
                           get: (key, defVal) => {{
                             if (key === "serverUrl") return "http://127.0.0.1:19"; // Force stdio MCP fallback!
-                            if (key === "slmRepoPath") return repoRoot;
-                            if (key === "pythonPath") return {json.dumps(sys.executable)};
+                            // Leave slmRepoPath & pythonPath EMPTY ("") to verify zero-config auto-discovery!
                             return defVal !== undefined ? defVal : "";
                           }},
                         }}),
@@ -462,43 +462,50 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                       assert.strictEqual(registeredCommands.size, 7);
                       assert.ok(webviewProvider && webviewProvider.id === "slmagents.studioView");
 
-                      // 2. Verify Webview HTML renders & contains zero third-party model names
-                      let lastPosted = null;
+                      // 2. Verify Webview HTML renders STRICTLY ONE single textbox (like Copilot / Kilo Code / Claude) & zero third-party model names
+                      const postedMessages = [];
+                      let onWebviewMsg = null;
                       webviewProvider.provider.resolveWebviewView({{
                         webview: {{
                           options: {{}},
                           html: "",
-                          postMessage: (m) => {{ lastPosted = m; }},
-                          onDidReceiveMessage: () => {{}},
+                          postMessage: (m) => {{ postedMessages.push(m); }},
+                          onDidReceiveMessage: (cb) => {{ onWebviewMsg = cb; }},
                         }},
                       }});
                       const html = webviewProvider.provider.getHtml();
+                      assert.strictEqual((html.match(/<textarea\\b/gi) || []).length, 1, "Must have strictly 1 single textarea");
+                      assert.strictEqual((html.match(/<input\\b/gi) || []).length, 0, "Must have 0 extra input boxes");
                       assert.ok(html.includes("SLMAgents-Text2SQL-R1-1.5B"));
                       assert.ok(html.includes("SLMAgents-HSPNet"));
                       assert.strictEqual(/qwen|llama|whisper|minilm|mxbai|florence|moondream/i.test(html), false);
+
+                      // 2b. Send "hi" through the single chat box with zero slmRepoPath config (exact user screenshot scenario!)
+                      await onWebviewMsg({{ type: "chat", text: "hi", mode: "agent", includeActiveFile: true }});
+                      const hiResult = postedMessages.filter((m) => m.type === "result").pop();
+                      assert.ok(hiResult && hiResult.data && hiResult.data.ok === true, "Expected 'hi' chat turn to succeed without code=1");
+                      assert.strictEqual(hiResult.data.action, "greeting");
 
                       // 3. Verify CodeLens generation on Python functions, classes & methods (skipping _private_helper)
                       const lenses = codeLensProvider.provideCodeLenses(vscodeMock.window.activeTextEditor.document);
                       assert.strictEqual(lenses.length, 6); // 3 public symbols (calculate_tax, InvoiceEngine, total) * 2 lenses each
 
-                      // 4. Execute `slmagents.testWorkspace` -> must fall back to stdio MCP and populate Problems panel for broken_mod.py!
-                      const failRes = await vscodeMock.commands.executeCommand("slmagents.testWorkspace");
+                      // 4. Send "/test" through the single chat box -> populates Problems panel for broken_mod.py!
+                      await onWebviewMsg({{ type: "chat", text: "/test", mode: "agent", includeActiveFile: true }});
                       assert.strictEqual(api.client.lastTransport, "stdio-mcp");
-                      assert.strictEqual(failRes.passed, false);
                       assert.ok(problemEntries.size >= 1, "Expected Problems panel DiagnosticCollection to have entries");
 
-                      // Remove broken_mod.py & _run_vscode_test.cjs check -> test single clean file or clean workspace
+                      // Remove broken_mod.py -> "/test" in single chat box clears Problems panel!
                       fs.unlinkSync(brokenPy);
-                      const passRes = await vscodeMock.commands.executeCommand("slmagents.testWorkspace");
-                      assert.strictEqual(passRes.passed, true);
+                      await onWebviewMsg({{ type: "chat", text: "/test", mode: "agent", includeActiveFile: true }});
                       assert.strictEqual(problemEntries.size, 0, "Expected Problems panel to clear on green pass");
 
-                      // 5. Execute `slmagents.generateTests` -> writes & opens `tests/test_billing.py`
-                      const genRes = await vscodeMock.commands.executeCommand("slmagents.generateTests");
-                      assert.strictEqual(genRes.passed, true);
-                      assert.ok(fs.existsSync(genRes.test_file));
-                      assert.ok(openedDocs.includes(genRes.test_file));
-                      assert.ok(lastPosted && lastPosted.type === "result");
+                      // 5. Send "/gentests" through the single chat box -> writes & opens `tests/test_billing.py`
+                      await onWebviewMsg({{ type: "chat", text: "/gentests", mode: "agent", includeActiveFile: true }});
+                      const lastResult = postedMessages.filter((m) => m.type === "result").pop();
+                      assert.ok(lastResult && lastResult.data && lastResult.data.passed === true);
+                      assert.ok(fs.existsSync(lastResult.data.test_file));
+                      assert.ok(openedDocs.includes(lastResult.data.test_file));
 
                       ext.deactivate();
                       console.log(JSON.stringify({{ ok: true, transport: api.client.lastTransport, lenses: lenses.length }}));

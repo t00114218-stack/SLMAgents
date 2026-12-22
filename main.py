@@ -4014,10 +4014,10 @@ def _resolve_installer_catalog(agent_slug: str = ""):
         {
             "id": "vscode-vsix",
             "os": "VS Code & Antigravity IDE",
-            "title": "VS Code & Antigravity IDE Coding Extension (.vsix)",
-            "subtitle": "Pure-CPU App Builder, Problems Diagnostics, Unit Test CodeLens & SQL Verifier",
-            "filename": "ide_plugins/slmagents-coding-studio-0.2.0.vsix",
-            "version": "0.2.0",
+            "title": "VS Code & Antigravity IDE Coding Agent (.vsix)",
+            "subtitle": "Single-Chat Pure-CPU Coding Agent, Problems Diagnostics, Unit Test CodeLens & SQL Verifier",
+            "filename": "ide_plugins/slmagents-coding-studio-0.2.1.vsix",
+            "version": "0.2.1",
             "media_type": "application/octet-stream",
         },
         {
@@ -4025,8 +4025,8 @@ def _resolve_installer_catalog(agent_slug: str = ""):
             "os": "Google Antigravity",
             "title": "Native Antigravity Agent Plugin Bundle (.zip)",
             "subtitle": "Bundles plugin.json + slmagents-harness MCP + build-and-test skill + app-tester agent",
-            "filename": "ide_plugins/slmagents-antigravity-plugin-0.2.0.zip",
-            "version": "0.2.0",
+            "filename": "ide_plugins/slmagents-antigravity-plugin-0.2.1.zip",
+            "version": "0.2.1",
             "media_type": "application/zip",
         },
     ]

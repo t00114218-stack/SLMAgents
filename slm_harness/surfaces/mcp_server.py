@@ -726,6 +726,184 @@ def ide_verify_sql(question_or_sql: str, schema_or_db_path: str = "") -> Dict[st
     }
 
 
+_REFERENTIAL_EDITOR_RE = re.compile(
+    r"\b(?:this\s+(?:file|code|function|class|method|module|script|bug|error)|active\s+file|current\s+file|open\s+file|selected\s+code)\b",
+    re.IGNORECASE,
+)
+_QUICK_GREETING_RE = re.compile(
+    r"^\s*(?:hi|hello|hey|hiya|good\s+(?:morning|afternoon|evening)|help|\?)\s*[!?.]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def ide_chat_turn(
+    message: str,
+    session_id: str = "vscode_agent_session",
+    mode: str = "agent",
+    workspace_dir: str = "",
+    active_file: str = "",
+    selected_text: str = "",
+) -> Dict[str, Any]:
+    """
+    Unified single-textbox IDE Coding Agent turn (Copilot / Kilo Code / Claude Code style).
+    Handles conversational chat, app building, code editing, workspace diagnostics, unit-test
+    generation, surgical bug repair, and SQL verification from one chat input.
+    """
+    msg = (message or "").strip()
+    if not msg:
+        return {"ok": False, "error": "Message is empty.", "reply": "Please enter a message."}
+
+    low = msg.lower()
+    clean_mode = "ask" if (mode or "").strip().lower() == "ask" else "agent"
+    ws_abs = os.path.abspath(os.path.expanduser(workspace_dir.strip())) if (workspace_dir or "").strip() else ""
+    af_abs = os.path.abspath(os.path.expanduser(active_file.strip())) if (active_file or "").strip() else ""
+    ws_is_engine = bool(ws_abs and is_inside_slm_engine_folder(ws_abs))
+
+    # 0. Instant greeting / help response (<5ms on CPU)
+    if _QUICK_GREETING_RE.match(msg):
+        ctx_note = f" (active file: `{os.path.basename(af_abs)}`)" if af_abs and os.path.isfile(af_abs) else ""
+        reply = (
+            f"Hi! I'm **SLMAgents** — your local Pure-CPU coding & testing agent{ctx_note}.\n\n"
+            "Ask me anything in this single chat box:\n"
+            "- **Build apps:** *\"Build an interactive loan calculator web app\"*\n"
+            "- **Edit & debug code:** *\"Explain this file\"* or *\"Fix the bug in this module\"*\n"
+            "- **Test & verify:** `/test` (run diagnostics & unit tests), `/gentests` (generate unit tests for active file), `/fix` (auto-repair issues), or `/sql <query>`"
+        )
+        return {
+            "ok": True,
+            "action": "greeting",
+            "mode": clean_mode,
+            "model_label": "SLM Core Engine",
+            "reply": reply,
+            "summary": reply,
+            "diagnostics": [],
+        }
+
+    # 1. Explicit `/test` or workspace diagnostics & unit-test command
+    if low in ("/test", "/diagnose") or re.match(
+        r"^(?:/test\b|/diagnose\b|(?:please\s+)?(?:run|execute)\s+(?:all\s+)?(?:application\s+|workspace\s+)?(?:diagnostics(?:\s+and|\s*&)?\s+)?(?:unit\s+)?tests?\s*[.!?]*$|diagnose\s+(?:this\s+)?(?:workspace|project|app|file)\b)",
+        low,
+    ):
+        target = af_abs if (ws_is_engine and af_abs and os.path.exists(af_abs)) else (ws_abs or af_abs or os.getcwd())
+        res = ide_diagnose_and_test_app(target, run_external_runners=True)
+        return {
+            **res,
+            "action": "diagnose_and_test",
+            "mode": clean_mode,
+            "model_label": "SLMAgents Verifier",
+            "reply": res.get("summary", ""),
+        }
+
+    # 2. Explicit `/gentests` or unit-test generation for active or named file
+    if low.startswith("/gentest") or re.search(
+        r"\b(?:generate|write|create|synthesize)\s+(?:and\s+run\s+)?unit\s+tests?\b",
+        low,
+    ):
+        target_file = ""
+        m_inline_file = re.search(r"([A-Za-z0-9_.\-/]+\.(?:py|js|mjs|cjs))", msg)
+        if m_inline_file:
+            cand = m_inline_file.group(1)
+            cand_abs = cand if os.path.isabs(cand) else os.path.join(ws_abs or os.getcwd(), cand)
+            if os.path.isfile(cand_abs):
+                target_file = cand_abs
+        if not target_file and af_abs and os.path.isfile(af_abs):
+            target_file = af_abs
+        if target_file:
+            res = ide_generate_unit_tests(
+                file_path=target_file,
+                write_to_disk=(clean_mode == "agent"),
+                run_generated_tests=True,
+            )
+            reply_txt = res.get("summary") or res.get("error") or "Unit test generation finished."
+            return {
+                **res,
+                "action": "generate_tests",
+                "mode": clean_mode,
+                "model_label": "SLM Coder Engine",
+                "reply": reply_txt,
+                "diagnostics": [],
+            }
+
+    # 3. Explicit `/fix` or workspace auto-repair
+    if low.startswith("/fix") or re.match(
+        r"^(?:find\s+and\s+fix|diagnose\s+and\s+(?:auto-?)?fix|auto-?fix)\b",
+        low,
+    ):
+        instr = re.sub(r"^/fix\b\s*", "", msg, flags=re.IGNORECASE).strip()
+        target = af_abs if (ws_is_engine and af_abs and os.path.exists(af_abs)) else (ws_abs or af_abs or os.getcwd())
+        res = ide_fix_code_issues(target_path=target, instruction=instr)
+        return {
+            **res,
+            "action": "fix_issues",
+            "mode": clean_mode,
+            "model_label": "SLM Coder Engine",
+            "reply": res.get("summary") or res.get("error") or "Auto-fix completed.",
+        }
+
+    # 4. Explicit `/sql` verifier shortcut
+    if low.startswith("/sql "):
+        sql_in = msg[5:].strip()
+        res = ide_verify_sql(question_or_sql=sql_in)
+        return {
+            **res,
+            "action": "verify_sql",
+            "mode": clean_mode,
+            "model_label": "SLMAgents-Text2SQL-R1-1.5B",
+            "reply": res.get("summary") or res.get("error") or "",
+            "diagnostics": [],
+        }
+
+    # 5. General Coding Agent / App Builder / File Context Turn via 10-Plane Kernel
+    enriched_query = msg
+    sel = (selected_text or "").strip()
+    if sel:
+        fname = os.path.basename(af_abs) if af_abs else "selection"
+        enriched_query = f"{msg}\n\nSelected code from `{fname}`:\n```\n{sel[:3000]}\n```"
+    elif af_abs and os.path.isfile(af_abs) and _REFERENTIAL_EDITOR_RE.search(msg):
+        try:
+            with open(af_abs, "r", encoding="utf-8", errors="ignore") as f:
+                snippet = f.read(3500)
+            enriched_query = f"{msg}\n\nActive editor file (`{af_abs}`):\n```\n{snippet}\n```"
+        except Exception:
+            pass
+
+    eff_project_dir = ""
+    if clean_mode == "agent" and ws_abs and os.path.isdir(ws_abs) and not ws_is_engine:
+        eff_project_dir = ws_abs
+        get_folder_permission_manager().grant_permission(eff_project_dir, set_active=False, ephemeral=False)
+
+    out = get_kernel().run_turn(
+        user_query=enriched_query,
+        session_id=session_id or "vscode_agent_session",
+        interaction_mode=clean_mode,
+        auto_build=(clean_mode == "agent"),
+        active_project_dir=eff_project_dir,
+    )
+    so = out.structured_output or {}
+    built_dir = str(so.get("project_dir") or eff_project_dir or "")
+    diags: List[Dict[str, Any]] = []
+    passed = so.get("test_passed")
+    if built_dir and os.path.isdir(built_dir) and not is_inside_slm_engine_folder(built_dir) and so.get("files"):
+        diag_res = ide_diagnose_and_test_app(built_dir, run_external_runners=False)
+        diags = diag_res.get("diagnostics") or []
+        passed = diag_res.get("passed", True)
+
+    return {
+        "ok": True,
+        "action": "agent_turn",
+        "mode": clean_mode,
+        "agent_used": out.agent_used,
+        "model_label": public_model_label(out.model_id),
+        "project_dir": built_dir,
+        "ephemeral_session": bool(so.get("ephemeral_session", not bool(eff_project_dir))),
+        "files": so.get("files") or [],
+        "passed": passed,
+        "diagnostics": diags,
+        "reply": out.final_text,
+        "summary": out.final_text,
+    }
+
+
 # ---------------------------------------------------------------------------
 # MCP Tool Registry & Dual-Framing JSON-RPC 2.0 Stdio Loop
 # ---------------------------------------------------------------------------
@@ -734,6 +912,25 @@ def ide_verify_sql(question_or_sql: str, schema_or_db_path: str = "") -> Dict[st
 def _build_exposed_mcp_tools() -> List[Dict[str, Any]]:
     reg = get_tool_registry()
     tools: List[Dict[str, Any]] = [
+        {
+            "name": "slm_ide_chat",
+            "description": (
+                "Unified single-prompt coding agent turn: chat, build apps, edit code, run diagnostics "
+                "(`/test`), generate unit tests (`/gentests`), auto-fix bugs (`/fix`), or verify SQL (`/sql`)."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "message": {"type": "string", "description": "User message, coding task, or slash command"},
+                    "session_id": {"type": "string", "description": "Conversation session ID"},
+                    "mode": {"type": "string", "description": "'agent' (build/edit/test) or 'ask' (read-only Q&A)"},
+                    "workspace_dir": {"type": "string", "description": "Open workspace root path"},
+                    "active_file": {"type": "string", "description": "Active editor file path"},
+                    "selected_text": {"type": "string", "description": "Optional selected code in editor"},
+                },
+                "required": ["message"],
+            },
+        },
         {
             "name": "slm_build_app",
             "description": (
@@ -835,6 +1032,17 @@ def dispatch_mcp_tool_call(tname: str, targs: Dict[str, Any], workspace_dir: str
     """Executes an MCP tool by name and returns `(markdown_or_text, structured_dict, is_error)`."""
     cfg = get_config()
     eff_ws = workspace_dir or cfg.workspace_dir
+
+    if tname == "slm_ide_chat":
+        res = ide_chat_turn(
+            message=str(targs.get("message") or ""),
+            session_id=str(targs.get("session_id") or "vscode_agent_session"),
+            mode=str(targs.get("mode") or "agent"),
+            workspace_dir=str(targs.get("workspace_dir") or ""),
+            active_file=str(targs.get("active_file") or ""),
+            selected_text=str(targs.get("selected_text") or ""),
+        )
+        return str(res.get("reply") or res.get("summary") or json.dumps(res, indent=2)), res, not bool(res.get("ok"))
 
     if tname == "slm_build_app":
         res = ide_build_app(

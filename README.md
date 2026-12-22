@@ -54,11 +54,11 @@ python download_models.py --profile balanced
 ./slm mcp-serve                   # Native stdio MCP Server for Antigravity, VS Code, Cursor & CLI agents
 ```
 
-### Option 4: VS Code & Antigravity Coding, App Builder & Test Verifier Plugins (`v0.2.0`)
-Build applications, populate the IDE **Problems** panel with multi-layer AST / JS / DOM diagnostics, synthesize & run unit tests via inline CodeLens, auto-fix broken modules, and verify SQL with **`SLMAgents-Text2SQL-R1-1.5B`** & **`SLMAgents-HSPNet`**:
+### Option 4: VS Code & Antigravity Coding Agent & Test Verifier Plugins (`v0.2.1`)
+Single-chat Pure-CPU coding agent (like Copilot / Kilo Code / Claude Code) to build applications, populate the IDE **Problems** panel with multi-layer AST / JS / DOM diagnostics, synthesize & run unit tests via inline CodeLens, auto-fix broken modules, and verify SQL with **`SLMAgents-Text2SQL-R1-1.5B`** & **`SLMAgents-HSPNet`**:
 
-- 🧩 **VS Code & Antigravity IDE Extension (`.vsix`)**: [`ide_extensions/vscode-slmagents/`](./ide_extensions/vscode-slmagents) · [1-Click Download `.vsix`](https://github.com/t00114218-stack/SLMAgents/releases/latest/download/slmagents-coding-studio-0.2.0.vsix) · [Open VSX (`slmagents/slmagents-coding-studio`)](https://open-vsx.org/extension/slmagents/slmagents-coding-studio) · [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
-- 🤖 **Native Antigravity Agent Plugin (`.zip`)**: [`ide_extensions/antigravity-plugin/slmagents/`](./ide_extensions/antigravity-plugin/slmagents) · [1-Click Download `.zip`](https://github.com/t00114218-stack/SLMAgents/releases/latest/download/slmagents-antigravity-plugin-0.2.0.zip) *(bundles `plugin.json`, `slmagents-harness` MCP server, `slmagents-build-and-test` skill, and `slmagents-app-tester` subagent)*
+- 🧩 **VS Code & Antigravity IDE Extension (`.vsix`)**: [`ide_extensions/vscode-slmagents/`](./ide_extensions/vscode-slmagents) · [1-Click Download `.vsix`](https://github.com/t00114218-stack/SLMAgents/releases/latest/download/slmagents-coding-studio-0.2.1.vsix) · [Open VSX (`slmagents/slmagents-coding-studio`)](https://open-vsx.org/extension/slmagents/slmagents-coding-studio) · [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
+- 🤖 **Native Antigravity Agent Plugin (`.zip`)**: [`ide_extensions/antigravity-plugin/slmagents/`](./ide_extensions/antigravity-plugin/slmagents) · [1-Click Download `.zip`](https://github.com/t00114218-stack/SLMAgents/releases/latest/download/slmagents-antigravity-plugin-0.2.1.zip) *(bundles `plugin.json`, `slmagents-harness` MCP server, `slmagents-build-and-test` skill, and `slmagents-app-tester` subagent)*
 
 ---
 

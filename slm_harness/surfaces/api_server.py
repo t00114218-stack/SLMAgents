@@ -2918,6 +2918,25 @@ def mount_harness_routes(app: FastAPI) -> None:
     # IDE & Antigravity Extension Coding, App Builder & Test Verifier Routes
     # -----------------------------------------------------------------------
 
+    @app.post("/api/ide/chat")
+    async def api_ide_chat(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_chat_turn
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_chat_turn,
+            message=str(payload.get("message") or ""),
+            session_id=str(payload.get("session_id") or "vscode_http_session"),
+            mode=str(payload.get("mode") or "agent"),
+            workspace_dir=str(payload.get("workspace_dir") or ""),
+            active_file=str(payload.get("active_file") or ""),
+            selected_text=str(payload.get("selected_text") or ""),
+        )
+
     @app.post("/api/ide/build-app")
     async def api_ide_build_app(request: Request) -> Dict[str, Any]:
         from .mcp_server import ide_build_app

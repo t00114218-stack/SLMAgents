@@ -1,8 +1,8 @@
 {
   "name": "slmagents-coding-studio",
-  "displayName": "SLMAgents — Pure-CPU Coding, App Builder & Test Verifier",
-  "description": "Build, test, diagnose, and auto-repair applications 100% locally on standard CPUs with SLMAgents, SLMAgents-HSPNet RAG, and SLMAgents-Text2SQL-R1-1.5B for VS Code & Antigravity IDE.",
-  "version": "0.2.0",
+  "displayName": "SLMAgents — Pure-CPU Coding Agent & Test Verifier",
+  "description": "Local Pure-CPU AI coding agent (like Copilot / Claude / Kilo Code) to build, edit, unit-test, and auto-repair applications offline with SLMAgents, SLMAgents-HSPNet RAG, and SLMAgents-Text2SQL-R1-1.5B.",
+  "version": "0.2.1",
   "publisher": "slmagents",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -19,6 +19,7 @@
   "keywords": [
     "slmagents",
     "antigravity",
+    "coding-agent",
     "cpu-ai",
     "offline-coding-agent",
     "unit-testing",
@@ -44,7 +45,7 @@
       "activitybar": [
         {
           "id": "slmagents-explorer",
-          "title": "SLMAgents Coding & Test Studio",
+          "title": "SLMAgents",
           "icon": "assets/activitybar.svg"
         }
       ]
@@ -54,14 +55,14 @@
         {
           "type": "webview",
           "id": "slmagents.studioView",
-          "name": "Coding & Test Studio"
+          "name": "Agent"
         }
       ]
     },
     "commands": [
       {
         "command": "slmagents.openStudio",
-        "title": "SLMAgents: Open Coding & Test Studio"
+        "title": "SLMAgents: Open Coding Agent Chat"
       },
       {
         "command": "slmagents.buildApp",
@@ -119,7 +120,7 @@
       ]
     },
     "configuration": {
-      "title": "SLMAgents Coding & Test Studio",
+      "title": "SLMAgents Coding Agent",
       "properties": {
         "slmagents.serverUrl": {
           "type": "string",
