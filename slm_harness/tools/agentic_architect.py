@@ -4715,6 +4715,25 @@ class AgenticSoftwareArchitect:
                         html_code = fix_clean.strip() + "\n"
                 diag_errors = _check_standalone_html(html_code)
 
+            def _clear_prefilled_inputs(raw_h: str) -> str:
+                def _fix_tag(m_tag: re.Match) -> str:
+                    tag = m_tag.group(0)
+                    tm = re.search(r'\btype\s*=\s*["\']([^"\']+)["\']', tag, flags=re.IGNORECASE)
+                    itype = (tm.group(1).lower() if tm else "text").strip()
+                    if itype in ("hidden", "submit", "button", "reset", "checkbox", "radio", "range", "color"):
+                        return tag
+                    vm = re.search(r'\bvalue\s*=\s*(["\'])([^"\']+)\1', tag, flags=re.IGNORECASE)
+                    if not vm or not vm.group(2).strip():
+                        return tag
+                    val_txt = vm.group(2).strip()
+                    cleaned = tag[:vm.start()] + 'value=""' + tag[vm.end():]
+                    if "placeholder=" not in cleaned.lower():
+                        cleaned = cleaned[:-1].rstrip() + f' placeholder="{val_txt}">'
+                    return cleaned
+
+                return re.sub(r"<input\b[^>]*>", _fix_tag, raw_h or "", flags=re.IGNORECASE)
+
+            html_code = _clear_prefilled_inputs(html_code)
             test_passed = len(diag_errors) == 0
             curated_spec = {
                 "project_name": proj_name,

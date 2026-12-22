@@ -1,0 +1,152 @@
+{
+  "name": "slmagents-coding-studio",
+  "displayName": "SLMAgents — Pure-CPU Coding, App Builder & Test Verifier",
+  "description": "Build, test, diagnose, and auto-repair applications 100% locally on standard CPUs with SLMAgents, SLMAgents-HSPNet RAG, and SLMAgents-Text2SQL-R1-1.5B for VS Code & Antigravity IDE.",
+  "version": "0.2.0",
+  "publisher": "slmagents",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Testing",
+    "Programming Languages",
+    "Linters",
+    "Debuggers"
+  ],
+  "keywords": [
+    "slmagents",
+    "antigravity",
+    "cpu-ai",
+    "offline-coding-agent",
+    "unit-testing",
+    "app-builder",
+    "text-to-sql",
+    "hspnet",
+    "mcp"
+  ],
+  "homepage": "https://www.slmagents.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/t00114218-stack/SLMAgents.git"
+  },
+  "bugs": {
+    "url": "https://github.com/t00114218-stack/SLMAgents/issues"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "slmagents-explorer",
+          "title": "SLMAgents Coding & Test Studio",
+          "icon": "assets/activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "slmagents-explorer": [
+        {
+          "type": "webview",
+          "id": "slmagents.studioView",
+          "name": "Coding & Test Studio"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "slmagents.openStudio",
+        "title": "SLMAgents: Open Coding & Test Studio"
+      },
+      {
+        "command": "slmagents.buildApp",
+        "title": "SLMAgents: Build & Verify Application"
+      },
+      {
+        "command": "slmagents.testWorkspace",
+        "title": "SLMAgents: Run Application Diagnostics & Unit Tests"
+      },
+      {
+        "command": "slmagents.generateTests",
+        "title": "SLMAgents: Generate & Run Unit Tests for Active File"
+      },
+      {
+        "command": "slmagents.fixIssues",
+        "title": "SLMAgents: Diagnose & Auto-Fix Workspace Issues"
+      },
+      {
+        "command": "slmagents.verifySql",
+        "title": "SLMAgents: Generate & Verify SQL (SLMAgents-Text2SQL-R1-1.5B)"
+      },
+      {
+        "command": "slmagents.askSpecialist",
+        "title": "SLMAgents: Ask Specialist Agent (HSPNet RAG / Coding / Math)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "slmagents.generateTests",
+          "group": "navigation@1"
+        },
+        {
+          "command": "slmagents.testWorkspace",
+          "group": "navigation@2"
+        },
+        {
+          "command": "slmagents.fixIssues",
+          "group": "navigation@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "slmagents.testWorkspace",
+          "group": "navigation@1"
+        },
+        {
+          "command": "slmagents.generateTests",
+          "group": "navigation@2"
+        },
+        {
+          "command": "slmagents.fixIssues",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SLMAgents Coding & Test Studio",
+      "properties": {
+        "slmagents.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:7860",
+          "description": "Local SLMAgents HTTP Studio endpoint. Falls back automatically to embedded './slm mcp-serve' stdio transport when offline."
+        },
+        "slmagents.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional Python 3.10+ interpreter path for spawning local SLMAgents MCP server."
+        },
+        "slmagents.slmRepoPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to local SLMAgents checkout or installation directory."
+        },
+        "slmagents.autoTestOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically run SLMAgents AST, syntax, and unit-test diagnostics when saving files."
+        },
+        "slmagents.enableCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Display inline 'Generate & Run Tests' and 'Diagnose & Fix' CodeLens actions above functions and classes."
+        }
+      }
+    }
+  }
+}

@@ -25,7 +25,17 @@ import os
 import urllib.error
 import urllib.request
 from pathlib import Path
+import sys
 from typing import Any, Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from slm_harness.telemetry.ide_plugin_stats import (
+    collect_ide_plugin_download_stats,
+    split_github_release_downloads,
+)
 
 PYPI_PACKAGES = [
     "slm-orchestrator",
@@ -188,11 +198,11 @@ def render_markdown(data: Dict[str, Any]) -> str:
             "",
             "| Metric | Count |",
             "| :--- | ---: |",
-            f"| **Total Downloads (PyPI, Hugging Face & GitHub Clones/Releases)** | **{totals['unified_total_downloads']:,}** |",
+            f"| **Total Downloads (PyPI, Hugging Face, GitHub & IDE/Antigravity Plugins)** | **{totals['unified_total_downloads']:,}** |",
             f"| **Last 30 Days Activity** | **+{totals['recent_30d_downloads']:,}** |",
             f"| **Last 24 Hours Activity** | **+{totals['recent_24h_downloads']:,}** |",
             "",
-            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` downloads, and GitHub Release asset downloads._",
+            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, and VS Code / Antigravity IDE plugins._",
             "",
         ]
     )
@@ -300,19 +310,19 @@ def main() -> int:
                 # Token may belong to the other GitHub account; try next token or keep stored history
                 pass
 
-    # Fetch release asset download counts across all SLM candidate repos
+    # Fetch release asset download counts across all SLM candidate repos (splitting non-plugin vs IDE plugin assets to avoid double-counting)
     repo_release_downloads: Dict[str, int] = {
         rn: int(v) for rn, v in (history.get("repo_release_downloads") or {}).items() if is_slm_repo(rn)
+    }
+    repo_plugin_release_downloads: Dict[str, int] = {
+        rn: int(v) for rn, v in (history.get("repo_plugin_release_downloads") or {}).items() if is_slm_repo(rn)
     }
     for repo_name in sorted(candidate_repos):
         try:
             rels = gh_get(f"/repos/{repo_name}/releases?per_page=100", token=token)
-            dl = sum(
-                int(asset.get("download_count") or 0)
-                for rel in (rels or [])
-                for asset in (rel.get("assets") or [])
-            )
-            repo_release_downloads[repo_name] = max(int(repo_release_downloads.get(repo_name) or 0), dl)
+            non_plug_dl, plug_dl = split_github_release_downloads(rels)
+            repo_release_downloads[repo_name] = max(int(repo_release_downloads.get(repo_name) or 0), non_plug_dl)
+            repo_plugin_release_downloads[repo_name] = max(int(repo_plugin_release_downloads.get(repo_name) or 0), plug_dl)
         except Exception:
             pass
 
@@ -327,7 +337,18 @@ def main() -> int:
         for day_row in day_map.values()
     )
     github_release_downloads = sum(int(v) for v in repo_release_downloads.values())
+    github_plugin_release_downloads = sum(int(v) for v in repo_plugin_release_downloads.values())
     github_total_downloads = github_total_clones + github_release_downloads
+
+    # 4. VS Code Marketplace + Open VSX (Antigravity IDE) + GitHub Plugin Releases + Direct Portal
+    ide_plugin_stats = collect_ide_plugin_download_stats(
+        github_plugin_releases_override=github_plugin_release_downloads,
+        prev_stats=history.get("ide_plugins") if isinstance(history.get("ide_plugins"), dict) else None,
+        token=token,
+    )
+    ide_plugins_total = int(ide_plugin_stats.get("total_downloads") or 0)
+    ide_plugins_30d = int(ide_plugin_stats.get("downloads_30d") or 0)
+    ide_plugins_24h = int(ide_plugin_stats.get("downloads_24h") or 0)
 
     # Compute GitHub clones in last 30d and 24h for unified recent velocity
     today_utc = dt.datetime.now(dt.timezone.utc).date()
@@ -357,9 +378,9 @@ def main() -> int:
         except Exception:
             pass
 
-    unified_total = pypi_with_mirrors + hf_all_time + github_total_downloads
-    recent_30d = pypi_30d + hf_30d + gh_clones_30d
-    recent_24h = pypi_24h + gh_clones_24h
+    unified_total = pypi_with_mirrors + hf_all_time + github_total_downloads + ide_plugins_total
+    recent_30d = pypi_30d + hf_30d + gh_clones_30d + ide_plugins_30d
+    recent_24h = pypi_24h + gh_clones_24h + ide_plugins_24h
 
     all_dates = sorted(
         {day_str for day_map in repo_daily_clones.values() for day_str in day_map.keys()}
@@ -388,6 +409,7 @@ def main() -> int:
             "pypi_without_mirrors": pypi_without_mirrors,
             "huggingface_all_time": hf_all_time,
             "huggingface_30d": hf_30d,
+            "ide_plugins_total": ide_plugins_total,
             "stars": stars,
             "forks": forks,
             "watchers": watchers,
@@ -400,8 +422,10 @@ def main() -> int:
             "model_count": len(hf_models),
             "models": hf_models,
         },
+        "ide_plugins": ide_plugin_stats,
         "repo_daily_clones": repo_daily_clones,
         "repo_release_downloads": repo_release_downloads,
+        "repo_plugin_release_downloads": repo_plugin_release_downloads,
     }
 
     badge_payload = {

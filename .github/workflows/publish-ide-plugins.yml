@@ -1,0 +1,53 @@
+name: Publish VS Code & Antigravity Coding Plugins
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "ide-plugins-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  test-package-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SLMAgents
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install minimal test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install fastapi httpx pydantic
+
+      - name: Run VS Code & Antigravity Plugin Test Suite
+        env:
+          SLM_OFFLINE: "1"
+        run: |
+          node --check ide_extensions/vscode-slmagents/extension.js
+          python -m unittest tests/test_vscode_and_antigravity_plugins.py -v
+
+      - name: Package & Publish to Open VSX (Antigravity IDE), VS Code Marketplace & GitHub Releases
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/publish_ide_plugins.py --repo "${{ github.repository }}"
+
+      - name: Upload VSIX & Antigravity Plugin Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: slmagents-ide-and-antigravity-plugins
+          path: dist/ide_plugins/*

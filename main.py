@@ -3652,10 +3652,14 @@ async def get_realtime_download_stats(refresh: bool = False):
             {"repo": "t00114218-stack/SLMAgentsPortal", "clones": 3, "releases": 0, "total": 3},
         ]
         github_live = False
+        gh_hist_ide_prev: Dict[str, Any] = {}
         try:
             gh_hist = _fetch_json_url(
                 "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
             )
+            if isinstance(gh_hist, dict):
+                if isinstance(gh_hist.get("ide_plugins"), dict):
+                    gh_hist_ide_prev = gh_hist["ide_plugins"]
             if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
                 t = gh_hist["totals"]
                 g_clones = int(t.get("total_clones", 0))
@@ -3706,7 +3710,12 @@ async def get_realtime_download_stats(refresh: bool = False):
         }
         hf_total = sum(m.get("downloads", 0) for m in hf_models)
         hf_30d_total = sum(m.get("downloads_30d", m.get("downloads", 0)) for m in hf_models)
-        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total
+
+        from slm_harness.telemetry.ide_plugin_stats import collect_ide_plugin_download_stats
+
+        ide_stats = collect_ide_plugin_download_stats(prev_stats=gh_hist_ide_prev)
+        ide_total = int(ide_stats.get("total_downloads", 0))
+        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total + ide_total
         return {
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "refresh_cadence": "daily",
@@ -3732,8 +3741,9 @@ async def get_realtime_download_stats(refresh: bool = False):
                 "downloads_24h": github_24h,
                 "repos": github_repos,
             },
+            "ide_plugins": ide_stats,
             "ecosystem_total_with_mirrors": unified_total,
-            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total,
+            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total + ide_total,
         }
 
     data = await loop.run_in_executor(None, _collect)
@@ -4001,6 +4011,24 @@ def _resolve_installer_catalog(agent_slug: str = ""):
             "version": "2.0.0",
             "media_type": "application/vnd.appimage",
         },
+        {
+            "id": "vscode-vsix",
+            "os": "VS Code & Antigravity IDE",
+            "title": "VS Code & Antigravity IDE Coding Extension (.vsix)",
+            "subtitle": "Pure-CPU App Builder, Problems Diagnostics, Unit Test CodeLens & SQL Verifier",
+            "filename": "ide_plugins/slmagents-coding-studio-0.2.0.vsix",
+            "version": "0.2.0",
+            "media_type": "application/octet-stream",
+        },
+        {
+            "id": "antigravity-plugin",
+            "os": "Google Antigravity",
+            "title": "Native Antigravity Agent Plugin Bundle (.zip)",
+            "subtitle": "Bundles plugin.json + slmagents-harness MCP + build-and-test skill + app-tester agent",
+            "filename": "ide_plugins/slmagents-antigravity-plugin-0.2.0.zip",
+            "version": "0.2.0",
+            "media_type": "application/zip",
+        },
     ]
     result = []
     for item in items:
@@ -4054,6 +4082,28 @@ async def list_desktop_installers(agent: str = ""):
 async def download_desktop_installer(target_id: str, agent: str = ""):
     dist_dir = os.path.join(BASE_DIR, "dist")
     os.makedirs(dist_dir, exist_ok=True)
+
+    # Serve & track VS Code / Antigravity IDE (.vsix) and Native Antigravity Agent Plugin (.zip) downloads
+    if target_id in ("vscode-vsix", "vscode", "vsix", "antigravity-plugin", "antigravity", "agy-plugin"):
+        from scripts.package_ide_plugins import build_antigravity_plugin_zip, build_vscode_vsix
+        from slm_harness.telemetry.ide_plugin_stats import record_direct_plugin_download
+
+        is_agy = target_id in ("antigravity-plugin", "antigravity", "agy-plugin")
+        if is_agy:
+            p_obj, dl_name = build_antigravity_plugin_zip()
+            m_type = "application/zip"
+            record_direct_plugin_download("antigravity_plugin")
+        else:
+            p_obj, dl_name = build_vscode_vsix()
+            m_type = "application/octet-stream"
+            record_direct_plugin_download("vscode_vsix")
+        _DOWNLOAD_STATS_CACHE["ts"] = 0.0
+        return FileResponse(
+            str(p_obj),
+            media_type=m_type,
+            filename=dl_name,
+            headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
+        )
 
     # Support individual per-agent harness installers for macOS (.command), Windows (.exe), and Linux (.AppImage)
     if target_id in ("agent-macos", "agent-windows", "agent-linux") or (agent and target_id in ("macos", "windows", "linux")):

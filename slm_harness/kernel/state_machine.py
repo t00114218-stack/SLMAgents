@@ -4115,7 +4115,7 @@ class TurnStateMachine:
                 with tracer.span(run_id, "architect:seamless_auto_build", "tool", parent_id=root_span_id):
                     new_state, arch_res = architect.build_app_seamlessly(
                         user_query=effective_build_query,
-                        active_folder=active_folder,
+                        active_folder=explicit_active_dir or active_folder,
                         explicit_agent_auto_build=True,
                         step_callback=_emit_step,
                         reasoning_effort=effort,
@@ -4139,7 +4139,7 @@ class TurnStateMachine:
             with tracer.span(run_id, "architect:think_and_draft_plan", "llm", parent_id=root_span_id):
                 new_state, arch_res = architect.think_and_draft_initial_plan(
                     user_query=effective_build_query,
-                    active_folder=active_folder,
+                    active_folder=explicit_active_dir or active_folder,
                     step_callback=_emit_step,
                     reasoning_effort=effort,
                     interaction_mode=interaction_mode,

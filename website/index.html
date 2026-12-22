@@ -310,6 +310,17 @@
                 </div>
                 <div id="eco-gh-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
+
+              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+                <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
+                  <div>
+                    <strong style="font-size: 0.95rem; color: var(--text-primary);">🧩 VS Code &amp; Antigravity Plugins</strong>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-ide-total">0</span> IDE &amp; agent plugin downloads</div>
+                  </div>
+                  <a href="#ide-plugins" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">Get Plugins &rarr;</a>
+                </div>
+                <div id="eco-ide-list" style="padding: 0.5rem 1.15rem;"></div>
+              </div>
             </div>
 
             <!-- Releases & Research Papers Spotlight Row -->
@@ -493,6 +504,33 @@
               </a>
               <a id="home-agent-dl-lin" href="/api/installers/download/agent-linux?agent=rag" class="builder-dl-btn">
                 Linux (.AppImage)
+              </a>
+            </div>
+          </div>
+
+          <!-- VS Code & Antigravity Coding & App-Testing Plugins -->
+          <div id="ide-plugins" class="agent-installer-builder" style="margin-top: 1rem; border-color: #a7f3d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
+            <div>
+              <div style="font-weight: 700; font-size: 0.94rem; color: var(--text-primary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                <span>🧩 VS Code &amp; Antigravity Coding, App Builder &amp; Test Verifier Plugins</span>
+                <span class="os-size-tag" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">v0.2.0 · Open VSX &amp; VS Code</span>
+              </div>
+              <div style="font-size: 0.81rem; color: var(--text-secondary); margin-top: 3px;">
+                Build applications, populate the IDE <strong>Problems</strong> panel with multi-layer AST/JS/DOM diagnostics, generate &amp; run unit tests via inline CodeLens, and verify SQL with <code>SLMAgents-Text2SQL-R1-1.5B</code> &amp; <code>SLMAgents-HSPNet</code>.
+              </div>
+            </div>
+            <div class="builder-controls" style="flex-wrap: wrap;">
+              <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.2.0.vsix" class="btn btn-primary" style="padding: 0.5rem 0.85rem; font-size: 0.79rem;">
+                VS Code &amp; Antigravity IDE (.vsix)
+              </a>
+              <a href="/api/installers/download/antigravity-plugin" download="slmagents-antigravity-plugin-0.2.0.zip" class="builder-dl-btn">
+                Antigravity Agent Plugin (.zip)
+              </a>
+              <a href="https://open-vsx.org/extension/slmagents/slmagents-coding-studio" target="_blank" class="builder-dl-btn">
+                Open VSX &rarr;
+              </a>
+              <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" class="builder-dl-btn">
+                VS Code Marketplace &rarr;
               </a>
             </div>
           </div>
@@ -1613,6 +1651,15 @@ print(answer)</code></pre>
         { repo: 't00114218-stack/SLMAgents', clones: 11, releases: 0, total: 11 },
         { repo: 't00114218-stack/SLMAgentsPortal', clones: 3, releases: 0, total: 3 }
       ],
+      idePluginsLive: false,
+      idePluginsTotal: 0,
+      idePlugins30d: 0,
+      idePlugins24h: 0,
+      idePluginsChannels: [
+        { name: 'Antigravity IDE / Open VSX', slug: 'slmagents/slmagents-coding-studio', downloads: 0, url: 'https://open-vsx.org/extension/slmagents/slmagents-coding-studio' },
+        { name: 'VS Code Marketplace', slug: 'slmagents.slmagents-coding-studio', downloads: 0, url: 'https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio' },
+        { name: 'Direct VSIX & Antigravity Bundle', slug: 'slmagents.ai + GitHub Releases', downloads: 0, url: '#ide-plugins' }
+      ],
       pypi: [
         { name: 'slm-orchestrator', day: 82, week: 103, month: 116, with_mirrors: 2809, without_mirrors: 686 },
         { name: 'slm-rag', day: 85, week: 106, month: 134, with_mirrors: 2720, without_mirrors: 722 },
@@ -1678,7 +1725,10 @@ print(answer)</code></pre>
       var githubTotal = Number(ECO_STATE.githubTotal || 0);
       var github30d = Number(ECO_STATE.github30d != null ? ECO_STATE.github30d : githubTotal);
       var github24h = Number(ECO_STATE.github24h || 0);
-      var unifiedTotal = pypiTotal + hfTotal + githubTotal;
+      var ideTotal = Number(ECO_STATE.idePluginsTotal || 0);
+      var ide30d = Number(ECO_STATE.idePlugins30d != null ? ECO_STATE.idePlugins30d : ideTotal);
+      var ide24h = Number(ECO_STATE.idePlugins24h || 0);
+      var unifiedTotal = pypiTotal + hfTotal + githubTotal + ideTotal;
 
       var kpiTotal = document.getElementById('eco-kpi-total');
       var kpiStats = document.getElementById('eco-kpi-stats');
@@ -1687,7 +1737,7 @@ print(answer)</code></pre>
       var badge = document.getElementById('eco-live-badge');
 
       if (kpiTotal) kpiTotal.textContent = fmtNum(unifiedTotal);
-      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d) + ' last 30d · +' + fmtNum(pypiDay + github24h) + ' last 24h';
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d + ide30d) + ' last 30d · +' + fmtNum(pypiDay + github24h + ide24h) + ' last 24h';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
@@ -1761,6 +1811,26 @@ print(answer)</code></pre>
           '</div>';
         }).join('');
       }
+
+      var ideTotalEl = document.getElementById('eco-ide-total');
+      if (ideTotalEl) ideTotalEl.textContent = fmtNum(ideTotal);
+      var ideList = document.getElementById('eco-ide-list');
+      if (ideList) {
+        var channels = Array.isArray(ECO_STATE.idePluginsChannels) ? ECO_STATE.idePluginsChannels : [];
+        ideList.innerHTML = channels.map(function(ch) {
+          var targetAttr = (ch.url && ch.url.indexOf('http') === 0) ? ' target="_blank"' : '';
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9;">' +
+            '<div style="min-width:0;">' +
+              '<a href="' + (ch.url || '#ide-plugins') + '"' + targetAttr + ' style="font-family:var(--font-mono); font-size:0.8rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + ch.name + '</a>' +
+              '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">' + (ch.slug || '') + '</div>' +
+            '</div>' +
+            '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
+              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(ch.downloads) + '</div>' +
+              '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
     }
 
     function loadEcosystemDownloads(forceRefresh) {
@@ -1790,6 +1860,13 @@ print(answer)</code></pre>
             if (Array.isArray(data.github.repos) && data.github.repos.length) ECO_STATE.githubRepos = data.github.repos;
             ECO_STATE.githubLive = Boolean(data.github.live);
           }
+          if (data && data.ide_plugins && typeof data.ide_plugins.total_downloads === 'number') {
+            ECO_STATE.idePluginsTotal = Number(data.ide_plugins.total_downloads || 0);
+            if (typeof data.ide_plugins.downloads_30d === 'number') ECO_STATE.idePlugins30d = Number(data.ide_plugins.downloads_30d);
+            if (typeof data.ide_plugins.downloads_24h === 'number') ECO_STATE.idePlugins24h = Number(data.ide_plugins.downloads_24h);
+            if (Array.isArray(data.ide_plugins.channels) && data.ide_plugins.channels.length) ECO_STATE.idePluginsChannels = data.ide_plugins.channels;
+            ECO_STATE.idePluginsLive = Boolean(data.ide_plugins.live);
+          }
           renderEcosystemDownloads();
         })
         .catch(function() {
@@ -1812,6 +1889,13 @@ print(answer)</code></pre>
               if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
                 ECO_STATE.githubTotal = Number(hist.totals.github_total);
                 ECO_STATE.githubLive = true;
+              }
+              if (hist && hist.ide_plugins && typeof hist.ide_plugins.total_downloads === 'number') {
+                ECO_STATE.idePluginsTotal = Number(hist.ide_plugins.total_downloads || 0);
+                if (Array.isArray(hist.ide_plugins.channels) && hist.ide_plugins.channels.length) {
+                  ECO_STATE.idePluginsChannels = hist.ide_plugins.channels;
+                }
+                ECO_STATE.idePluginsLive = true;
               }
               if (hist && hist.repo_daily_clones && typeof hist.repo_daily_clones === 'object') {
                 var rrd = hist.repo_release_downloads || {};

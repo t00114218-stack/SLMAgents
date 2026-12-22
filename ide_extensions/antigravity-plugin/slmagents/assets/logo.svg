@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <!-- 10% outer margin preserved around 204x204 rounded square -->
+  <rect x="26" y="26" width="204" height="204" rx="44" fill="#0F172A" stroke="#34D399" stroke-width="6"/>
+  <!-- CPU Pins -->
+  <line x1="94" y1="52" x2="94" y2="76" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="128" y1="52" x2="128" y2="76" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="162" y1="52" x2="162" y2="76" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="94" y1="180" x2="94" y2="204" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="128" y1="180" x2="128" y2="204" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="162" y1="180" x2="162" y2="204" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="52" y1="94" x2="76" y2="94" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="52" y1="128" x2="76" y2="128" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="52" y1="162" x2="76" y2="162" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="180" y1="94" x2="204" y2="94" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="180" y1="128" x2="204" y2="128" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <line x1="180" y1="162" x2="204" y2="162" stroke="#34D399" stroke-width="8" stroke-linecap="round"/>
+  <!-- Inner Silicon Die -->
+  <rect x="76" y="76" width="104" height="104" rx="20" fill="#16243E" stroke="#10B981" stroke-width="6"/>
+  <!-- Verification Checkmark Core -->
+  <path d="M104 129L121 146L154 111" stroke="#34D399" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

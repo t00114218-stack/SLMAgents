@@ -2914,6 +2914,104 @@ def mount_harness_routes(app: FastAPI) -> None:
             "project_slug": _extract_project_slug_from_request(request),
         }
 
+    # -----------------------------------------------------------------------
+    # IDE & Antigravity Extension Coding, App Builder & Test Verifier Routes
+    # -----------------------------------------------------------------------
+
+    @app.post("/api/ide/build-app")
+    async def api_ide_build_app(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_build_app
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_build_app,
+            prompt=str(payload.get("prompt") or ""),
+            target_folder=str(payload.get("target_folder") or ""),
+            session_id=str(payload.get("session_id") or "ide_http_session"),
+        )
+
+    @app.post("/api/ide/diagnose-and-test")
+    async def api_ide_diagnose_and_test(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_diagnose_and_test_app
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_diagnose_and_test_app,
+            project_dir=str(payload.get("project_dir") or get_config().workspace_dir),
+            run_external_runners=bool(payload.get("run_external_runners", True)),
+        )
+
+    @app.post("/api/ide/generate-tests")
+    async def api_ide_generate_tests(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_generate_unit_tests
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_generate_unit_tests,
+            file_path=str(payload.get("file_path") or ""),
+            write_to_disk=bool(payload.get("write_to_disk", True)),
+            run_generated_tests=bool(payload.get("run_generated_tests", True)),
+        )
+
+    @app.post("/api/ide/fix-code")
+    async def api_ide_fix_code(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_fix_code_issues
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_fix_code_issues,
+            target_path=str(payload.get("target_path") or get_config().workspace_dir),
+            instruction=str(payload.get("instruction") or ""),
+        )
+
+    @app.post("/api/ide/verify-sql")
+    async def api_ide_verify_sql(request: Request) -> Dict[str, Any]:
+        from .mcp_server import ide_verify_sql
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            ide_verify_sql,
+            question_or_sql=str(payload.get("question_or_sql") or ""),
+            schema_or_db_path=str(payload.get("schema_or_db_path") or ""),
+        )
+
+    @app.post("/api/ide/ask-specialist")
+    async def api_ide_ask_specialist(request: Request) -> Dict[str, Any]:
+        from .mcp_server import dispatch_mcp_tool_call
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        _, structured, _ = await asyncio.to_thread(
+            dispatch_mcp_tool_call,
+            "slm_ask_specialist",
+            {"query": str(payload.get("query") or ""), "agent": payload.get("agent")},
+            get_config().workspace_dir,
+        )
+        return structured
+
     @app.get("/api/projects/{project_slug}/ui-screenshot")
     async def get_built_project_ui_screenshot(project_slug: str) -> FileResponse:
         from ..governance.policy import get_folder_permission_manager

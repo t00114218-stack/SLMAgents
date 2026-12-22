@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "slmagents-harness": {
+      "command": "python3",
+      "args": [
+        "-c",
+        "import os,sys; roots=[os.environ.get('SLMAGENTS_HOME',''), os.getcwd(), os.path.expanduser('~/Documents/SLMAgents'), os.path.expanduser('~/.slm_harness/central_sync'), os.path.expanduser('~/.slm_harness/agents/slm_harness/src')]; root=next((p for p in roots if p and os.path.isdir(os.path.join(p,'slm_harness'))),''); vpy=os.path.join(root,'.venv','bin','python') if root else ''; (os.environ.update({'PYTHONPATH': root + (os.pathsep + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else '')}), os.execv(vpy,[vpy,'-m','slm_harness.surfaces.cli_tui','mcp-serve'])) if (root and os.name!='nt' and os.path.isfile(vpy) and os.path.realpath(sys.executable)!=os.path.realpath(vpy)) else None; sys.path.insert(0,root) if root else None; from slm_harness.surfaces.mcp_server import serve_mcp_stdio; serve_mcp_stdio()"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
