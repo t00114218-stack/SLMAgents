@@ -1,19 +1,19 @@
-name: Track All-Time GitHub Traffic
+name: Daily Ecosystem Downloads & Git Clones Refresh
 
 on:
   schedule:
-    # Runs twice a week (Monday & Thursday at 00:15 UTC) — well inside GitHub's 14-day retention window
-    - cron: "15 0 * * 1,4"
+    # Refreshes every day at 00:15 UTC across PyPI, Hugging Face, Git Clones & Releases
+    - cron: "15 0 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  log-traffic:
+  refresh-downloads:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main script
+      - name: Checkout refresh script
         uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -30,22 +30,24 @@ jobs:
             git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
           }
 
-      - name: Fetch and merge 14-day GitHub clones & views
+      - name: Refresh unified downloads across PyPI, Hugging Face & GitHub
         env:
           TRAFFIC_PAT: ${{ secrets.TRAFFIC_PAT }}
+          SURYAPRAKASH_PAT: ${{ secrets.SURYAPRAKASH_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           python3 scripts/update_github_traffic.py --repo "${GITHUB_REPOSITORY}" --out-dir _traffic_data
 
-      - name: Commit cumulative traffic history to traffic-data branch
+      - name: Publish daily refreshed counts & badge to traffic-data branch
         working-directory: _traffic_data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add traffic_history.json TRAFFIC_SUMMARY.md
+          git add traffic_history.json TRAFFIC_SUMMARY.md badge_downloads.json
           if git diff --cached --quiet; then
-            echo "No new traffic changes to commit."
+            echo "No count changes to commit today."
           else
-            git commit -m "chore(traffic): update cumulative GitHub clones & views"
+            git commit -m "chore(stats): daily refresh of unified downloads across PyPI, HF & Git"
             git push -u origin traffic-data
           fi

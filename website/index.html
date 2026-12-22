@@ -228,7 +228,7 @@
             </div>
             <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Releases &amp; Research Papers</h2>
             <p class="eng-section-desc">
-              Real-time adoption across <strong>PyPI</strong> and <strong>Hugging Face Hub</strong>. This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
+              Unified downloads across <strong>PyPI</strong>, <strong>Hugging Face Hub</strong>, and <strong>GitHub</strong> (including Git clones &amp; releases), refreshed daily. This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
             </p>
           </div>
 
@@ -236,12 +236,12 @@
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
               <div>
-                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
-                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">9,438</div>
+                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads &middot; Daily Refresh</div>
+                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">13,274</div>
               </div>
               <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+202 last 30d &middot; +85 last 7d</div>
-                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">11 PyPI packages &middot; 5 HF models</div>
+                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+1,729 last 30d &middot; +958 last 24h &middot; Daily refresh</div>
+                <div id="eco-kpi-total-sub" style="font-size: 0.75rem; color: #047857;">Downloads across PyPI, Hugging Face &amp; GitHub</div>
               </div>
             </div>
 
@@ -283,7 +283,7 @@
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);">Live 30-day downloads pulled from Hugging Face Hub API</div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Live downloads pulled from Hugging Face Hub API</div>
                   </div>
                   <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
                 </div>
@@ -1592,31 +1592,43 @@ print(answer)</code></pre>
     var ECO_STATE = {
       pypiLive: false,
       hfLive: false,
+      githubLive: false,
+      githubTotal: 103,
+      github30d: 103,
+      github24h: 0,
       pypi: [
-        { name: 'slm-orchestrator', day: 3, week: 21, month: 34, with_mirrors: 2466, without_mirrors: 604 },
-        { name: 'slm-rag', day: 2, week: 21, month: 49, with_mirrors: 2364, without_mirrors: 637 },
-        { name: 'slm-summarizer', day: 2, week: 10, month: 23, with_mirrors: 1052, without_mirrors: 281 },
-        { name: 'slm-cli-agent', day: 2, week: 11, month: 37, with_mirrors: 855, without_mirrors: 271 },
-        { name: 'slm-document-parser', day: 1, week: 10, month: 24, with_mirrors: 779, without_mirrors: 213 },
-        { name: 'slm-code-interpreter', day: 1, week: 6, month: 17, with_mirrors: 752, without_mirrors: 195 },
-        { name: 'slm-db-migration', day: 0, week: 6, month: 18, with_mirrors: 728, without_mirrors: 189 },
-        { name: 'slm-sentence-pointer', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
-        { name: 'slm-text-to-sql', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
-        { name: 'slm-embeddings', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 },
-        { name: 'slm-math', day: 0, week: 0, month: 0, with_mirrors: 0, without_mirrors: 0 }
+        { name: 'slm-orchestrator', day: 82, week: 103, month: 116, with_mirrors: 2809, without_mirrors: 686 },
+        { name: 'slm-rag', day: 85, week: 106, month: 134, with_mirrors: 2720, without_mirrors: 722 },
+        { name: 'slm-summarizer', day: 74, week: 84, month: 97, with_mirrors: 1382, without_mirrors: 355 },
+        { name: 'slm-cli-agent', day: 82, week: 92, month: 119, with_mirrors: 1200, without_mirrors: 353 },
+        { name: 'slm-document-parser', day: 81, week: 90, month: 105, with_mirrors: 1117, without_mirrors: 294 },
+        { name: 'slm-db-migration', day: 84, week: 90, month: 102, with_mirrors: 1074, without_mirrors: 273 },
+        { name: 'slm-code-interpreter', day: 73, week: 79, month: 90, with_mirrors: 1072, without_mirrors: 268 },
+        { name: 'slm-math', day: 97, week: 97, month: 97, with_mirrors: 338, without_mirrors: 97 },
+        { name: 'slm-embeddings', day: 103, week: 103, month: 103, with_mirrors: 330, without_mirrors: 103 },
+        { name: 'slm-text-to-sql', day: 102, week: 102, month: 102, with_mirrors: 329, without_mirrors: 102 },
+        { name: 'slm-sentence-pointer', day: 95, week: 95, month: 95, with_mirrors: 313, without_mirrors: 95 }
       ],
       hf: [
-        { id: 'slmagents/slm-hspnet-sentence-pointer-onnx', downloads: 0 },
-        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF', downloads: 332 },
-        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B', downloads: 53 },
-        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit', downloads: 31 },
-        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX', downloads: 26 }
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF', downloads: 349, downloads_30d: 349 },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B', downloads: 54, downloads_30d: 54 },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX', downloads: 49, downloads_30d: 30 },
+        { id: 'slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit', downloads: 35, downloads_30d: 35 },
+        { id: 'slmagents/slm-hspnet-sentence-pointer', downloads: 0, downloads_30d: 0 },
+        { id: 'slmagents/slm-hspnet-sentence-pointer-gguf', downloads: 0, downloads_30d: 0 },
+        { id: 'slmagents/slm-hspnet-sentence-pointer-mlx-8bit', downloads: 0, downloads_30d: 0 },
+        { id: 'slmagents/slm-hspnet-sentence-pointer-onnx', downloads: 0, downloads_30d: 0 },
+        { id: 'slmagents/slm-hspnet-sentence-pointer-onnx-fp16', downloads: 0, downloads_30d: 0 }
       ]
     };
 
     var HF_META = {
+      'slmagents/slm-hspnet-sentence-pointer': { badge: 'NEW · SAFETENSORS', desc: '704 MB FP16 Base HSPNet Pointer' },
+      'slmagents/slm-hspnet-sentence-pointer-gguf': { badge: 'NEW · GGUF', desc: 'Q4_0 / Q8_0 / F16 Single-File GGUF v3' },
+      'slmagents/slm-hspnet-sentence-pointer-mlx-8bit': { badge: 'NEW · MLX 8-BIT', desc: '375 MB Apple Silicon MLX Pointer' },
+      'slmagents/slm-hspnet-sentence-pointer-onnx-fp16': { badge: 'NEW · FP16 ONNX', desc: '703 MB 4-Graph FP16 ONNX Pointer' },
       'slmagents/slm-hspnet-sentence-pointer-onnx': { badge: 'NEW · INT8 ONNX', desc: '353 MB Generation-Free CPU RAG Pointer' },
-      'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF': { badge: 'GGUF', desc: 'Ollama / llama.cpp Q4_K_M' },
+      'slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF': { badge: 'GGUF', desc: 'Ollama / llama.cpp Q8_0' },
       'slmagents/SLMAgents-Text2SQL-R1-1.5B': { badge: 'SAFETENSORS', desc: 'Base 1.5B Text-to-SQL R1' },
       'slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit': { badge: 'MLX 8-BIT', desc: 'Apple Silicon MLX Quantized' },
       'slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX': { badge: 'INT4 ONNX', desc: 'ONNX Runtime GenAI CPU' }
@@ -1643,8 +1655,13 @@ print(answer)</code></pre>
         return acc + (p.with_mirrors || 0);
       }, 0);
       var pypiMonth = pypiSorted.reduce(function(acc, p) { return acc + (p.month || 0); }, 0);
-      var pypiWeek = pypiSorted.reduce(function(acc, p) { return acc + (p.week || 0); }, 0);
+      var pypiDay = pypiSorted.reduce(function(acc, p) { return acc + (p.day || 0); }, 0);
       var hfTotal = ECO_STATE.hf.reduce(function(acc, m) { return acc + (m.downloads || 0); }, 0);
+      var hfMonth = ECO_STATE.hf.reduce(function(acc, m) { return acc + (m.downloads_30d != null ? m.downloads_30d : (m.downloads || 0)); }, 0);
+      var githubTotal = Number(ECO_STATE.githubTotal || 0);
+      var github30d = Number(ECO_STATE.github30d != null ? ECO_STATE.github30d : githubTotal);
+      var github24h = Number(ECO_STATE.github24h || 0);
+      var unifiedTotal = pypiTotal + hfTotal + githubTotal;
 
       var kpiTotal = document.getElementById('eco-kpi-total');
       var kpiStats = document.getElementById('eco-kpi-stats');
@@ -1652,22 +1669,18 @@ print(answer)</code></pre>
       var pypiCountEl = document.getElementById('eco-pypi-count');
       var badge = document.getElementById('eco-live-badge');
 
-      if (kpiTotal) kpiTotal.textContent = fmtNum(pypiTotal + hfTotal);
-      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth) + ' last 30d · +' + fmtNum(pypiWeek) + ' last 7d';
-      if (kpiTotalSub) kpiTotalSub.textContent = pypiSorted.length + ' PyPI packages · ' + ECO_STATE.hf.length + ' HF models';
+      if (kpiTotal) kpiTotal.textContent = fmtNum(unifiedTotal);
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d) + ' last 30d · +' + fmtNum(pypiDay + github24h) + ' last 24h · Daily refresh';
+      if (kpiTotalSub) kpiTotalSub.textContent = 'Downloads across PyPI, Hugging Face & GitHub';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
-        if (ECO_STATE.pypiLive && ECO_STATE.hfLive) {
-          badge.textContent = '● LIVE · PYPI + HF SYNCED';
-          badge.style.background = '#ecfdf5';
-          badge.style.color = '#047857';
-        } else if (ECO_STATE.hfLive) {
-          badge.textContent = '● LIVE HF · PYPI SNAPSHOT';
+        if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive) {
+          badge.textContent = '● LIVE · DAILY REFRESH';
           badge.style.background = '#ecfdf5';
           badge.style.color = '#047857';
         } else {
-          badge.textContent = '● VERIFIED SNAPSHOT';
+          badge.textContent = '● DAILY SNAPSHOT';
           badge.style.background = '#f4f4f5';
           badge.style.color = '#3f3f46';
         }
@@ -1691,7 +1704,7 @@ print(answer)</code></pre>
             '</div>' +
             '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
               '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(m.downloads) + '</div>' +
-              '<div style="font-size:0.66rem; color:var(--text-muted);">30d pulls</div>' +
+              '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>' +
             '</div>' +
           '</div>';
         }).join('');
@@ -1720,7 +1733,8 @@ print(answer)</code></pre>
       if (badge && forceRefresh) {
         badge.textContent = '● REFRESHING...';
       }
-      fetch('/api/stats/downloads')
+      var apiUrl = forceRefresh ? '/api/stats/downloads?refresh=1' : '/api/stats/downloads';
+      fetch(apiUrl)
         .then(function(r) {
           if (!r.ok) throw new Error('Backend stats unavailable');
           return r.json();
@@ -1734,22 +1748,34 @@ print(answer)</code></pre>
             ECO_STATE.hf = data.huggingface.models;
             ECO_STATE.hfLive = Boolean(data.huggingface.live);
           }
+          if (data && data.github && typeof data.github.total_downloads === 'number') {
+            ECO_STATE.githubTotal = Number(data.github.total_downloads || 0);
+            if (typeof data.github.downloads_30d === 'number') ECO_STATE.github30d = Number(data.github.downloads_30d);
+            if (typeof data.github.downloads_24h === 'number') ECO_STATE.github24h = Number(data.github.downloads_24h);
+            ECO_STATE.githubLive = Boolean(data.github.live);
+          }
           renderEcosystemDownloads();
         })
         .catch(function() {
-          fetch('https://huggingface.co/api/models?author=slmagents&full=true')
+          fetch('https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json')
             .then(function(r) {
-              if (!r.ok) throw new Error('HF API error');
+              if (!r.ok) throw new Error('Traffic JSON unavailable');
               return r.json();
             })
-            .then(function(models) {
-              if (Array.isArray(models) && models.length) {
-                ECO_STATE.hf = models.map(function(m) {
-                  return { id: m.id, downloads: Number(m.downloads || 0) };
-                }).sort(function(a, b) {
-                  return (b.downloads - a.downloads) || a.id.localeCompare(b.id);
+            .then(function(hist) {
+              if (hist && hist.pypi && Array.isArray(hist.pypi.packages) && hist.pypi.packages.length) {
+                ECO_STATE.pypi = hist.pypi.packages;
+                ECO_STATE.pypiLive = true;
+              }
+              if (hist && hist.huggingface && Array.isArray(hist.huggingface.models) && hist.huggingface.models.length) {
+                ECO_STATE.hf = hist.huggingface.models.map(function(m) {
+                  return { id: m.id, downloads: Number(m.downloads_all_time || m.downloads_30d || 0), downloads_30d: Number(m.downloads_30d || 0) };
                 });
                 ECO_STATE.hfLive = true;
+              }
+              if (hist && hist.totals && typeof hist.totals.github_total === 'number') {
+                ECO_STATE.githubTotal = Number(hist.totals.github_total);
+                ECO_STATE.githubLive = true;
               }
               renderEcosystemDownloads();
             })
@@ -1761,6 +1787,8 @@ print(answer)</code></pre>
 
     renderEcosystemDownloads();
     loadEcosystemDownloads(false);
+    // Daily / periodic auto-refresh for long-lived browser sessions
+    setInterval(function() { loadEcosystemDownloads(true); }, 24 * 60 * 60 * 1000);
   </script>
 </body>
 </html>

@@ -3560,18 +3560,19 @@ _PYPI_PUBLISHED_PACKAGES = [
     "slm-math",
 ]
 _PYPI_FALLBACK_BASELINE = {
-    "slm-orchestrator": {"day": 3, "week": 21, "month": 34, "with_mirrors": 2466, "without_mirrors": 604},
-    "slm-rag": {"day": 2, "week": 21, "month": 49, "with_mirrors": 2364, "without_mirrors": 637},
-    "slm-summarizer": {"day": 2, "week": 10, "month": 23, "with_mirrors": 1052, "without_mirrors": 281},
-    "slm-cli-agent": {"day": 2, "week": 11, "month": 37, "with_mirrors": 855, "without_mirrors": 271},
-    "slm-document-parser": {"day": 1, "week": 10, "month": 24, "with_mirrors": 779, "without_mirrors": 213},
-    "slm-code-interpreter": {"day": 1, "week": 6, "month": 17, "with_mirrors": 752, "without_mirrors": 195},
-    "slm-db-migration": {"day": 0, "week": 6, "month": 18, "with_mirrors": 728, "without_mirrors": 189},
-    "slm-sentence-pointer": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
-    "slm-text-to-sql": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
-    "slm-embeddings": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
-    "slm-math": {"day": 0, "week": 0, "month": 0, "with_mirrors": 0, "without_mirrors": 0},
+    "slm-orchestrator": {"day": 82, "week": 103, "month": 116, "with_mirrors": 2809, "without_mirrors": 686},
+    "slm-rag": {"day": 85, "week": 106, "month": 134, "with_mirrors": 2720, "without_mirrors": 722},
+    "slm-summarizer": {"day": 74, "week": 84, "month": 97, "with_mirrors": 1382, "without_mirrors": 355},
+    "slm-cli-agent": {"day": 82, "week": 92, "month": 119, "with_mirrors": 1200, "without_mirrors": 353},
+    "slm-document-parser": {"day": 81, "week": 90, "month": 105, "with_mirrors": 1117, "without_mirrors": 294},
+    "slm-code-interpreter": {"day": 73, "week": 79, "month": 90, "with_mirrors": 1072, "without_mirrors": 268},
+    "slm-db-migration": {"day": 84, "week": 90, "month": 102, "with_mirrors": 1074, "without_mirrors": 273},
+    "slm-sentence-pointer": {"day": 95, "week": 95, "month": 95, "with_mirrors": 313, "without_mirrors": 95},
+    "slm-text-to-sql": {"day": 102, "week": 102, "month": 102, "with_mirrors": 329, "without_mirrors": 102},
+    "slm-embeddings": {"day": 103, "week": 103, "month": 103, "with_mirrors": 330, "without_mirrors": 103},
+    "slm-math": {"day": 97, "week": 97, "month": 97, "with_mirrors": 338, "without_mirrors": 97},
 }
+_GITHUB_FALLBACK_DOWNLOADS = 103
 
 
 def _fetch_json_url(url: str, timeout: int = 8) -> Any:
@@ -3581,6 +3582,7 @@ def _fetch_json_url(url: str, timeout: int = 8) -> Any:
 
 
 def _fetch_pypi_pkg_stats(pkg: str) -> Dict[str, Any]:
+    base = _PYPI_FALLBACK_BASELINE.get(pkg, {})
     try:
         recent = _fetch_json_url(f"https://pypistats.org/api/packages/{pkg}/recent")
         overall = _fetch_json_url(f"https://pypistats.org/api/packages/{pkg}/overall")
@@ -3593,20 +3595,19 @@ def _fetch_pypi_pkg_stats(pkg: str) -> Dict[str, Any]:
             "day": int(rdata.get("last_day", 0)),
             "week": int(rdata.get("last_week", 0)),
             "month": int(rdata.get("last_month", 0)),
-            "with_mirrors": wm,
-            "without_mirrors": wo,
+            "with_mirrors": max(int(base.get("with_mirrors", 0)), wm),
+            "without_mirrors": max(int(base.get("without_mirrors", 0)), wo),
             "live": True,
         }
     except Exception:
-        base = _PYPI_FALLBACK_BASELINE.get(pkg, {})
         return {"name": pkg, **base, "live": False}
 
 
 @app.get("/api/stats/downloads")
-async def get_realtime_download_stats():
-    """Fetch real-time PyPI and Hugging Face download statistics with 5-minute TTL cache."""
+async def get_realtime_download_stats(refresh: bool = False):
+    """Fetch unified download statistics across PyPI, Hugging Face, and GitHub (clones + releases)."""
     now = time.time()
-    if _DOWNLOAD_STATS_CACHE["data"] and (now - _DOWNLOAD_STATS_CACHE["ts"] < 300):
+    if not refresh and _DOWNLOAD_STATS_CACHE["data"] and (now - _DOWNLOAD_STATS_CACHE["ts"] < 300):
         return _DOWNLOAD_STATS_CACHE["data"]
 
     loop = asyncio.get_event_loop()
@@ -3618,12 +3619,18 @@ async def get_realtime_download_stats():
         hf_models: List[Dict[str, Any]] = []
         hf_live = False
         try:
-            raw_models = _fetch_json_url("https://huggingface.co/api/models?author=slmagents&full=true")
+            raw_models = _fetch_json_url(
+                "https://huggingface.co/api/models?author=slmagents"
+                "&expand[]=downloads&expand[]=downloadsAllTime&expand[]=likes&expand[]=lastModified"
+            )
             hf_live = True
             for m in raw_models:
+                d30 = int(m.get("downloads", 0))
+                dall = max(d30, int(m.get("downloadsAllTime", d30)))
                 hf_models.append({
                     "id": m.get("id", ""),
-                    "downloads": int(m.get("downloads", 0)),
+                    "downloads": dall,
+                    "downloads_30d": d30,
                     "likes": int(m.get("likes", 0)),
                     "tags": m.get("tags", [])[:6],
                     "lastModified": m.get("lastModified", ""),
@@ -3631,6 +3638,46 @@ async def get_realtime_download_stats():
             hf_models.sort(key=lambda x: (-x["downloads"], x["id"]))
         except Exception:
             hf_models = []
+
+        github_total = _GITHUB_FALLBACK_DOWNLOADS
+        github_clones = _GITHUB_FALLBACK_DOWNLOADS
+        github_releases = 0
+        github_30d = _GITHUB_FALLBACK_DOWNLOADS
+        github_24h = 0
+        github_live = False
+        try:
+            gh_hist = _fetch_json_url(
+                "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
+            )
+            if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
+                t = gh_hist["totals"]
+                g_clones = int(t.get("total_clones", 0))
+                g_rels = int(t.get("release_downloads", 0))
+                gt = int(t.get("github_total") or (g_clones + g_rels))
+                if gt > 0:
+                    github_total = gt
+                    github_clones = g_clones
+                    github_releases = g_rels
+                    github_live = True
+                # Compute exact 30d & 24h GitHub clone velocity from daily map when available
+                rdc = gh_hist.get("repo_daily_clones")
+                if isinstance(rdc, dict) and rdc:
+                    import datetime as _dt
+                    today_u = _dt.datetime.now(_dt.timezone.utc).date()
+                    c30 = (today_u - _dt.timedelta(days=30)).isoformat()
+                    c24 = (today_u - _dt.timedelta(days=1)).isoformat()
+                    github_30d = sum(
+                        int((row or {}).get("count", 0))
+                        for dm in rdc.values() if isinstance(dm, dict)
+                        for d_str, row in dm.items() if str(d_str) >= c30
+                    )
+                    github_24h = sum(
+                        int((row or {}).get("count", 0))
+                        for dm in rdc.values() if isinstance(dm, dict)
+                        for d_str, row in dm.items() if str(d_str) >= c24
+                    )
+        except Exception:
+            pass
 
         pypi_totals = {
             "day": sum(p.get("day", 0) for p in pypi_results),
@@ -3640,8 +3687,11 @@ async def get_realtime_download_stats():
             "without_mirrors": sum(p.get("without_mirrors", 0) for p in pypi_results),
         }
         hf_total = sum(m.get("downloads", 0) for m in hf_models)
+        hf_30d_total = sum(m.get("downloads_30d", m.get("downloads", 0)) for m in hf_models)
+        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total
         return {
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "refresh_cadence": "daily",
             "pypi": {
                 "live": any(p.get("live") for p in pypi_results),
                 "published_count": len(pypi_results),
@@ -3652,10 +3702,19 @@ async def get_realtime_download_stats():
                 "live": hf_live,
                 "model_count": len(hf_models),
                 "total_downloads": hf_total,
+                "downloads_30d": hf_30d_total,
                 "models": hf_models,
             },
-            "ecosystem_total_with_mirrors": pypi_totals["with_mirrors"] + hf_total,
-            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total,
+            "github": {
+                "live": github_live,
+                "total_downloads": github_total,
+                "total_clones": github_clones,
+                "release_downloads": github_releases,
+                "downloads_30d": github_30d,
+                "downloads_24h": github_24h,
+            },
+            "ecosystem_total_with_mirrors": unified_total,
+            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total,
         }
 
     data = await loop.run_in_executor(None, _collect)
