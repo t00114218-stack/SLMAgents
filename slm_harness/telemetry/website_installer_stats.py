@@ -19,14 +19,24 @@ import json
 import os
 import re
 import threading
+import time
 import urllib.parse
 import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional
 
 DEFAULT_PORTAL_WEBSITE_STATS_URL = "https://www.slmagents.ai/api/stats/website-downloads"
+DEFAULT_HF_TELEMETRY_DATASET = "slmagents/slm-website-telemetry"
+DEFAULT_HF_TELEMETRY_FILENAME = "website_installer_downloads.json"
 
 _WEBSITE_COUNTER_LOCK = threading.Lock()
+_CLOUD_SYNC_LOCK = threading.Lock()
+_CLOUD_SYNC_STATE: Dict[str, Any] = {
+    "hydrated": False,
+    "dirty": False,
+    "worker_running": False,
+    "cached_remote_sessions": {},
+}
 _PROBE_UA_SUBSTRINGS = (
     "slmagents-check",
     "slmagents-daily-downloads-tracker",
@@ -220,6 +230,90 @@ def classify_installer_target(target_id: str, agent: str = "") -> Optional[str]:
     return None
 
 
+def _pull_hf_telemetry_sessions() -> Dict[str, Dict[str, Any]]:
+    """Hydrates persisted website download sessions from private HF dataset store across Space container rebuilds."""
+    if os.environ.get("SLM_OFFLINE") == "1":
+        return {}
+    token = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip()
+    if not token:
+        return {}
+    repo_id = (os.environ.get("SLM_TELEMETRY_HF_DATASET") or DEFAULT_HF_TELEMETRY_DATASET).strip()
+    url = f"https://huggingface.co/datasets/{repo_id}/resolve/main/{DEFAULT_HF_TELEMETRY_FILENAME}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "SLMAgents-Telemetry-Store/2.1",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if isinstance(payload, dict) and isinstance(payload.get("sessions"), dict):
+            return merge_session_ledgers(payload["sessions"])
+    except Exception:
+        pass
+    return {}
+
+
+def _flush_hf_telemetry_worker() -> None:
+    """Debounced background flush (4s) to private HF dataset so Space container rebuilds never lose unsynced downloads."""
+    try:
+        while True:
+            time.sleep(4.0)
+            with _CLOUD_SYNC_LOCK:
+                if not _CLOUD_SYNC_STATE["dirty"]:
+                    _CLOUD_SYNC_STATE["worker_running"] = False
+                    return
+                _CLOUD_SYNC_STATE["dirty"] = False
+
+            token = (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip()
+            if not token or os.environ.get("SLM_OFFLINE") == "1":
+                continue
+            repo_id = (os.environ.get("SLM_TELEMETRY_HF_DATASET") or DEFAULT_HF_TELEMETRY_DATASET).strip()
+            try:
+                from huggingface_hub import HfApi
+
+                remote_sessions = _pull_hf_telemetry_sessions()
+                local_state = read_local_website_downloads()
+                merged = merge_session_ledgers(
+                    _CLOUD_SYNC_STATE.get("cached_remote_sessions"),
+                    remote_sessions,
+                    local_state.get("sessions"),
+                )
+                with _CLOUD_SYNC_LOCK:
+                    _CLOUD_SYNC_STATE["cached_remote_sessions"] = merged
+                body = json.dumps(
+                    {
+                        "updated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "sessions": merged,
+                    },
+                    indent=2,
+                ).encode("utf-8")
+                HfApi(token=token).upload_file(
+                    path_or_fileobj=body,
+                    path_in_repo=DEFAULT_HF_TELEMETRY_FILENAME,
+                    repo_id=repo_id,
+                    repo_type="dataset",
+                    commit_message="chore(telemetry): persist live website installer download ledger",
+                )
+            except Exception:
+                pass
+    finally:
+        with _CLOUD_SYNC_LOCK:
+            _CLOUD_SYNC_STATE["worker_running"] = False
+
+
+def _schedule_hf_telemetry_flush() -> None:
+    if not (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip() or os.environ.get("SLM_OFFLINE") == "1":
+        return
+    with _CLOUD_SYNC_LOCK:
+        _CLOUD_SYNC_STATE["dirty"] = True
+        if not _CLOUD_SYNC_STATE["worker_running"]:
+            _CLOUD_SYNC_STATE["worker_running"] = True
+            threading.Thread(target=_flush_hf_telemetry_worker, daemon=True, name="slm-telemetry-flush").start()
+
+
 def record_website_installer_download(
     target_id: str,
     agent: str = "",
@@ -268,7 +362,8 @@ def record_website_installer_download(
         with open(tmp_path, "w", encoding="utf-8") as wf:
             json.dump(state, wf, indent=2)
         os.replace(tmp_path, path)
-        return state
+    _schedule_hf_telemetry_flush()
+    return state
 
 
 def fetch_remote_portal_website_stats(
@@ -320,6 +415,20 @@ def collect_website_installer_download_stats(
     local_state = read_local_website_downloads() if include_local else {"instance_id": "", "sessions": {}, "updated_at": ""}
     prev_sessions = _extract_sessions_from_stats_dict(prev_stats, fallback_key="persisted_baseline")
 
+    hf_store_sessions: Dict[str, Dict[str, Any]] = {}
+    if include_local and (os.environ.get("SLM_TELEMETRY_HF_TOKEN") or "").strip() and os.environ.get("SLM_OFFLINE") != "1":
+        with _CLOUD_SYNC_LOCK:
+            need_hydrate = not _CLOUD_SYNC_STATE["hydrated"]
+        if need_hydrate:
+            pulled = _pull_hf_telemetry_sessions()
+            with _CLOUD_SYNC_LOCK:
+                _CLOUD_SYNC_STATE["cached_remote_sessions"] = merge_session_ledgers(
+                    _CLOUD_SYNC_STATE.get("cached_remote_sessions"), pulled
+                )
+                _CLOUD_SYNC_STATE["hydrated"] = True
+        with _CLOUD_SYNC_LOCK:
+            hf_store_sessions = dict(_CLOUD_SYNC_STATE.get("cached_remote_sessions") or {})
+
     remote_live = False
     remote_sessions: Dict[str, Dict[str, Any]] = {}
     if fetch_remote_portal and os.environ.get("SLM_OFFLINE") != "1":
@@ -327,7 +436,7 @@ def collect_website_installer_download_stats(
         remote_live = bool(remote_payload.get("live"))
         remote_sessions = _extract_sessions_from_stats_dict(remote_payload, fallback_key="portal_remote")
 
-    merged_sessions = merge_session_ledgers(prev_sessions, remote_sessions, local_state.get("sessions"))
+    merged_sessions = merge_session_ledgers(prev_sessions, hf_store_sessions, remote_sessions, local_state.get("sessions"))
 
     macos_suite = 0
     windows_suite = 0

@@ -3647,6 +3647,7 @@ async def get_realtime_download_stats(refresh: bool = False):
         github_live = False
         gh_hist_ide_prev: Dict[str, Any] = {}
         gh_hist_web_prev: Dict[str, Any] = {}
+        gh_hist_pypi_prev: Dict[str, Dict[str, Any]] = {}
         try:
             gh_hist = _fetch_json_url(
                 "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
@@ -3656,6 +3657,10 @@ async def get_realtime_download_stats(refresh: bool = False):
                     gh_hist_ide_prev = gh_hist["ide_plugins"]
                 if isinstance(gh_hist.get("website_installers"), dict):
                     gh_hist_web_prev = gh_hist["website_installers"]
+                if isinstance(gh_hist.get("pypi"), dict) and isinstance(gh_hist["pypi"].get("packages"), list):
+                    gh_hist_pypi_prev = {
+                        str(p["name"]): p for p in gh_hist["pypi"]["packages"] if isinstance(p, dict) and p.get("name")
+                    }
             if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
                 t = gh_hist["totals"]
                 g_clones = int(t.get("total_clones", 0))
@@ -3693,6 +3698,18 @@ async def get_realtime_download_stats(refresh: bool = False):
                 "total": github_total,
             }
         ]
+
+        # Ensure PyPI counts never regress if pypistats.org rate-limits Hugging Face Space egress IPs
+        for p in pypi_results:
+            hist_p = gh_hist_pypi_prev.get(p.get("name", ""))
+            if isinstance(hist_p, dict):
+                p["with_mirrors"] = max(int(p.get("with_mirrors", 0)), int(hist_p.get("with_mirrors", 0)))
+                p["without_mirrors"] = max(int(p.get("without_mirrors", 0)), int(hist_p.get("without_mirrors", 0)))
+                if not p.get("live"):
+                    p["day"] = int(hist_p.get("day", p.get("day", 0)))
+                    p["week"] = int(hist_p.get("week", p.get("week", 0)))
+                    p["month"] = int(hist_p.get("month", p.get("month", 0)))
+                    p["live"] = True
 
         pypi_totals = {
             "day": sum(p.get("day", 0) for p in pypi_results),
