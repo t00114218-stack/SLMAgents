@@ -6804,6 +6804,13 @@ document.addEventListener("DOMContentLoaded", () => {
   setTimeout(loadSkillsFromRepo, 250);
   setTimeout(loadPersonalizationState, 300);
   setupDownloadLinkInterceptor();
+  document.addEventListener("click", (ev) => {
+    const dlAnchor = ev.target && ev.target.closest ? ev.target.closest('a[href*="/api/installers/download/"]') : null;
+    if (dlAnchor && typeof window.loadEcosystemDownloads === "function") {
+      setTimeout(() => window.loadEcosystemDownloads(false), 400);
+      setTimeout(() => window.loadEcosystemDownloads(false), 1500);
+    }
+  });
 });
 
 // ============================================================================

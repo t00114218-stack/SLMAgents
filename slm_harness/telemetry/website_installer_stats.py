@@ -479,7 +479,24 @@ def collect_website_installer_download_stats(
         remote_live = bool(remote_payload.get("live"))
         remote_sessions = _extract_sessions_from_stats_dict(remote_payload, fallback_key="portal_remote")
 
-    merged_sessions = merge_session_ledgers(prev_sessions, hf_store_sessions, remote_sessions, local_state.get("sessions"))
+    db_sessions: Dict[str, Dict[str, Any]] = {}
+    if include_local and not (os.environ.get("SLM_WEBSITE_DOWNLOADS_FILE") or "").strip():
+        try:
+            from slm_harness.telemetry.downloads_db import get_website_installer_stats_from_db
+
+            db_web = get_website_installer_stats_from_db()
+            if isinstance(db_web.get("sessions"), dict):
+                db_sessions = merge_session_ledgers(db_web["sessions"])
+        except Exception:
+            pass
+
+    merged_sessions = merge_session_ledgers(
+        prev_sessions,
+        hf_store_sessions,
+        remote_sessions,
+        db_sessions,
+        local_state.get("sessions"),
+    )
 
     macos_suite = 0
     windows_suite = 0

@@ -279,22 +279,68 @@ def broadcast_downloads_snapshot(snapshot: Dict[str, Any]) -> None:
         schedule_github_badge_writethrough(snapshot)
 
 
-def _put_github_branch_file(repo: str, branch: str, path: str, content_str: str, message: str, token: str) -> None:
-    sha = None
+def _put_github_tag_files(repo: str, tag_name: str, files_map: Dict[str, str], message: str, token: str) -> None:
+    """
+    Atomically updates files on `refs/tags/<tag_name>` via the GitHub Git Data API.
+    Using a Git tag instead of `refs/heads/<branch>` serves the exact same
+    `raw.githubusercontent.com/<repo>/traffic-data/<file>` URLs while preventing GitHub
+    from showing yellow 'had recent pushes — Compare & pull request' branch banners.
+    """
+    parent_sha: Optional[str] = None
+    base_tree_sha: Optional[str] = None
+    tag_exists = False
     try:
-        existing = _gh_api_request(f"/repos/{repo}/contents/{path}?ref={branch}", token=token, timeout=10)
-        if isinstance(existing, dict):
-            sha = existing.get("sha")
+        ref_obj = _gh_api_request(f"/repos/{repo}/git/ref/tags/{tag_name}", token=token, timeout=10)
+        if isinstance(ref_obj, dict) and isinstance(ref_obj.get("object"), dict):
+            parent_sha = str(ref_obj["object"].get("sha") or "") or None
+            tag_exists = bool(parent_sha)
     except Exception:
-        pass
-    payload: Dict[str, Any] = {
+        parent_sha = None
+
+    if parent_sha:
+        try:
+            commit_obj = _gh_api_request(f"/repos/{repo}/git/commits/{parent_sha}", token=token, timeout=10)
+            if isinstance(commit_obj, dict) and isinstance(commit_obj.get("tree"), dict):
+                base_tree_sha = str(commit_obj["tree"].get("sha") or "") or None
+        except Exception:
+            base_tree_sha = None
+
+    tree_entries = [
+        {"path": rel_path, "mode": "100644", "type": "blob", "content": content_str}
+        for rel_path, content_str in files_map.items()
+    ]
+    tree_body: Dict[str, Any] = {"tree": tree_entries}
+    if base_tree_sha:
+        tree_body["base_tree"] = base_tree_sha
+    new_tree = _gh_api_request(f"/repos/{repo}/git/trees", token=token, method="POST", body=tree_body, timeout=15)
+    if not isinstance(new_tree, dict) or not new_tree.get("sha"):
+        return
+
+    commit_body: Dict[str, Any] = {
         "message": message,
-        "content": base64.b64encode(content_str.encode("utf-8")).decode("ascii"),
-        "branch": branch,
+        "tree": new_tree["sha"],
+        "parents": [parent_sha] if parent_sha else [],
     }
-    if sha:
-        payload["sha"] = sha
-    _gh_api_request(f"/repos/{repo}/contents/{path}", token=token, method="PUT", body=payload, timeout=15)
+    new_commit = _gh_api_request(f"/repos/{repo}/git/commits", token=token, method="POST", body=commit_body, timeout=15)
+    if not isinstance(new_commit, dict) or not new_commit.get("sha"):
+        return
+
+    if tag_exists:
+        _gh_api_request(
+            f"/repos/{repo}/git/refs/tags/{tag_name}",
+            token=token,
+            method="PATCH",
+            body={"sha": new_commit["sha"], "force": True},
+            timeout=12,
+        )
+    else:
+        _gh_api_request(
+            f"/repos/{repo}/git/refs",
+            token=token,
+            method="POST",
+            body={"ref": f"refs/tags/{tag_name}", "sha": new_commit["sha"]},
+            timeout=12,
+        )
 
 
 def _github_writethrough_worker() -> None:
@@ -318,7 +364,7 @@ def _github_writethrough_worker() -> None:
                     continue
 
             try:
-                # 1. Update badge_downloads.json on traffic-data branch
+                # 1. Prepare badge_downloads.json + updated traffic_history.json for refs/tags/traffic-data
                 badge_json = json.dumps(
                     {
                         "schemaVersion": 1,
@@ -328,16 +374,8 @@ def _github_writethrough_worker() -> None:
                     },
                     indent=2,
                 ) + "\n"
-                _put_github_branch_file(
-                    repo=CANONICAL_GITHUB_REPO,
-                    branch="traffic-data",
-                    path="badge_downloads.json",
-                    content_str=badge_json,
-                    message=f"chore(telemetry): real-time download update ({unified:,})",
-                    token=token,
-                )
+                files_to_publish: Dict[str, str] = {"badge_downloads.json": badge_json}
 
-                # 2. Update traffic_history.json totals & website_installers ledger on traffic-data
                 try:
                     cur_file = _gh_api_request(
                         f"/repos/{CANONICAL_GITHUB_REPO}/contents/traffic_history.json?ref=traffic-data",
@@ -361,24 +399,27 @@ def _github_writethrough_worker() -> None:
                                 totals["huggingface_all_time"] = max(int(totals.get("huggingface_all_time") or 0), int(snap["huggingface"].get("total_downloads") or 0))
                             if isinstance(snap.get("pypi"), dict) and isinstance(snap["pypi"].get("totals"), dict):
                                 totals["pypi_with_mirrors"] = max(int(totals.get("pypi_with_mirrors") or 0), int(snap["pypi"]["totals"].get("with_mirrors") or 0))
-                            with _LIVE_GITHUB_LOCK:
-                                if _LIVE_GITHUB_STATE["source_daily_clones"]:
-                                    hist_obj["source_daily_clones"] = _LIVE_GITHUB_STATE["source_daily_clones"]
-                            new_hist_str = json.dumps(hist_obj, indent=2) + "\n"
-                            _gh_api_request(
-                                f"/repos/{CANONICAL_GITHUB_REPO}/contents/traffic_history.json",
-                                token=token,
-                                method="PUT",
-                                body={
-                                    "message": f"chore(telemetry): real-time sync traffic_history ({unified:,})",
-                                    "content": base64.b64encode(new_hist_str.encode("utf-8")).decode("ascii"),
-                                    "branch": "traffic-data",
-                                    "sha": cur_file["sha"],
-                                },
-                                timeout=15,
-                            )
+                            try:
+                                from slm_harness.telemetry.downloads_db import export_github_daily_clones_from_db
+
+                                db_sdc = export_github_daily_clones_from_db()
+                                if db_sdc:
+                                    hist_obj["source_daily_clones"] = db_sdc
+                            except Exception:
+                                with _LIVE_GITHUB_LOCK:
+                                    if _LIVE_GITHUB_STATE["source_daily_clones"]:
+                                        hist_obj["source_daily_clones"] = _LIVE_GITHUB_STATE["source_daily_clones"]
+                            files_to_publish["traffic_history.json"] = json.dumps(hist_obj, indent=2) + "\n"
                 except Exception:
                     pass
+
+                _put_github_tag_files(
+                    repo=CANONICAL_GITHUB_REPO,
+                    tag_name="traffic-data",
+                    files_map=files_to_publish,
+                    message=f"chore(telemetry): real-time download update ({unified:,})",
+                    token=token,
+                )
 
                 # 3. Update top-right GitHub About counter
                 about_text = f"📥 {unified:,} Downloads · {BASE_REPO_ABOUT}"
@@ -428,15 +469,31 @@ def ensure_realtime_poller_started(refresh_callback: Callable[[], Dict[str, Any]
 
     def _loop() -> None:
         last_total = 0
+        last_rev = 0
+        try:
+            from slm_harness.telemetry.downloads_db import get_dashboard_snapshot_from_db
+
+            init_snap = get_dashboard_snapshot_from_db()
+            last_total = int(init_snap.get("ecosystem_total_with_mirrors") or 0)
+            last_rev = int(init_snap.get("db_revision") or 0)
+            with _LIVE_GITHUB_LOCK:
+                _LIVE_GITHUB_STATE["last_pushed_unified_total"] = max(
+                    int(_LIVE_GITHUB_STATE.get("last_pushed_unified_total") or 0),
+                    last_total,
+                )
+        except Exception:
+            pass
+
         while True:
             try:
-                poll_live_github_clones_and_releases()
                 snap = refresh_callback()
                 if isinstance(snap, dict):
                     cur_total = int(snap.get("ecosystem_total_with_mirrors") or 0)
-                    if cur_total != last_total and last_total > 0:
+                    cur_rev = int(snap.get("db_revision") or 0)
+                    if (cur_total > last_total or cur_rev > last_rev) and last_total > 0:
                         broadcast_downloads_snapshot(snap)
                     last_total = max(last_total, cur_total)
+                    last_rev = max(last_rev, cur_rev)
             except Exception:
                 pass
             time.sleep(interval_sec)

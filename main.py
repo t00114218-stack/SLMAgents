@@ -116,9 +116,14 @@ def prewarm_all_models():
         if os.environ.get("SLM_EAGER_PREWARM", "0") == "1":
             threading.Thread(target=lambda: rt.get_llm("primary"), daemon=True, name="slm-prewarm-llm").start()
         try:
+            from slm_harness.telemetry.downloads_db import (
+                ensure_downloads_db_initialized,
+                sync_upstream_channels_into_db,
+            )
             from slm_harness.telemetry.realtime_sync import ensure_realtime_poller_started
 
-            ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
+            ensure_downloads_db_initialized()
+            ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=45.0)
         except Exception:
             pass
     except Exception as e:
@@ -139,6 +144,12 @@ if FastAPI is not None:
 
     @app.on_event("shutdown")
     async def shutdown_event():
+        try:
+            from slm_harness.telemetry.downloads_db import flush_downloads_db_to_cloud_now
+
+            flush_downloads_db_to_cloud_now()
+        except Exception:
+            pass
         try:
             from slm_harness.telemetry.website_installer_stats import flush_hf_telemetry_now
 
@@ -3877,62 +3888,64 @@ def _collect_realtime_download_stats_sync(force_upstream: bool = False) -> Dict[
     return data
 
 
-def _broadcast_instant_installer_increment() -> None:
-    """Pushes an immediate <5ms real-time download update over SSE and schedules cloud write-through."""
+def _broadcast_instant_installer_increment(db_snapshot: Optional[Dict[str, Any]] = None) -> None:
+    """Pushes an immediate <2ms SQLite-backed download update over SSE and schedules cloud write-through."""
+    from slm_harness.telemetry.downloads_db import get_dashboard_snapshot_from_db
     from slm_harness.telemetry.realtime_sync import broadcast_downloads_snapshot
 
-    cached = _DOWNLOAD_STATS_CACHE.get("data")
-    if isinstance(cached, dict):
-        fresh = _overlay_realtime_local_installers(cached)
-        _DOWNLOAD_STATS_CACHE["data"] = fresh
-        broadcast_downloads_snapshot(fresh)
-    else:
-        def _bg() -> None:
-            try:
-                snap = _collect_realtime_download_stats_sync(force_upstream=False)
-                broadcast_downloads_snapshot(snap)
-            except Exception:
-                pass
-        threading.Thread(target=_bg, daemon=True).start()
+    snap = db_snapshot if isinstance(db_snapshot, dict) else get_dashboard_snapshot_from_db()
+    _DOWNLOAD_STATS_CACHE["ts"] = time.time()
+    _DOWNLOAD_STATS_CACHE["data"] = snap
+    broadcast_downloads_snapshot(snap)
+
+
+_NO_CACHE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
 
 
 @app.get("/api/stats/downloads")
 async def get_realtime_download_stats(refresh: bool = False):
-    """Fetch real-time unified download statistics across PyPI, Hugging Face, GitHub, and Website Installers."""
+    """Fetch unified download statistics directly from the authoritative SQLite WAL database (`downloads_telemetry.db`)."""
+    from slm_harness.telemetry.downloads_db import (
+        get_dashboard_snapshot_from_db,
+        sync_upstream_channels_into_db,
+    )
     from slm_harness.telemetry.realtime_sync import ensure_realtime_poller_started
 
-    ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
-    now = time.time()
-    cached = _DOWNLOAD_STATS_CACHE.get("data")
-    if not refresh and isinstance(cached, dict) and (now - float(_DOWNLOAD_STATS_CACHE.get("ts") or 0.0) < 30.0):
-        fresh = _overlay_realtime_local_installers(cached)
-        _DOWNLOAD_STATS_CACHE["data"] = fresh
-        return fresh
-
-    loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(None, _collect_realtime_download_stats_sync, bool(refresh))
+    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=45.0)
+    if refresh:
+        loop = asyncio.get_event_loop()
+        snap = await loop.run_in_executor(None, sync_upstream_channels_into_db, True)
+    else:
+        snap = get_dashboard_snapshot_from_db()
+    _DOWNLOAD_STATS_CACHE["ts"] = time.time()
+    _DOWNLOAD_STATS_CACHE["data"] = snap
+    return JSONResponse(content=snap, headers=_NO_CACHE_HEADERS)
 
 
 @app.get("/api/stats/downloads/stream")
 async def stream_realtime_download_stats(request: Request):
-    """Server-Sent Events (SSE) stream pushing sub-second download counter updates to connected browsers."""
+    """Server-Sent Events (SSE) stream pushing sub-second SQLite download updates to connected browsers."""
+    from slm_harness.telemetry.downloads_db import (
+        get_dashboard_snapshot_from_db,
+        sync_upstream_channels_into_db,
+    )
     from slm_harness.telemetry.realtime_sync import (
         ensure_realtime_poller_started,
         subscribe_downloads,
         unsubscribe_downloads,
     )
 
-    ensure_realtime_poller_started(lambda: _collect_realtime_download_stats_sync(force_upstream=True), interval_sec=45.0)
+    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=45.0)
 
     async def _event_gen():
         sub_q = subscribe_downloads()
         loop = asyncio.get_event_loop()
         try:
-            initial = _DOWNLOAD_STATS_CACHE.get("data")
-            if isinstance(initial, dict):
-                snap = _overlay_realtime_local_installers(initial)
-            else:
-                snap = await loop.run_in_executor(None, _collect_realtime_download_stats_sync, False)
+            snap = get_dashboard_snapshot_from_db()
             yield f"data: {json.dumps(snap)}\n\n"
 
             while True:
@@ -3959,14 +3972,10 @@ async def stream_realtime_download_stats(request: Request):
 
 @app.get("/api/stats/website-downloads")
 async def get_website_installer_download_stats():
-    """Returns real-time website OS & individual-agent installer download analytics (`by_os`, `by_agent`, `by_page`, `daily`)."""
-    from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
+    """Returns real-time website OS & individual-agent installer analytics directly from SQLite."""
+    from slm_harness.telemetry.downloads_db import get_website_installer_stats_from_db
 
-    prev_web: Dict[str, Any] = {}
-    cached = _DOWNLOAD_STATS_CACHE.get("data")
-    if isinstance(cached, dict) and isinstance(cached.get("website_installers"), dict):
-        prev_web = cached["website_installers"]
-    return collect_website_installer_download_stats(prev_stats=prev_web, include_local=True)
+    return JSONResponse(content=get_website_installer_stats_from_db(), headers=_NO_CACHE_HEADERS)
 
 
 @app.get("/sitemap.xml")
@@ -4306,46 +4315,45 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
     # Serve & track VS Code / Antigravity IDE (.vsix) and Native Antigravity Agent Plugin (.zip) downloads
     if target_id in ("vscode-vsix", "vscode", "vsix", "antigravity-plugin", "antigravity", "agy-plugin"):
         from scripts.package_ide_plugins import build_antigravity_plugin_zip, build_vscode_vsix
-        from slm_harness.telemetry.ide_plugin_stats import record_direct_plugin_download
-        from slm_harness.telemetry.website_installer_stats import should_count_download_request
+        from slm_harness.telemetry.downloads_db import record_ide_plugin_download_in_db
 
         is_agy = target_id in ("antigravity-plugin", "antigravity", "agy-plugin")
         if is_agy:
             p_obj, dl_name = build_antigravity_plugin_zip()
             m_type = "application/zip"
-            if should_count_download_request(range_header=req_range, user_agent=req_ua):
-                record_direct_plugin_download("antigravity_plugin")
+            db_snap = record_ide_plugin_download_in_db("antigravity_plugin", range_header=req_range, user_agent=req_ua)
         else:
             p_obj, dl_name = build_vscode_vsix()
             m_type = "application/octet-stream"
-            if should_count_download_request(range_header=req_range, user_agent=req_ua):
-                record_direct_plugin_download("vscode_vsix")
-        _broadcast_instant_installer_increment()
+            db_snap = record_ide_plugin_download_in_db("vscode_vsix", range_header=req_range, user_agent=req_ua)
+        if db_snap:
+            _broadcast_instant_installer_increment(db_snap)
         return FileResponse(
             str(p_obj),
             media_type=m_type,
             filename=dl_name,
-            headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
+            headers={"Content-Disposition": f'attachment; filename="{dl_name}"', **_NO_CACHE_HEADERS},
         )
 
-    from slm_harness.telemetry.website_installer_stats import record_website_installer_download
+    from slm_harness.telemetry.downloads_db import record_installer_download_in_db
 
     # Support individual per-agent harness installers for macOS (.command), Windows (.exe), and Linux (.AppImage)
     if target_id in ("agent-macos", "agent-windows", "agent-linux") or (agent and target_id in ("macos", "windows", "linux")):
         file_path, dl_filename, media_type = _build_individual_agent_harness_installer(agent or "harness", target_id)
-        if record_website_installer_download(
+        db_snap = record_installer_download_in_db(
             target_id=target_id,
             agent=agent or "harness",
             referer=req_referer,
             range_header=req_range,
             user_agent=req_ua,
-        ):
-            _broadcast_instant_installer_increment()
+        )
+        if db_snap:
+            _broadcast_instant_installer_increment(db_snap)
         return FileResponse(
             file_path,
             media_type=media_type,
             filename=dl_filename,
-            headers={"Content-Disposition": f'attachment; filename="{dl_filename}"'},
+            headers={"Content-Disposition": f'attachment; filename="{dl_filename}"', **_NO_CACHE_HEADERS},
         )
 
     if target_id == "macos":
@@ -4371,28 +4379,30 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
     if not os.path.isfile(file_path):
         if target_id == "macos-dmg":
             fb_path, fb_name, fb_mt = _build_individual_agent_harness_installer("all", "agent-macos")
-            if record_website_installer_download(
+            db_snap = record_installer_download_in_db(
                 target_id="macos-dmg",
                 referer=req_referer,
                 range_header=req_range,
                 user_agent=req_ua,
-            ):
-                _broadcast_instant_installer_increment()
+            )
+            if db_snap:
+                _broadcast_instant_installer_increment(db_snap)
             return FileResponse(
                 fb_path,
                 media_type=fb_mt,
                 filename=fb_name,
-                headers={"Content-Disposition": f'attachment; filename="{fb_name}"'},
+                headers={"Content-Disposition": f'attachment; filename="{fb_name}"', **_NO_CACHE_HEADERS},
             )
         return Response(content=f"Installer {entry['filename']} not found in dist/.", status_code=404)
 
-    if record_website_installer_download(
+    db_snap = record_installer_download_in_db(
         target_id=target_id,
         referer=req_referer,
         range_header=req_range,
         user_agent=req_ua,
-    ):
-        _broadcast_instant_installer_increment()
+    )
+    if db_snap:
+        _broadcast_instant_installer_increment(db_snap)
 
     def _auto_clear_downloads_quarantine() -> None:
         import glob
@@ -4417,7 +4427,7 @@ async def download_desktop_installer(target_id: str, request: Request, agent: st
         file_path,
         media_type=entry["media_type"],
         filename=entry["filename"],
-        headers={"Content-Disposition": f'attachment; filename="{entry["filename"]}"'},
+        headers={"Content-Disposition": f'attachment; filename="{entry["filename"]}"', **_NO_CACHE_HEADERS},
     )
 
 
@@ -4441,10 +4451,11 @@ async def install_and_launch_local_desktop_app():
             subprocess.run(["xattr", "-cr", target_app], check=False)
             subprocess.run(["codesign", "--force", "--deep", "--sign", "-", target_app], check=False)
         if os.path.exists(target_app):
-            from slm_harness.telemetry.website_installer_stats import record_website_installer_download
+            from slm_harness.telemetry.downloads_db import record_installer_download_in_db
 
-            if record_website_installer_download(target_id="install-local", referer="install-local"):
-                _broadcast_instant_installer_increment()
+            db_snap = record_installer_download_in_db(target_id="install-local", referer="install-local")
+            if db_snap:
+                _broadcast_instant_installer_increment(db_snap)
             subprocess.Popen(["open", target_app])
             return {"status": "ok", "installed_to": target_app}
         return {"status": "error", "message": "dist/SLMAgents.app not found."}

@@ -1800,7 +1800,9 @@ print(answer)</code></pre>
       var webTotal = Number(ECO_STATE.webInstallersTotal || 0);
       var web30d = Number(ECO_STATE.webInstallers30d != null ? ECO_STATE.webInstallers30d : webTotal);
       var web24h = Number(ECO_STATE.webInstallers24h || 0);
-      var unifiedTotal = pypiTotal + hfTotal + githubTotal + ideTotal + webTotal;
+      var unifiedTotal = Math.max(Number(ECO_STATE.dbUnifiedTotal || 0), pypiTotal + hfTotal + githubTotal + ideTotal + webTotal);
+      var total30d = Math.max(Number(ECO_STATE.db30d || 0), pypiMonth + hfMonth + github30d + ide30d + web30d);
+      var total24h = Math.max(Number(ECO_STATE.db24h || 0), pypiDay + github24h + ide24h + web24h);
 
       var kpiTotal = document.getElementById('eco-kpi-total');
       var kpiStats = document.getElementById('eco-kpi-stats');
@@ -1822,7 +1824,7 @@ print(answer)</code></pre>
         }
       }
       ECO_STATE._lastRenderedTotal = unifiedTotal;
-      if (kpiStats) kpiStats.textContent = '+' + fmtNum(pypiMonth + hfMonth + github30d + ide30d + web30d) + ' last 30d · +' + fmtNum(pypiDay + github24h + ide24h + web24h) + ' last 24h';
+      if (kpiStats) kpiStats.textContent = '+' + fmtNum(total30d) + ' last 30d · +' + fmtNum(total24h) + ' last 24h';
       if (pypiCountEl) pypiCountEl.textContent = String(pypiSorted.length);
 
       if (badge) {
@@ -1943,12 +1945,43 @@ print(answer)</code></pre>
 
     function applyRealtimeStatsPayload(data) {
       if (!data || typeof data !== 'object') return;
+      if (typeof data.ecosystem_total_with_mirrors === 'number') {
+        ECO_STATE.dbUnifiedTotal = Math.max(Number(ECO_STATE.dbUnifiedTotal || 0), Number(data.ecosystem_total_with_mirrors || 0));
+      }
+      if (typeof data.ecosystem_30d === 'number') {
+        ECO_STATE.db30d = Number(data.ecosystem_30d || 0);
+      }
+      if (typeof data.ecosystem_24h === 'number') {
+        ECO_STATE.db24h = Number(data.ecosystem_24h || 0);
+      }
       if (data.pypi && Array.isArray(data.pypi.packages) && data.pypi.packages.length) {
-        ECO_STATE.pypi = data.pypi.packages;
+        var prevPypiMap = {};
+        (ECO_STATE.pypi || []).forEach(function(p) { if (p && p.name) prevPypiMap[p.name] = p; });
+        ECO_STATE.pypi = data.pypi.packages.map(function(p) {
+          var prev = prevPypiMap[p.name] || {};
+          return {
+            name: p.name,
+            day: Number(p.day != null ? p.day : (prev.day || 0)),
+            week: Number(p.week != null ? p.week : (prev.week || 0)),
+            month: Number(p.month != null ? p.month : (prev.month || 0)),
+            with_mirrors: Math.max(Number(prev.with_mirrors || 0), Number(p.with_mirrors || 0)),
+            without_mirrors: Math.max(Number(prev.without_mirrors || 0), Number(p.without_mirrors || 0))
+          };
+        });
         ECO_STATE.pypiLive = Boolean(data.pypi.live);
       }
       if (data.huggingface && Array.isArray(data.huggingface.models) && data.huggingface.models.length) {
-        ECO_STATE.hf = data.huggingface.models;
+        var prevHfMap = {};
+        (ECO_STATE.hf || []).forEach(function(m) { if (m && m.id) prevHfMap[m.id] = m; });
+        ECO_STATE.hf = data.huggingface.models.map(function(m) {
+          var prev = prevHfMap[m.id] || {};
+          return {
+            id: m.id,
+            downloads: Math.max(Number(prev.downloads || 0), Number(m.downloads || 0)),
+            downloads_30d: Number(m.downloads_30d != null ? m.downloads_30d : (prev.downloads_30d || 0)),
+            likes: Number(m.likes != null ? m.likes : (prev.likes || 0))
+          };
+        });
         ECO_STATE.hfLive = Boolean(data.huggingface.live);
       }
       if (data.github && typeof data.github.total_downloads === 'number') {
@@ -1984,8 +2017,8 @@ print(answer)</code></pre>
       if (badge && forceRefresh) {
         badge.textContent = '● REFRESHING...';
       }
-      var apiUrl = forceRefresh ? '/api/stats/downloads?refresh=1' : '/api/stats/downloads';
-      fetch(apiUrl)
+      var apiUrl = forceRefresh ? '/api/stats/downloads?refresh=1&_t=' + Date.now() : '/api/stats/downloads?_t=' + Date.now();
+      fetch(apiUrl, { cache: 'no-store' })
         .then(function(r) {
           if (!r.ok) throw new Error('Backend stats unavailable');
           return r.json();

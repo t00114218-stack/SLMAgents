@@ -511,6 +511,33 @@ def main() -> int:
         "source_plugin_release_downloads": dict(sorted(source_plugin_release_downloads.items())),
     }
 
+    # Sync authoritative SQLite WAL database (`downloads_telemetry.db`) and cloud DB backup if configured
+    try:
+        from slm_harness.telemetry.downloads_db import (
+            ensure_downloads_db_initialized,
+            flush_downloads_db_to_cloud_now,
+            get_dashboard_snapshot_from_db,
+            ingest_traffic_history_dict_into_db,
+        )
+
+        ensure_downloads_db_initialized()
+        ingest_traffic_history_dict_into_db(output_data)
+        if hf_tel_tok:
+            os.environ.setdefault("SLM_TELEMETRY_HF_TOKEN", hf_tel_tok)
+            flush_downloads_db_to_cloud_now()
+        db_snap = get_dashboard_snapshot_from_db()
+        db_unified = int(db_snap.get("ecosystem_total_with_mirrors") or 0)
+        if db_unified > unified_total:
+            unified_total = db_unified
+            output_data["totals"]["unified_total_downloads"] = unified_total
+            if isinstance(db_snap.get("website_installers"), dict):
+                output_data["website_installers"] = db_snap["website_installers"]
+                output_data["totals"]["website_installers_total"] = int(
+                    db_snap["website_installers"].get("total_downloads") or 0
+                )
+    except Exception:
+        pass
+
     badge_payload = {
         "schemaVersion": 1,
         "label": "Downloads",
