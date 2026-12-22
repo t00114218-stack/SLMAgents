@@ -2,20 +2,22 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-22T04:57:58Z",
+  "updated_at": "2026-12-22T10:21:01Z",
   "totals": {
-    "unified_total_downloads": 13274,
-    "recent_30d_downloads": 1731,
+    "unified_total_downloads": 13307,
+    "recent_30d_downloads": 1761,
     "recent_7d_downloads": 1041,
-    "recent_24h_downloads": 958,
-    "total_clones": 103,
-    "total_unique_cloners_sum": 65,
+    "recent_24h_downloads": 988,
+    "total_clones": 133,
+    "total_unique_cloners_sum": 73,
     "release_downloads": 0,
-    "github_total": 103,
+    "github_total": 133,
     "pypi_with_mirrors": 12684,
     "pypi_without_mirrors": 3348,
     "huggingface_all_time": 487,
     "huggingface_30d": 468,
+    "ide_plugins_total": 3,
+    "website_installers_total": 0,
     "stars": 5,
     "forks": 2,
     "watchers": 4
@@ -192,6 +194,96 @@
       }
     ]
   },
+  "ide_plugins": {
+    "live": true,
+    "extension_id": "slmagents.slmagents-coding-studio",
+    "antigravity_plugin_id": "slmagents",
+    "version": "0.2.2",
+    "total_downloads": 3,
+    "downloads_30d": 0,
+    "downloads_24h": 0,
+    "open_vsx_antigravity": 0,
+    "vscode_marketplace": 0,
+    "github_releases": 0,
+    "direct_portal": 3,
+    "direct_vscode_vsix": 0,
+    "direct_antigravity_plugin": 0,
+    "channels": [
+      {
+        "id": "open-vsx",
+        "name": "Antigravity IDE / Open VSX",
+        "slug": "slmagents/slmagents-coding-studio",
+        "downloads": 0,
+        "published": false,
+        "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio"
+      },
+      {
+        "id": "vscode-marketplace",
+        "name": "VS Code Marketplace",
+        "slug": "slmagents.slmagents-coding-studio",
+        "downloads": 0,
+        "published": false,
+        "url": "https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio"
+      },
+      {
+        "id": "direct-and-github",
+        "name": "Direct VSIX & Antigravity Bundle",
+        "slug": "slmagents.ai + GitHub Releases",
+        "downloads": 3,
+        "published": true,
+        "url": "https://github.com/t00114218-stack/SLMAgents/releases"
+      }
+    ]
+  },
+  "website_installers": {
+    "live": false,
+    "instance_id": "",
+    "updated_at": "2026-12-22T10:20:59Z",
+    "total_downloads": 0,
+    "downloads_30d": 0,
+    "downloads_24h": 0,
+    "macos_installer": 0,
+    "windows_installer": 0,
+    "linux_installer": 0,
+    "agent_installers": 0,
+    "agent_macos": 0,
+    "agent_windows": 0,
+    "agent_linux": 0,
+    "by_agent": {},
+    "by_page": {},
+    "daily": {},
+    "sessions": {},
+    "channels": [
+      {
+        "id": "macos-installer",
+        "name": "macOS Standalone Installer",
+        "slug": ".dmg / .command \u00b7 Apple Silicon & Intel",
+        "downloads": 0,
+        "url": "#os-installers"
+      },
+      {
+        "id": "windows-installer",
+        "name": "Windows 10 / 11 Setup",
+        "slug": ".exe \u00b7 64-bit Portable Runtime",
+        "downloads": 0,
+        "url": "#os-installers"
+      },
+      {
+        "id": "linux-installer",
+        "name": "Linux Standalone AppImage",
+        "slug": ".AppImage \u00b7 Ubuntu / Debian / Fedora",
+        "downloads": 0,
+        "url": "#os-installers"
+      },
+      {
+        "id": "agent-installers",
+        "name": "Individual Agent + Harness Bundles",
+        "slug": "macOS (0) \u00b7 Win (0) \u00b7 Linux (0)",
+        "downloads": 0,
+        "url": "#os-installers"
+      }
+    ]
+  },
   "repo_daily_clones": {
     "t00114218-stack/SLMAgents": {
       "2026-12-06": {
@@ -311,6 +403,10 @@
       "2026-12-20": {
         "count": 1,
         "uniques": 1
+      },
+      "2026-12-21": {
+        "count": 3,
+        "uniques": 1
       }
     },
     "SuryaprakashCV/SLM-RAG": {
@@ -369,6 +465,10 @@
       "2026-12-20": {
         "count": 1,
         "uniques": 1
+      },
+      "2026-12-21": {
+        "count": 4,
+        "uniques": 2
       }
     },
     "SuryaprakashCV/SLMAgents": {
@@ -427,6 +527,10 @@
       "2026-12-20": {
         "count": 27,
         "uniques": 11
+      },
+      "2026-12-21": {
+        "count": 23,
+        "uniques": 5
       }
     },
     "t00114218-stack/SLMAgentsPortal": {
@@ -489,6 +593,13 @@
     }
   },
   "repo_release_downloads": {
+    "SuryaprakashCV/SLM---Orchestrator": 0,
+    "SuryaprakashCV/SLM-RAG": 0,
+    "SuryaprakashCV/SLMAgents": 0,
+    "t00114218-stack/SLMAgents": 0,
+    "t00114218-stack/SLMAgentsPortal": 0
+  },
+  "repo_plugin_release_downloads": {
     "SuryaprakashCV/SLM---Orchestrator": 0,
     "SuryaprakashCV/SLM-RAG": 0,
     "SuryaprakashCV/SLMAgents": 0,
