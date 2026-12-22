@@ -2,12 +2,12 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-22T14:39:46Z",
+  "updated_at": "2026-12-22T15:00:52Z",
   "totals": {
-    "unified_total_downloads": 13741,
-    "recent_30d_downloads": 2195,
+    "unified_total_downloads": 13744,
+    "recent_30d_downloads": 2198,
     "recent_7d_downloads": 1041,
-    "recent_24h_downloads": 1202,
+    "recent_24h_downloads": 1205,
     "total_clones": 285,
     "total_unique_cloners_sum": 124,
     "release_downloads": 0,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 707,
     "huggingface_30d": 688,
     "ide_plugins_total": 3,
-    "website_installers_total": 62,
+    "website_installers_total": 65,
     "stars": 5,
     "forks": 2,
     "watchers": 4
@@ -238,12 +238,12 @@
   "website_installers": {
     "live": true,
     "instance_id": "",
-    "updated_at": "2026-12-22T14:39:45Z",
-    "total_downloads": 62,
-    "downloads_30d": 62,
-    "downloads_24h": 62,
-    "macos_installer": 3,
-    "windows_installer": 2,
+    "updated_at": "2026-12-22T15:00:50Z",
+    "total_downloads": 65,
+    "downloads_30d": 65,
+    "downloads_24h": 65,
+    "macos_installer": 5,
+    "windows_installer": 3,
     "linux_installer": 2,
     "agent_installers": 55,
     "agent_macos": 20,
@@ -277,10 +277,10 @@
     },
     "by_page": {
       "direct": 52,
-      "index.html": 10
+      "index.html": 13
     },
     "daily": {
-      "2026-12-22": 62
+      "2026-12-22": 65
     },
     "sessions": {
       "14a0ec25111b": {
@@ -323,17 +323,6 @@
           "2026-12-22": 52
         }
       },
-      "96dd6f43aeae": {
-        "macos_installer": 0,
-        "windows_installer": 0,
-        "linux_installer": 0,
-        "agent_macos": 0,
-        "agent_windows": 0,
-        "agent_linux": 0,
-        "by_agent": {},
-        "by_page": {},
-        "daily": {}
-      },
       "b7f0b2ad8d56": {
         "macos_installer": 2,
         "windows_installer": 2,
@@ -354,15 +343,34 @@
         }
       },
       "d8d4714a14ee": {
-        "macos_installer": 0,
+        "macos_installer": 1,
+        "windows_installer": 1,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 0,
+        "by_agent": {},
+        "by_page": {
+          "index.html": 2
+        },
+        "daily": {
+          "2026-12-22": 2
+        }
+      },
+      "e0d35584bbc3": {
+        "macos_installer": 1,
         "windows_installer": 0,
         "linux_installer": 0,
         "agent_macos": 0,
         "agent_windows": 0,
         "agent_linux": 0,
         "by_agent": {},
-        "by_page": {},
-        "daily": {}
+        "by_page": {
+          "index.html": 1
+        },
+        "daily": {
+          "2026-12-22": 1
+        }
       }
     },
     "channels": [
@@ -370,14 +378,14 @@
         "id": "macos-installer",
         "name": "macOS Standalone Installer",
         "slug": ".dmg / .command \u00b7 Apple Silicon & Intel",
-        "downloads": 3,
+        "downloads": 5,
         "url": "#os-installers"
       },
       {
         "id": "windows-installer",
         "name": "Windows 10 / 11 Setup",
         "slug": ".exe \u00b7 64-bit Portable Runtime",
-        "downloads": 2,
+        "downloads": 3,
         "url": "#os-installers"
       },
       {
