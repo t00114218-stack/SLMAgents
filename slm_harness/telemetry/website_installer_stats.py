@@ -1,0 +1,415 @@
+"""
+Real-Time Website OS & Agent Installer Download Telemetry (`www.slmagents.ai`).
+
+Tracks every installer download served from the SLMAgents website across all 30+ pages:
+  1. macOS Standalone Suite (`GET /api/installers/download/macos-dmg`, `/macos`, `POST /api/installers/install-local`)
+  2. Windows 10 / 11 Setup (`GET /api/installers/download/windows`)
+  3. Linux Standalone AppImage (`GET /api/installers/download/linux`)
+  4. Individual Agent + 10-Plane Harness OS Installers (`GET /api/installers/download/agent-macos`, `/agent-windows`, `/agent-linux`)
+
+Uses an atomic per-`instance_id` session ledger (`sessions[instance_id]`) so that:
+  - Daily syncs into GitHub `traffic-data/traffic_history.json` are 100% idempotent (zero double-counting).
+  - Ephemeral container rebuilds/restarts on Hugging Face Spaces never reset or stall historical download counts.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import threading
+import urllib.parse
+import urllib.request
+import uuid
+from typing import Any, Dict, List, Optional
+
+DEFAULT_PORTAL_WEBSITE_STATS_URL = "https://www.slmagents.ai/api/stats/website-downloads"
+
+_WEBSITE_COUNTER_LOCK = threading.Lock()
+_PROBE_UA_SUBSTRINGS = (
+    "slmagents-check",
+    "slmagents-daily-downloads-tracker",
+    "slmagents-plugin-telemetry",
+    "uptimerobot",
+    "pingdom",
+    "statuscake",
+)
+
+
+def _website_stats_path() -> str:
+    override = (os.environ.get("SLM_WEBSITE_DOWNLOADS_FILE") or "").strip()
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    return os.path.expanduser("~/.slm_harness/website_installer_downloads.json")
+
+
+def _empty_bucket() -> Dict[str, Any]:
+    return {
+        "macos_installer": 0,
+        "windows_installer": 0,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 0,
+        "by_agent": {},
+        "by_page": {},
+        "daily": {},
+    }
+
+
+def _sanitize_int_map(raw: Any) -> Dict[str, int]:
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, int] = {}
+    for k, v in raw.items():
+        key = str(k or "").strip()
+        if not key:
+            continue
+        try:
+            iv = max(0, int(v or 0))
+        except (TypeError, ValueError):
+            iv = 0
+        if iv > 0:
+            out[key] = iv
+    return out
+
+
+def _sanitize_bucket(raw: Any) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        return _empty_bucket()
+    return {
+        "macos_installer": max(0, int(raw.get("macos_installer") or 0)),
+        "windows_installer": max(0, int(raw.get("windows_installer") or 0)),
+        "linux_installer": max(0, int(raw.get("linux_installer") or 0)),
+        "agent_macos": max(0, int(raw.get("agent_macos") or 0)),
+        "agent_windows": max(0, int(raw.get("agent_windows") or 0)),
+        "agent_linux": max(0, int(raw.get("agent_linux") or 0)),
+        "by_agent": _sanitize_int_map(raw.get("by_agent")),
+        "by_page": _sanitize_int_map(raw.get("by_page")),
+        "daily": _sanitize_int_map(raw.get("daily")),
+    }
+
+
+def _merge_two_buckets_max(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
+    sa = _sanitize_bucket(a)
+    sb = _sanitize_bucket(b)
+    merged: Dict[str, Any] = {
+        "macos_installer": max(sa["macos_installer"], sb["macos_installer"]),
+        "windows_installer": max(sa["windows_installer"], sb["windows_installer"]),
+        "linux_installer": max(sa["linux_installer"], sb["linux_installer"]),
+        "agent_macos": max(sa["agent_macos"], sb["agent_macos"]),
+        "agent_windows": max(sa["agent_windows"], sb["agent_windows"]),
+        "agent_linux": max(sa["agent_linux"], sb["agent_linux"]),
+        "by_agent": {},
+        "by_page": {},
+        "daily": {},
+    }
+    for map_key in ("by_agent", "by_page", "daily"):
+        keys = set(sa[map_key].keys()) | set(sb[map_key].keys())
+        merged[map_key] = {
+            k: max(int(sa[map_key].get(k, 0)), int(sb[map_key].get(k, 0)))
+            for k in sorted(keys)
+            if max(int(sa[map_key].get(k, 0)), int(sb[map_key].get(k, 0))) > 0
+        }
+    return merged
+
+
+def merge_session_ledgers(*session_maps: Optional[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Idempotently merges per-`instance_id` download ledgers across restarts and daily syncs."""
+    merged: Dict[str, Dict[str, Any]] = {}
+    for smap in session_maps:
+        if not isinstance(smap, dict):
+            continue
+        for inst_id, bucket in smap.items():
+            iid = re.sub(r"[^a-zA-Z0-9_-]", "", str(inst_id or ""))[:40]
+            if not iid or not isinstance(bucket, dict):
+                continue
+            if iid in merged:
+                merged[iid] = _merge_two_buckets_max(merged[iid], bucket)
+            else:
+                merged[iid] = _sanitize_bucket(bucket)
+    return dict(sorted(merged.items()))
+
+
+def should_count_download_request(range_header: str = "", user_agent: str = "") -> bool:
+    """
+    Deduplicates multi-chunk HTTP Range requests and filters synthetic health-check probes.
+    Counts full GET downloads and initial `Range: bytes=0-...` downloads (excluding tiny <=128B probes).
+    """
+    ua_low = (user_agent or "").strip().lower()
+    if any(probe in ua_low for probe in _PROBE_UA_SUBSTRINGS):
+        return False
+
+    rng = (range_header or "").strip().lower()
+    if not rng:
+        return True
+    if not rng.startswith("bytes="):
+        return True
+    spec = rng[len("bytes=") :].split(",", 1)[0].strip()
+    if not spec.startswith("0-"):
+        # Continuation chunk (e.g. bytes=65536-131071) — already counted on byte 0
+        return False
+    end_part = spec[2:].strip()
+    if end_part.isdigit() and int(end_part) <= 127:
+        # Tiny header probe (e.g. bytes=0-63)
+        return False
+    return True
+
+
+def normalize_referer_page(referer: str) -> str:
+    raw = (referer or "").strip()
+    if not raw:
+        return "direct"
+    try:
+        parsed = urllib.parse.urlparse(raw)
+        path = (parsed.path or "/").strip()
+        if path in ("", "/"):
+            return "index.html"
+        seg = path.rstrip("/").split("/")[-1]
+        clean = re.sub(r"[^a-zA-Z0-9._-]", "", seg)[:48]
+        return clean or "index.html"
+    except Exception:
+        return "direct"
+
+
+def read_local_website_downloads() -> Dict[str, Any]:
+    path = _website_stats_path()
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                inst_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(loaded.get("instance_id") or ""))[:40]
+                if not inst_id:
+                    inst_id = uuid.uuid4().hex[:12]
+                sessions = merge_session_ledgers(loaded.get("sessions"))
+                if inst_id not in sessions:
+                    sessions[inst_id] = _empty_bucket()
+                return {
+                    "instance_id": inst_id,
+                    "sessions": sessions,
+                    "updated_at": str(loaded.get("updated_at") or ""),
+                }
+        except Exception:
+            pass
+
+    fresh_id = uuid.uuid4().hex[:12]
+    return {
+        "instance_id": fresh_id,
+        "sessions": {fresh_id: _empty_bucket()},
+        "updated_at": "",
+    }
+
+
+def classify_installer_target(target_id: str, agent: str = "") -> Optional[str]:
+    tid = (target_id or "").strip().lower()
+    ag = (agent or "").strip().lower()
+    if tid in ("agent-macos",) or (ag and tid == "macos"):
+        return "agent_macos"
+    if tid in ("agent-windows",) or (ag and tid == "windows"):
+        return "agent_windows"
+    if tid in ("agent-linux",) or (ag and tid == "linux"):
+        return "agent_linux"
+    if tid in ("macos-dmg", "macos", "install-local"):
+        return "macos_installer"
+    if tid in ("windows", "windows-exe"):
+        return "windows_installer"
+    if tid in ("linux", "linux-appimage"):
+        return "linux_installer"
+    return None
+
+
+def record_website_installer_download(
+    target_id: str,
+    agent: str = "",
+    referer: str = "",
+    range_header: str = "",
+    user_agent: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Atomically records a website OS or individual-agent installer download."""
+    bucket_field = classify_installer_target(target_id, agent=agent)
+    if not bucket_field:
+        return None
+    if not should_count_download_request(range_header=range_header, user_agent=user_agent):
+        return None
+
+    with _WEBSITE_COUNTER_LOCK:
+        state = read_local_website_downloads()
+        inst_id = state["instance_id"]
+        sessions = state["sessions"]
+        bucket = _sanitize_bucket(sessions.get(inst_id))
+
+        bucket[bucket_field] = int(bucket.get(bucket_field) or 0) + 1
+
+        if bucket_field.startswith("agent_"):
+            clean_agent = re.sub(r"[^a-z0-9_-]", "", (agent or "harness").strip().lower())[:40] or "harness"
+            by_agent = dict(bucket.get("by_agent") or {})
+            by_agent[clean_agent] = int(by_agent.get(clean_agent) or 0) + 1
+            bucket["by_agent"] = by_agent
+
+        page_key = normalize_referer_page(referer)
+        by_page = dict(bucket.get("by_page") or {})
+        by_page[page_key] = int(by_page.get(page_key) or 0) + 1
+        bucket["by_page"] = by_page
+
+        today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        daily = dict(bucket.get("daily") or {})
+        daily[today] = int(daily.get(today) or 0) + 1
+        bucket["daily"] = daily
+
+        sessions[inst_id] = bucket
+        state["sessions"] = sessions
+        state["updated_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        path = _website_stats_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as wf:
+            json.dump(state, wf, indent=2)
+        os.replace(tmp_path, path)
+        return state
+
+
+def fetch_remote_portal_website_stats(
+    url: str = DEFAULT_PORTAL_WEBSITE_STATS_URL,
+    timeout: int = 10,
+) -> Dict[str, Any]:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "SLMAgents-Daily-Downloads-Tracker/2.1",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict):
+            return {"live": True, **data}
+    except Exception:
+        pass
+    return {"live": False}
+
+
+def _extract_sessions_from_stats_dict(stats_obj: Optional[Dict[str, Any]], fallback_key: str) -> Dict[str, Dict[str, Any]]:
+    if not isinstance(stats_obj, dict):
+        return {}
+    if isinstance(stats_obj.get("sessions"), dict) and stats_obj["sessions"]:
+        return merge_session_ledgers(stats_obj["sessions"])
+    # Support legacy flat snapshot if sessions map was omitted
+    legacy_total = sum(
+        int(stats_obj.get(k) or 0)
+        for k in ("macos_installer", "windows_installer", "linux_installer", "agent_macos", "agent_windows", "agent_linux")
+    )
+    if legacy_total > 0:
+        return {fallback_key: _sanitize_bucket(stats_obj)}
+    return {}
+
+
+def collect_website_installer_download_stats(
+    prev_stats: Optional[Dict[str, Any]] = None,
+    include_local: bool = True,
+    fetch_remote_portal: bool = False,
+    remote_portal_url: str = DEFAULT_PORTAL_WEBSITE_STATS_URL,
+) -> Dict[str, Any]:
+    """
+    Aggregates website OS & agent installer downloads across local disk, persisted
+    `traffic_history.json` (`prev_stats`), and (when running from GitHub Actions) live `www.slmagents.ai`.
+    """
+    local_state = read_local_website_downloads() if include_local else {"instance_id": "", "sessions": {}, "updated_at": ""}
+    prev_sessions = _extract_sessions_from_stats_dict(prev_stats, fallback_key="persisted_baseline")
+
+    remote_live = False
+    remote_sessions: Dict[str, Dict[str, Any]] = {}
+    if fetch_remote_portal and os.environ.get("SLM_OFFLINE") != "1":
+        remote_payload = fetch_remote_portal_website_stats(url=remote_portal_url)
+        remote_live = bool(remote_payload.get("live"))
+        remote_sessions = _extract_sessions_from_stats_dict(remote_payload, fallback_key="portal_remote")
+
+    merged_sessions = merge_session_ledgers(prev_sessions, remote_sessions, local_state.get("sessions"))
+
+    macos_suite = 0
+    windows_suite = 0
+    linux_suite = 0
+    agent_mac = 0
+    agent_win = 0
+    agent_lin = 0
+    by_agent: Dict[str, int] = {}
+    by_page: Dict[str, int] = {}
+    daily: Dict[str, int] = {}
+
+    for bucket in merged_sessions.values():
+        macos_suite += int(bucket.get("macos_installer") or 0)
+        windows_suite += int(bucket.get("windows_installer") or 0)
+        linux_suite += int(bucket.get("linux_installer") or 0)
+        agent_mac += int(bucket.get("agent_macos") or 0)
+        agent_win += int(bucket.get("agent_windows") or 0)
+        agent_lin += int(bucket.get("agent_linux") or 0)
+        for k, v in (bucket.get("by_agent") or {}).items():
+            by_agent[k] = by_agent.get(k, 0) + int(v or 0)
+        for k, v in (bucket.get("by_page") or {}).items():
+            by_page[k] = by_page.get(k, 0) + int(v or 0)
+        for d_str, v in (bucket.get("daily") or {}).items():
+            daily[d_str] = daily.get(d_str, 0) + int(v or 0)
+
+    agent_total = agent_mac + agent_win + agent_lin
+    total_dl = macos_suite + windows_suite + linux_suite + agent_total
+
+    today_utc = dt.datetime.now(dt.timezone.utc).date()
+    c30 = (today_utc - dt.timedelta(days=30)).isoformat()
+    c24 = (today_utc - dt.timedelta(days=1)).isoformat()
+    dl_30d = sum(v for d_str, v in daily.items() if str(d_str) >= c30)
+    dl_24h = sum(v for d_str, v in daily.items() if str(d_str) >= c24)
+
+    channels: List[Dict[str, Any]] = [
+        {
+            "id": "macos-installer",
+            "name": "macOS Standalone Installer",
+            "slug": ".dmg / .command · Apple Silicon & Intel",
+            "downloads": macos_suite,
+            "url": "#os-installers",
+        },
+        {
+            "id": "windows-installer",
+            "name": "Windows 10 / 11 Setup",
+            "slug": ".exe · 64-bit Portable Runtime",
+            "downloads": windows_suite,
+            "url": "#os-installers",
+        },
+        {
+            "id": "linux-installer",
+            "name": "Linux Standalone AppImage",
+            "slug": ".AppImage · Ubuntu / Debian / Fedora",
+            "downloads": linux_suite,
+            "url": "#os-installers",
+        },
+        {
+            "id": "agent-installers",
+            "name": "Individual Agent + Harness Bundles",
+            "slug": f"macOS ({agent_mac}) · Win ({agent_win}) · Linux ({agent_lin})",
+            "downloads": agent_total,
+            "url": "#os-installers",
+        },
+    ]
+
+    return {
+        "live": bool(include_local or remote_live or bool(prev_sessions)),
+        "instance_id": local_state.get("instance_id") or "",
+        "updated_at": local_state.get("updated_at") or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "total_downloads": total_dl,
+        "downloads_30d": dl_30d,
+        "downloads_24h": dl_24h,
+        "macos_installer": macos_suite,
+        "windows_installer": windows_suite,
+        "linux_installer": linux_suite,
+        "agent_installers": agent_total,
+        "agent_macos": agent_mac,
+        "agent_windows": agent_win,
+        "agent_linux": agent_lin,
+        "by_agent": dict(sorted(by_agent.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "by_page": dict(sorted(by_page.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "daily": dict(sorted(daily.items())),
+        "sessions": merged_sessions,
+        "channels": channels,
+    }

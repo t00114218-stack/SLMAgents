@@ -36,6 +36,9 @@ from slm_harness.telemetry.ide_plugin_stats import (
     collect_ide_plugin_download_stats,
     split_github_release_downloads,
 )
+from slm_harness.telemetry.website_installer_stats import (
+    collect_website_installer_download_stats,
+)
 
 PYPI_PACKAGES = [
     "slm-orchestrator",
@@ -198,11 +201,11 @@ def render_markdown(data: Dict[str, Any]) -> str:
             "",
             "| Metric | Count |",
             "| :--- | ---: |",
-            f"| **Total Downloads (PyPI, Hugging Face, GitHub & IDE/Antigravity Plugins)** | **{totals['unified_total_downloads']:,}** |",
+            f"| **Total Downloads (PyPI, Hugging Face, GitHub, Website Installers & IDE Plugins)** | **{totals['unified_total_downloads']:,}** |",
             f"| **Last 30 Days Activity** | **+{totals['recent_30d_downloads']:,}** |",
             f"| **Last 24 Hours Activity** | **+{totals['recent_24h_downloads']:,}** |",
             "",
-            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, and VS Code / Antigravity IDE plugins._",
+            "_Includes published PyPI packages (`slm-*`), Hugging Face Hub models (`slmagents/*`), cumulative GitHub `git clone` & release downloads, direct `slmagents.ai` OS & agent installer downloads, and VS Code / Antigravity IDE plugins._",
             "",
         ]
     )
@@ -341,14 +344,33 @@ def main() -> int:
     github_total_downloads = github_total_clones + github_release_downloads
 
     # 4. VS Code Marketplace + Open VSX (Antigravity IDE) + GitHub Plugin Releases + Direct Portal
+    prev_ide_dict = dict(history.get("ide_plugins")) if isinstance(history.get("ide_plugins"), dict) else {}
+    try:
+        live_portal_all = http_get_json("https://www.slmagents.ai/api/stats/downloads", timeout=10)
+        if isinstance(live_portal_all, dict) and isinstance(live_portal_all.get("ide_plugins"), dict):
+            remote_direct = int(live_portal_all["ide_plugins"].get("direct_portal") or 0)
+            prev_ide_dict["direct_portal"] = max(int(prev_ide_dict.get("direct_portal") or 0), remote_direct)
+    except Exception:
+        pass
+
     ide_plugin_stats = collect_ide_plugin_download_stats(
         github_plugin_releases_override=github_plugin_release_downloads,
-        prev_stats=history.get("ide_plugins") if isinstance(history.get("ide_plugins"), dict) else None,
+        prev_stats=prev_ide_dict,
         token=token,
     )
     ide_plugins_total = int(ide_plugin_stats.get("total_downloads") or 0)
     ide_plugins_30d = int(ide_plugin_stats.get("downloads_30d") or 0)
     ide_plugins_24h = int(ide_plugin_stats.get("downloads_24h") or 0)
+
+    # 5. Direct Website OS & Individual Agent Installer Downloads (`www.slmagents.ai`)
+    website_installer_stats = collect_website_installer_download_stats(
+        prev_stats=history.get("website_installers") if isinstance(history.get("website_installers"), dict) else None,
+        include_local=False,
+        fetch_remote_portal=True,
+    )
+    website_installers_total = int(website_installer_stats.get("total_downloads") or 0)
+    website_installers_30d = int(website_installer_stats.get("downloads_30d") or 0)
+    website_installers_24h = int(website_installer_stats.get("downloads_24h") or 0)
 
     # Compute GitHub clones in last 30d and 24h for unified recent velocity
     today_utc = dt.datetime.now(dt.timezone.utc).date()
@@ -378,9 +400,15 @@ def main() -> int:
         except Exception:
             pass
 
-    unified_total = pypi_with_mirrors + hf_all_time + github_total_downloads + ide_plugins_total
-    recent_30d = pypi_30d + hf_30d + gh_clones_30d + ide_plugins_30d
-    recent_24h = pypi_24h + gh_clones_24h + ide_plugins_24h
+    unified_total = (
+        pypi_with_mirrors
+        + hf_all_time
+        + github_total_downloads
+        + ide_plugins_total
+        + website_installers_total
+    )
+    recent_30d = pypi_30d + hf_30d + gh_clones_30d + ide_plugins_30d + website_installers_30d
+    recent_24h = pypi_24h + gh_clones_24h + ide_plugins_24h + website_installers_24h
 
     all_dates = sorted(
         {day_str for day_map in repo_daily_clones.values() for day_str in day_map.keys()}
@@ -410,6 +438,7 @@ def main() -> int:
             "huggingface_all_time": hf_all_time,
             "huggingface_30d": hf_30d,
             "ide_plugins_total": ide_plugins_total,
+            "website_installers_total": website_installers_total,
             "stars": stars,
             "forks": forks,
             "watchers": watchers,
@@ -423,6 +452,7 @@ def main() -> int:
             "models": hf_models,
         },
         "ide_plugins": ide_plugin_stats,
+        "website_installers": website_installer_stats,
         "repo_daily_clones": repo_daily_clones,
         "repo_release_downloads": repo_release_downloads,
         "repo_plugin_release_downloads": repo_plugin_release_downloads,

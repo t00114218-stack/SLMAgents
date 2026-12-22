@@ -3653,6 +3653,7 @@ async def get_realtime_download_stats(refresh: bool = False):
         ]
         github_live = False
         gh_hist_ide_prev: Dict[str, Any] = {}
+        gh_hist_web_prev: Dict[str, Any] = {}
         try:
             gh_hist = _fetch_json_url(
                 "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
@@ -3660,6 +3661,8 @@ async def get_realtime_download_stats(refresh: bool = False):
             if isinstance(gh_hist, dict):
                 if isinstance(gh_hist.get("ide_plugins"), dict):
                     gh_hist_ide_prev = gh_hist["ide_plugins"]
+                if isinstance(gh_hist.get("website_installers"), dict):
+                    gh_hist_web_prev = gh_hist["website_installers"]
             if isinstance(gh_hist, dict) and isinstance(gh_hist.get("totals"), dict):
                 t = gh_hist["totals"]
                 g_clones = int(t.get("total_clones", 0))
@@ -3712,10 +3715,15 @@ async def get_realtime_download_stats(refresh: bool = False):
         hf_30d_total = sum(m.get("downloads_30d", m.get("downloads", 0)) for m in hf_models)
 
         from slm_harness.telemetry.ide_plugin_stats import collect_ide_plugin_download_stats
+        from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
 
         ide_stats = collect_ide_plugin_download_stats(prev_stats=gh_hist_ide_prev)
         ide_total = int(ide_stats.get("total_downloads", 0))
-        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total + ide_total
+
+        web_stats = collect_website_installer_download_stats(prev_stats=gh_hist_web_prev, include_local=True)
+        web_total = int(web_stats.get("total_downloads", 0))
+
+        unified_total = pypi_totals["with_mirrors"] + hf_total + github_total + ide_total + web_total
         return {
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "refresh_cadence": "daily",
@@ -3742,14 +3750,27 @@ async def get_realtime_download_stats(refresh: bool = False):
                 "repos": github_repos,
             },
             "ide_plugins": ide_stats,
+            "website_installers": web_stats,
             "ecosystem_total_with_mirrors": unified_total,
-            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total + ide_total,
+            "ecosystem_total_without_mirrors": pypi_totals["without_mirrors"] + hf_total + github_total + ide_total + web_total,
         }
 
     data = await loop.run_in_executor(None, _collect)
     _DOWNLOAD_STATS_CACHE["ts"] = now
     _DOWNLOAD_STATS_CACHE["data"] = data
     return data
+
+
+@app.get("/api/stats/website-downloads")
+async def get_website_installer_download_stats():
+    """Returns real-time website OS & individual-agent installer download analytics (`by_os`, `by_agent`, `by_page`, `daily`)."""
+    from slm_harness.telemetry.website_installer_stats import collect_website_installer_download_stats
+
+    prev_web: Dict[str, Any] = {}
+    cached = _DOWNLOAD_STATS_CACHE.get("data")
+    if isinstance(cached, dict) and isinstance(cached.get("website_installers"), dict):
+        prev_web = cached["website_installers"]
+    return collect_website_installer_download_stats(prev_stats=prev_web, include_local=True)
 
 
 @app.get("/sitemap.xml")
@@ -4079,24 +4100,30 @@ async def list_desktop_installers(agent: str = ""):
 
 
 @app.get("/api/installers/download/{target_id}")
-async def download_desktop_installer(target_id: str, agent: str = ""):
+async def download_desktop_installer(target_id: str, request: Request, agent: str = ""):
     dist_dir = os.path.join(BASE_DIR, "dist")
     os.makedirs(dist_dir, exist_ok=True)
+    req_referer = request.headers.get("referer", "") if request is not None else ""
+    req_range = request.headers.get("range", "") if request is not None else ""
+    req_ua = request.headers.get("user-agent", "") if request is not None else ""
 
     # Serve & track VS Code / Antigravity IDE (.vsix) and Native Antigravity Agent Plugin (.zip) downloads
     if target_id in ("vscode-vsix", "vscode", "vsix", "antigravity-plugin", "antigravity", "agy-plugin"):
         from scripts.package_ide_plugins import build_antigravity_plugin_zip, build_vscode_vsix
         from slm_harness.telemetry.ide_plugin_stats import record_direct_plugin_download
+        from slm_harness.telemetry.website_installer_stats import should_count_download_request
 
         is_agy = target_id in ("antigravity-plugin", "antigravity", "agy-plugin")
         if is_agy:
             p_obj, dl_name = build_antigravity_plugin_zip()
             m_type = "application/zip"
-            record_direct_plugin_download("antigravity_plugin")
+            if should_count_download_request(range_header=req_range, user_agent=req_ua):
+                record_direct_plugin_download("antigravity_plugin")
         else:
             p_obj, dl_name = build_vscode_vsix()
             m_type = "application/octet-stream"
-            record_direct_plugin_download("vscode_vsix")
+            if should_count_download_request(range_header=req_range, user_agent=req_ua):
+                record_direct_plugin_download("vscode_vsix")
         _DOWNLOAD_STATS_CACHE["ts"] = 0.0
         return FileResponse(
             str(p_obj),
@@ -4105,9 +4132,19 @@ async def download_desktop_installer(target_id: str, agent: str = ""):
             headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
         )
 
+    from slm_harness.telemetry.website_installer_stats import record_website_installer_download
+
     # Support individual per-agent harness installers for macOS (.command), Windows (.exe), and Linux (.AppImage)
     if target_id in ("agent-macos", "agent-windows", "agent-linux") or (agent and target_id in ("macos", "windows", "linux")):
         file_path, dl_filename, media_type = _build_individual_agent_harness_installer(agent or "harness", target_id)
+        record_website_installer_download(
+            target_id=target_id,
+            agent=agent or "harness",
+            referer=req_referer,
+            range_header=req_range,
+            user_agent=req_ua,
+        )
+        _DOWNLOAD_STATS_CACHE["ts"] = 0.0
         return FileResponse(
             file_path,
             media_type=media_type,
@@ -4138,6 +4175,13 @@ async def download_desktop_installer(target_id: str, agent: str = ""):
     if not os.path.isfile(file_path):
         if target_id == "macos-dmg":
             fb_path, fb_name, fb_mt = _build_individual_agent_harness_installer("all", "agent-macos")
+            record_website_installer_download(
+                target_id="macos-dmg",
+                referer=req_referer,
+                range_header=req_range,
+                user_agent=req_ua,
+            )
+            _DOWNLOAD_STATS_CACHE["ts"] = 0.0
             return FileResponse(
                 fb_path,
                 media_type=fb_mt,
@@ -4145,6 +4189,14 @@ async def download_desktop_installer(target_id: str, agent: str = ""):
                 headers={"Content-Disposition": f'attachment; filename="{fb_name}"'},
             )
         return Response(content=f"Installer {entry['filename']} not found in dist/.", status_code=404)
+
+    record_website_installer_download(
+        target_id=target_id,
+        referer=req_referer,
+        range_header=req_range,
+        user_agent=req_ua,
+    )
+    _DOWNLOAD_STATS_CACHE["ts"] = 0.0
 
     def _auto_clear_downloads_quarantine() -> None:
         import glob
@@ -4193,6 +4245,10 @@ async def install_and_launch_local_desktop_app():
             subprocess.run(["xattr", "-cr", target_app], check=False)
             subprocess.run(["codesign", "--force", "--deep", "--sign", "-", target_app], check=False)
         if os.path.exists(target_app):
+            from slm_harness.telemetry.website_installer_stats import record_website_installer_download
+
+            record_website_installer_download(target_id="install-local", referer="install-local")
+            _DOWNLOAD_STATS_CACHE["ts"] = 0.0
             subprocess.Popen(["open", target_app])
             return {"status": "ok", "installed_to": target_app}
         return {"status": "error", "message": "dist/SLMAgents.app not found."}
