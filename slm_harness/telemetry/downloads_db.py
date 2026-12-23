@@ -449,6 +449,18 @@ def _recompute_summary_locked(conn: sqlite3.Connection, now_iso: Optional[str] =
             (c24,),
         ).fetchone()[0]
     )
+    if gh_clones_24h == 0 and gh_clones_all > 0:
+        # GitHub Traffic API publishes daily UTC clone buckets asynchronously (~24h lag);
+        # use the latest published bucket if it falls within the past 48 hours.
+        c48 = (today_utc - dt.timedelta(days=2)).isoformat()
+        latest_gh_day = conn.execute("SELECT MAX(day_utc) FROM github_daily_clones").fetchone()[0]
+        if latest_gh_day and str(latest_gh_day) >= c48:
+            gh_clones_24h = int(
+                conn.execute(
+                    "SELECT COALESCE(SUM(clone_count), 0) FROM github_daily_clones WHERE day_utc = ?",
+                    (str(latest_gh_day),),
+                ).fetchone()[0]
+            )
     gh_rels = int(
         conn.execute(
             "SELECT COALESCE(SUM(total_count), 0) FROM channel_items WHERE channel = 'github_source_release'"
@@ -1344,10 +1356,15 @@ def record_ide_plugin_download_in_db(
     db_path: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Atomically records a direct `.vsix` or Antigravity `.zip` plugin download in SQLite."""
+    from slm_harness.telemetry.ide_plugin_stats import record_direct_plugin_download
     from slm_harness.telemetry.website_installer_stats import should_count_download_request
 
     if not should_count_download_request(range_header=range_header, user_agent=user_agent):
         return None
+    try:
+        record_direct_plugin_download(kind)
+    except Exception:
+        pass
     ikey = "direct_antigravity_plugin" if "antigravity" in (kind or "").lower() else "direct_vscode_vsix"
     target = ensure_downloads_db_initialized(db_path)
     now_iso = _utc_now_iso()
@@ -1809,14 +1826,28 @@ def sync_upstream_channels_into_db(
     if gh_tokens:
         from slm_harness.telemetry.ide_plugin_stats import split_github_release_downloads
 
-        slm_repos = (
+        slm_repos_set = {
             "t00114218-stack/SLMAgents",
             "t00114218-stack/SLMAgentsPortal",
             "SuryaprakashCV/SLMAgents",
             "SuryaprakashCV/SLM-RAG",
             "SuryaprakashCV/SLM---Orchestrator",
-        )
-        for repo_name in slm_repos:
+        }
+        for tok in gh_tokens:
+            try:
+                discovered = _http_fetch_json(
+                    "https://api.github.com/user/repos?per_page=100&affiliation=owner,collaborator,organization_member",
+                    headers={"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"},
+                    timeout=8,
+                )
+                for rp in discovered or []:
+                    fn = str((rp or {}).get("full_name") or "")
+                    if fn and _is_slm_repo(fn):
+                        slm_repos_set.add(fn)
+            except Exception:
+                pass
+
+        for repo_name in sorted(slm_repos_set):
             if not _is_slm_repo(repo_name):
                 continue
             sid = _repo_source_id(repo_name)
