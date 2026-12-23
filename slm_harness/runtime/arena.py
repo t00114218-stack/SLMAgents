@@ -250,6 +250,7 @@ class MemoryArena:
         self,
         spec: ModelSpec,
         loader_fn: Callable[[ModelSpec], Any],
+        allow_stepdown: bool = True,
     ) -> Any:
         """
         Loads or retrieves `spec` from the CPU memory arena, automatically evicting
@@ -263,7 +264,7 @@ class MemoryArena:
                 self._entries.move_to_end(spec.model_id)
                 return entry.instance
 
-        target_spec = self._select_feasible_tier(spec)
+        target_spec = self._select_feasible_tier(spec, allow_stepdown=allow_stepdown)
         model_lock = self._get_model_lock(target_spec.model_id)
 
         with model_lock:
@@ -303,17 +304,23 @@ class MemoryArena:
                 )
             return instance
 
-    def _select_feasible_tier(self, spec: ModelSpec) -> ModelSpec:
-        """Checks host free memory and hard watermark; steps down tier proactively if needed."""
+    def _select_feasible_tier(self, spec: ModelSpec, allow_stepdown: bool = True) -> ModelSpec:
+        """Checks host memory and hard watermark; respects explicit user model pins when physical RAM fits."""
         topo = get_cpu_topology()
+        if not allow_stepdown:
+            path_ok = os_path_exists(spec.abs_path(self.config.models_dir))
+            phys_cap = max(self.config.ram_hard_limit_mb, topo.total_ram_mb * 0.88 if topo.total_ram_mb > 0 else 0)
+            if path_ok and (phys_cap <= 0 or spec.est_ram_mb <= phys_cap):
+                return spec
         curr = spec
         visited = set()
+        eff_hard = max(self.config.ram_hard_limit_mb, topo.total_ram_mb * 0.72 if topo.total_ram_mb >= 8192 else 0)
+        eff_avail = max(topo.available_ram_mb + 2048, topo.total_ram_mb * 0.55 if topo.total_ram_mb >= 8192 else 0)
         while curr.model_id not in visited:
             visited.add(curr.model_id)
             path_ok = os_path_exists(curr.abs_path(self.config.models_dir))
-            # Leave at least 512MB headroom on host available RAM
-            ram_ok = (curr.est_ram_mb <= self.config.ram_hard_limit_mb) and (
-                topo.available_ram_mb <= 0 or curr.est_ram_mb <= (topo.available_ram_mb + 1024)
+            ram_ok = (curr.est_ram_mb <= eff_hard) and (
+                topo.available_ram_mb <= 0 or curr.est_ram_mb <= eff_avail
             )
             if path_ok and ram_ok:
                 return curr

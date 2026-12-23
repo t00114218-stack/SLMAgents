@@ -938,10 +938,11 @@ _JS_KEYWORDS_AND_GLOBALS: Set[str] = {
 
 
 def _strip_js_comments_and_strings(js_text: str) -> str:
-    """Replaces JS comments and string/template literal text with spaces while preserving code tokens."""
+    """Replaces JS comments, regex literals, and string/template literal text with safe placeholders while preserving code tokens."""
     out: List[str] = []
     i = 0
     n = len(js_text)
+    last_sig = "("
     while i < n:
         ch = js_text[i]
         nxt = js_text[i + 1] if i + 1 < n else ""
@@ -959,9 +960,35 @@ def _strip_js_comments_and_strings(js_text: str) -> str:
             out.append(" ")
             i = end + 2
             continue
+        # JS regex literal `/pattern/flags` (prevents `/"/g` or `/'/g` from inverting string quote tracking)
+        if ch == "/" and nxt not in ("/", "*", "=", " ") and last_sig in ("(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "~", "^"):
+            j = i + 1
+            in_cls = False
+            closed_re = False
+            while j < n and js_text[j] != "\n":
+                if js_text[j] == "\\":
+                    j += 2
+                    continue
+                if js_text[j] == "[":
+                    in_cls = True
+                elif js_text[j] == "]":
+                    in_cls = False
+                elif js_text[j] == "/" and not in_cls:
+                    closed_re = True
+                    j += 1
+                    while j < n and js_text[j].isalpha():
+                        j += 1
+                    break
+                j += 1
+            if closed_re:
+                out.append("/a/")
+                last_sig = "/"
+                i = j
+                continue
         if ch in ("'", '"'):
             quote = ch
             out.append('""')
+            last_sig = '"'
             i += 1
             while i < n:
                 if js_text[i] == "\\":
@@ -975,8 +1002,9 @@ def _strip_js_comments_and_strings(js_text: str) -> str:
                 i += 1
             continue
         if ch == "`":
-            # Preserve `${...}` expressions inside template literals!
+            # Preserve `${...}` expressions inside template literals while respecting inner quotes!
             out.append('""')
+            last_sig = '"'
             i += 1
             while i < n:
                 if js_text[i] == "\\":
@@ -990,6 +1018,22 @@ def _strip_js_comments_and_strings(js_text: str) -> str:
                     i += 2
                     depth = 1
                     while i < n and depth > 0:
+                        if js_text[i] == "\\":
+                            i += 2
+                            continue
+                        if js_text[i] in ("'", '"'):
+                            iq = js_text[i]
+                            out.append('""')
+                            i += 1
+                            while i < n:
+                                if js_text[i] == "\\":
+                                    i += 2
+                                    continue
+                                if js_text[i] == iq:
+                                    i += 1
+                                    break
+                                i += 1
+                            continue
                         if js_text[i] == "{":
                             depth += 1
                         elif js_text[i] == "}":
@@ -1006,6 +1050,8 @@ def _strip_js_comments_and_strings(js_text: str) -> str:
                 i += 1
             continue
         out.append(ch)
+        if not ch.isspace():
+            last_sig = ch
         i += 1
     return "".join(out)
 
@@ -1096,12 +1142,23 @@ def find_js_undefined_functions(js_text: str, html_text: str = "") -> List[str]:
         prefix = stripped[max(0, start - 20) : start]
         if re.search(r"(?:\.\s*|\?\.\s*|\bfunction\s+|\bclass\s+)$", prefix):
             continue
-        # Ignore class/object method definition `{ foo(a) { ... } }`
-        after_close = stripped.find(")", m.end())
-        if after_close != -1:
-            after_tok = stripped[after_close + 1 : after_close + 12].lstrip()
-            prev_non_ws = prefix.rstrip()[-1:] if prefix.rstrip() else ""
-            if after_tok.startswith("{") and prev_non_ws in ("{", ",", ";", "}", ""):
+        # Ignore ES6 class/object method definitions (including `async foo(...) {`, `static async foo(...) {`, `get foo() {`, and default params containing `()`)
+        wide_prefix = stripped[max(0, start - 48) : start]
+        depth = 1
+        scan_i = m.end()
+        while scan_i < len(stripped) and depth > 0:
+            ch_s = stripped[scan_i]
+            if ch_s == "(":
+                depth += 1
+            elif ch_s == ")":
+                depth -= 1
+            scan_i += 1
+        if depth == 0:
+            after_tok = stripped[scan_i : scan_i + 16].lstrip()
+            if after_tok.startswith("{") and re.search(
+                r"(?:^|[{,;}\n])\s*(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?$",
+                wide_prefix,
+            ):
                 declared.add(ident)
                 continue
         undefined_calls.add(ident)
@@ -3048,6 +3105,9 @@ def heal_workspace_surgically(
         k for k in updated if (k.startswith("tests/") or os.path.basename(k).startswith("test_")) and k.endswith(".py")
     )
     for rel_p in test_files:
+        dedup_test = deduplicate_python_class_methods(updated[rel_p], rel_p)
+        if dedup_test != updated[rel_p]:
+            _commit(rel_p, dedup_test)
         req_cls = "class " in updated[rel_p]
         if (
             not is_valid_unittest_module(updated[rel_p], rel_p, require_class=req_cls)

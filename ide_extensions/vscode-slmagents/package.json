@@ -2,7 +2,7 @@
   "name": "slmagents-coding-studio",
   "displayName": "SLMAgents — Pure-CPU Coding Agent & Test Verifier",
   "description": "Local Pure-CPU AI coding agent (like Copilot / Claude / Kilo Code) to build, edit, unit-test, and auto-repair applications offline with SLMAgents, SLMAgents-HSPNet RAG, and SLMAgents-Text2SQL-R1-1.5B.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "slmagents",
   "license": "MIT",
   "icon": "assets/icon.png",
@@ -87,9 +87,26 @@
       {
         "command": "slmagents.askSpecialist",
         "title": "SLMAgents: Ask Specialist Agent (HSPNet RAG / Coding / Math)"
+      },
+      {
+        "command": "slmagents.reportIssue",
+        "title": "SLMAgents: Report Issue on GitHub",
+        "icon": "$(bug)"
+      },
+      {
+        "command": "slmagents.runPythonApp",
+        "title": "SLMAgents: Run Python Application in .venv Terminal",
+        "icon": "$(play)"
       }
     ],
     "menus": {
+      "view/title": [
+        {
+          "command": "slmagents.reportIssue",
+          "when": "view == slmagents.studioView",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "slmagents.generateTests",
@@ -125,7 +142,17 @@
         "slmagents.serverUrl": {
           "type": "string",
           "default": "http://127.0.0.1:7860",
-          "description": "Local SLMAgents HTTP Studio endpoint. Falls back automatically to embedded './slm mcp-serve' stdio transport when offline."
+          "description": "Optional external SLMAgents HTTP Studio endpoint (used only when slmagents.useHttpServer is enabled)."
+        },
+        "slmagents.useHttpServer": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use an external HTTP SLMAgents server instead of the dedicated local stdio MCP engine."
+        },
+        "slmagents.projectsDirectory": {
+          "type": "string",
+          "default": "",
+          "description": "Optional local directory where SLMAgents creates project folders when no workspace is open (defaults to ~/Documents/SLMAgents_Projects)."
         },
         "slmagents.pythonPath": {
           "type": "string",

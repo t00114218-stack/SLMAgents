@@ -3483,7 +3483,10 @@ class TurnStateMachine:
 
         bb = get_blackboard()
         perm_mgr = get_folder_permission_manager()
-        active_folder = perm_mgr.get_active_folder() or ""
+        # If caller explicitly passed `active_project_dir=""` (e.g. session-isolated IDE / MCP turn
+        # without an open target workspace), do NOT fall back to a stale global `perm_mgr.get_active_folder()`
+        # from an unrelated earlier desktop or test session.
+        active_folder = (perm_mgr.get_active_folder() or "") if active_project_dir is None else (active_project_dir or "")
         proj_state = bb.get(session_id, "project_lifecycle_state")
         active_stage = (
             str(proj_state.get("stage") or "")
@@ -3617,9 +3620,65 @@ class TurnStateMachine:
             )
             if not starts_brand_new_app:
                 action = classify_lifecycle_reply(q, clarification_choice, active_stage)
+
+                # When a user switches from Plan Mode to Agent Mode (`auto_build=True`) — e.g. clicking
+                # "Execute Plan in Agent Mode" or asking to build the planned app — execute seamless build
+                # immediately instead of pausing at another permission gate or exiting early on "unrelated".
+                if (
+                    auto_build
+                    and interaction_mode == "agent"
+                    and active_stage in ("awaiting_user_requirements", "awaiting_requirements_or_permission", "awaiting_dev_permission")
+                    and action not in ("cancel", "undo")
+                    and (
+                        action != "unrelated"
+                        or is_app_or_project_request(q)
+                        or (orig_goal and orig_goal.lower() in q.lower())
+                    )
+                ):
+                    if action == "unrelated" and is_app_or_project_request(q) and orig_goal and orig_goal.lower() not in q.lower():
+                        combined_build_goal = q.strip()
+                        seed_curated = None
+                    else:
+                        combined_build_goal = (
+                            orig_goal
+                            if (not orig_goal or q.strip().lower() == orig_goal.lower() or orig_goal.lower() in q.lower() and "run it" in q.lower())
+                            else f"{orig_goal}\nAdditional requirements: {q.strip()}"
+                        ) or q
+                        if q.strip().lower() != orig_goal.lower() and orig_goal.lower() in q.lower():
+                            combined_build_goal = q.strip()
+                        seed_curated = proj_state if isinstance(proj_state.get("curated_spec"), dict) else None
+
+                    self.bus.emit(
+                        EventType.ROUTE_DECIDED,
+                        run_id,
+                        session_id,
+                        primary_agent="slm_code_interpreter",
+                        agent="slm_code_interpreter",
+                        reasoning_effort=effort,
+                        message="Executing approved Plan in Seamless Agent Mode (Build -> Verify -> Preview)",
+                    )
+                    with tracer.span(run_id, "architect:execute_plan_auto_build", "tool", parent_id=root_span_id):
+                        next_state, arch_res = architect.build_app_seamlessly(
+                            user_query=combined_build_goal,
+                            active_folder=active_project_dir or active_folder,
+                            explicit_agent_auto_build=True,
+                            step_callback=_emit_step,
+                            reasoning_effort=effort,
+                            interaction_mode="agent",
+                            session_id=session_id,
+                            run_id=run_id,
+                            curated_state=seed_curated,
+                            conversation_context="",
+                        )
+                    bb.put(session_id, "project_lifecycle_state", next_state)
+                    return _finalize_architect_outcome(arch_res, "slm_code_interpreter", combined_build_goal)
+
                 if action == "unrelated":
                     bb.put(session_id, "project_lifecycle_state", None)
-                    return None
+                    if not is_app_or_project_request(q):
+                        return None
+                    in_active_lifecycle = False
+            if in_active_lifecycle and not starts_brand_new_app:
 
                 self.bus.emit(
                     EventType.ROUTE_DECIDED,
@@ -3814,6 +3873,7 @@ class TurnStateMachine:
         swm = get_session_workspace_manager()
         sess_latest_dir = swm.get_session_latest_project_dir(session_id) or ""
 
+        parent_projects_dir = ""
         explicit_active_dir = ""
         if active_project_dir:
             norm_cand = perm_mgr.normalize_folder_path(str(active_project_dir))
@@ -3822,7 +3882,13 @@ class TurnStateMachine:
                 if migrated_cand and not is_inside_slm_engine_folder(migrated_cand) and os.path.isdir(migrated_cand):
                     norm_cand = migrated_cand
             if not is_inside_slm_engine_folder(norm_cand) and os.path.isdir(norm_cand):
-                explicit_active_dir = norm_cand
+                parent_projects_dir = norm_cand
+                cand_is_built_app = any(
+                    os.path.isfile(os.path.join(norm_cand, marker))
+                    for marker in (".slm_project_spec.json", "index.html", "engine.py", "server.py")
+                )
+                if cand_is_built_app:
+                    explicit_active_dir = norm_cand
         if (
             not explicit_active_dir
             and isinstance(proj_state, dict)
@@ -3833,6 +3899,8 @@ class TurnStateMachine:
             explicit_active_dir = str(proj_state["project_dir"])
         if not explicit_active_dir and sess_latest_dir and os.path.isdir(sess_latest_dir):
             explicit_active_dir = sess_latest_dir
+        if not explicit_active_dir and parent_projects_dir:
+            explicit_active_dir = parent_projects_dir
 
         resolve_query_txt = f"{q}\n{img_ocr}".strip() if img_ocr else q
         fallback_latest = ""
@@ -4115,7 +4183,7 @@ class TurnStateMachine:
                 with tracer.span(run_id, "architect:seamless_auto_build", "tool", parent_id=root_span_id):
                     new_state, arch_res = architect.build_app_seamlessly(
                         user_query=effective_build_query,
-                        active_folder=explicit_active_dir or active_folder,
+                        active_folder=parent_projects_dir or explicit_active_dir or active_folder,
                         explicit_agent_auto_build=True,
                         step_callback=_emit_step,
                         reasoning_effort=effort,
@@ -4139,7 +4207,7 @@ class TurnStateMachine:
             with tracer.span(run_id, "architect:think_and_draft_plan", "llm", parent_id=root_span_id):
                 new_state, arch_res = architect.think_and_draft_initial_plan(
                     user_query=effective_build_query,
-                    active_folder=explicit_active_dir or active_folder,
+                    active_folder=parent_projects_dir or explicit_active_dir or active_folder,
                     step_callback=_emit_step,
                     reasoning_effort=effort,
                     interaction_mode=interaction_mode,

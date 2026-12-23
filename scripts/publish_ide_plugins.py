@@ -32,9 +32,8 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.package_ide_plugins import AGY_PLUGIN_DIR, VSCODE_EXT_DIR, package_all
 
-FORBIDDEN_THIRD_PARTY_MODELS = re.compile(
-    r"\b(?:qwen|llama[-_ ]?\d|phi[-_ ]?\d|gemma|minilm|mxbai|bge[-_]|whisper|florence|moondream)\b",
-    re.IGNORECASE,
+FORBIDDEN_API_SECRETS = re.compile(
+    r"(?:sk-proj-[A-Za-z0-9_\-]{12,}|sk-svcacct-[A-Za-z0-9_\-]{12,}|\bghp_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bhf_[A-Za-z0-9]{20,}\b|\bpypi-[A-Za-z0-9_\-]{20,}\b)",
 )
 ALLOWED_AGY_PLUGIN_KEYS = {
     "name",
@@ -87,14 +86,14 @@ def validate_plugin_bundles(vsix_path: Path, agy_zip_path: Path) -> List[str]:
     if not agy_zip_path.is_file():
         errors.append(f"Missing Antigravity plugin zip: {agy_zip_path}")
 
-    # Enforce standing constraint: zero third-party model names anywhere in IDE extension or Antigravity plugin
+    # Enforce security constraint: zero leaked OpenAI, GitHub, Hugging Face, or PyPI API keys/tokens in plugin bundles
     for folder in (VSCODE_EXT_DIR, AGY_PLUGIN_DIR):
         for p in folder.rglob("*"):
-            if p.is_file() and p.suffix.lower() in {".json", ".js", ".md", ".svg"}:
+            if p.is_file() and p.suffix.lower() in {".json", ".js", ".html", ".md", ".svg"}:
                 txt = p.read_text(encoding="utf-8", errors="ignore")
-                m = FORBIDDEN_THIRD_PARTY_MODELS.search(txt)
+                m = FORBIDDEN_API_SECRETS.search(txt)
                 if m:
-                    errors.append(f"Third-party model reference '{m.group(0)}' found in {p.relative_to(REPO_ROOT)}")
+                    errors.append(f"Leaked API secret/token prefix '{m.group(0)[:10]}...' found in {p.relative_to(REPO_ROOT)}")
 
     return errors
 

@@ -153,6 +153,16 @@ MODEL_CATALOG: Dict[str, ModelSpec] = {
         est_ram_mb=920,
         context_length=4096,
         quantization="int4",
+        fallback_model_id="qwen3.5-0.8b-gguf",
+    ),
+    "qwen3.5-0.8b-gguf": ModelSpec(
+        role="router_fast",
+        model_id="qwen3.5-0.8b-gguf",
+        backend="gguf",
+        rel_path=os.path.join("gguf", "Qwen3.5-0.8B-Q8_0.gguf"),
+        est_ram_mb=880,
+        context_length=4096,
+        quantization="Q8_0",
         fallback_model_id="qwen2.5-coder-1.5b-onnx",
     ),
     "mxbai-embed-large-onnx": ModelSpec(
@@ -317,7 +327,9 @@ class HarnessConfig:
     ) -> List[str]:
         """Returns ordered candidate model IDs calibrated to (role, reasoning_effort, available_ram_mb)."""
         effort = (reasoning_effort or self.default_reasoning_effort.value or "medium").lower().strip()
-        if role in ("embeddings", "reranker", "stt", "vision", "router"):
+        if role == "router":
+            return ["qwen3.5-0.8b-gguf", "qwen3.5-0.8b-onnx", "qwen2.5-coder-1.5b-onnx"]
+        if role in ("embeddings", "reranker", "stt", "vision"):
             base_id = self.role_bindings.get(role, "qwen3.5-0.8b-onnx")
             return [base_id]
 
@@ -330,30 +342,30 @@ class HarnessConfig:
 
         if role == "math":
             if effort == "low":
-                return ["qwen2.5-math-1.5b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx"]
+                return ["qwen2.5-math-1.5b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
             if effort == "high":
-                return ["qwen3-4b-gguf", "qwen2.5-math-1.5b-onnx", "qwen2.5-coder-3b-onnx"]
-            return ["qwen2.5-math-1.5b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen3.5-0.8b-onnx"]
+                return ["qwen3-4b-gguf", "qwen2.5-math-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3.5-0.8b-gguf"]
+            return ["qwen2.5-math-1.5b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
 
         if role == "coding":
             if effort == "low":
-                return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
+                return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
             if effort == "high":
                 if available_ram_mb >= 5400:
-                    return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen2.5-text2sql-onnx"]
-                return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen2.5-text2sql-onnx"]
+                    return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-gguf"]
+                return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-gguf"]
             # medium
-            return ["qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
+            return ["qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen2.5-coder-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
 
         # primary / general
         if effort == "low":
-            return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
+            return ["qwen2.5-coder-1.5b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-coder-3b-onnx", "qwen3-4b-gguf", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
         if effort == "high":
             if available_ram_mb >= 5400:
-                return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen2.5-text2sql-onnx"]
-            return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
+                return ["qwen3-8b-gguf", "qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-gguf"]
+            return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
         # medium
-        return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen2.5-text2sql-onnx"]
+        return ["qwen3-4b-gguf", "qwen2.5-coder-3b-onnx", "qwen2.5-1.5b-onnx", "qwen3.5-0.8b-onnx", "qwen3.5-0.8b-gguf"]
 
     @staticmethod
     def _has_weights_at(spec: ModelSpec, base_dir: str) -> bool:
@@ -595,6 +607,14 @@ _PUBLIC_MODEL_LABELS: Dict[str, str] = {
     "slm-hspnet-sentence-pointer": "SLMAgents-HSPNet",
     "slm-hspnet-sentence-pointer-onnx": "SLMAgents-HSPNet",
     "slm-hsp-nano-onnx": "SLMAgents-HSPNet",
+    "slmagents-hspnet": "SLMAgents-HSPNet",
+    "slm-hspnet-rag": "SLMAgents-HSPNet",
+    "orchestrator": "SLM Orchestrator",
+    "slm-fast-lite-cpu": "SLM Fast Engine",
+    "slm-fast-engine": "SLM Fast Engine",
+    "slm-coder-engine": "SLM Coder Engine",
+    "slm-core-engine": "SLM Core Engine",
+    "slm-core-xl-engine": "SLM Core Engine",
     # Internal runtime roles backed by third-party base weights (masked publicly)
     "qwen3-8b-gguf": "SLM Power Engine",
     "qwen3-4b-gguf": "SLM Core Engine",
@@ -603,6 +623,7 @@ _PUBLIC_MODEL_LABELS: Dict[str, str] = {
     "qwen2.5-1.5b-onnx": "SLM Multilingual Engine",
     "qwen2.5-math-1.5b-onnx": "SLM Math Engine",
     "qwen3.5-0.8b-onnx": "SLM Router Engine",
+    "qwen3.5-0.8b-gguf": "SLM Fast Engine",
     "mxbai-embed-large-onnx": "SLM Embeddings Engine",
     "minilm-embed-onnx": "SLM Embeddings Engine",
     "bge-reranker-int8-onnx": "SLM Reranker Engine",
@@ -621,6 +642,7 @@ _PUBLIC_SANITIZE_PATTERNS = [
     (_re.compile(r"\bqwen2\.5-1\.5b-onnx\b", _re.IGNORECASE), "SLM Multilingual Engine"),
     (_re.compile(r"\bqwen2\.5-math-1\.5b-onnx\b", _re.IGNORECASE), "SLM Math Engine"),
     (_re.compile(r"\bqwen3\.5-0\.8b-onnx\b", _re.IGNORECASE), "SLM Router Engine"),
+    (_re.compile(r"\bqwen3\.5-0\.8b-gguf\b", _re.IGNORECASE), "SLM Fast Engine"),
     (_re.compile(r"\b(?:qwen2[-_]?vl(?:[-_]?2b)?(?:[-_\s]?onnx)?|moondream2?(?:\s+onnx)?|florence-?2(?:[-_]?base)?(?:\s+int[48])?)\b", _re.IGNORECASE), "SLM Vision Engine"),
     (_re.compile(r"\b(?:whisper(?:[-_\s]+(?:small|tiny|base|medium|large)(?:\.en)?)?(?:[-_\s]+int[48])?(?:[-_\s]+onnx)?)\b", _re.IGNORECASE), "SLM Speech Engine"),
     (_re.compile(r"\b(?:kokoro[-_]?82m|piper(?:\s+onnx)?)\b", _re.IGNORECASE), "SLM Speech Engine"),

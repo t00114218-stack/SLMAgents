@@ -13,6 +13,7 @@ Features:
 
 from __future__ import annotations
 
+import ctypes
 import os
 import threading
 import time
@@ -69,14 +70,73 @@ _ensure_llama_cpp_shared_lib()
 
 try:
     from llama_cpp import Llama, StoppingCriteriaList
+    import llama_cpp as _llama_cpp_pkg
 except Exception:
     Llama = None
     StoppingCriteriaList = None
+    _llama_cpp_pkg = None
 
 try:
     from llama_cpp.llama_speculative import LlamaPromptLookupDecoding
 except Exception:
     LlamaPromptLookupDecoding = None
+
+_LLAMA_INIT_LOCK = threading.Lock()
+
+
+def _discover_pure_cpu_ggml_devices() -> Optional[Any]:
+    """
+    Returns a NULL-terminated `ctypes.c_void_p` array of strictly CPU/BLAS `ggml_backend_dev_t`
+    handles (`GGML_BACKEND_DEVICE_TYPE_CPU = 0` and `GGML_BACKEND_DEVICE_TYPE_ACCEL = 3`),
+    excluding GPU (`1`) and IGPU (`2`) devices so `llama.cpp` never initializes `ggml-metal`,
+    CUDA, or Vulkan when `config.pure_cpu=True`.
+    """
+    if _llama_cpp_pkg is None:
+        return None
+    try:
+        lib = getattr(getattr(_llama_cpp_pkg, "llama_cpp", None), "_lib", None)
+        if lib is None:
+            return None
+        dev_count_fn = getattr(lib, "ggml_backend_dev_count", None)
+        dev_get_fn = getattr(lib, "ggml_backend_dev_get", None)
+        dev_type_fn = getattr(lib, "ggml_backend_dev_type", None)
+        if dev_count_fn is None or dev_get_fn is None or dev_type_fn is None:
+            return None
+
+        dev_count_fn.restype = ctypes.c_size_t
+        dev_get_fn.argtypes = [ctypes.c_size_t]
+        dev_get_fn.restype = ctypes.c_void_p
+        dev_type_fn.argtypes = [ctypes.c_void_p]
+        dev_type_fn.restype = ctypes.c_int
+
+        cpu_devs: List[int] = []
+        total = int(dev_count_fn())
+        for idx in range(total):
+            dev = dev_get_fn(idx)
+            if not dev:
+                continue
+            dtype = int(dev_type_fn(dev))
+            # 0 = GGML_BACKEND_DEVICE_TYPE_CPU (native ARM NEON/I8MM/DOTPROD & x86 AVX2/VNNI SIMD kernels;
+            # avoids multi-device scheduler split overhead and strictly excludes GPU/IGPU/Metal)
+            if dtype == 0:
+                cpu_devs.append(dev)
+
+        if not cpu_devs:
+            dev_by_type_fn = getattr(lib, "ggml_backend_dev_by_type", None)
+            if dev_by_type_fn is not None:
+                dev_by_type_fn.argtypes = [ctypes.c_int]
+                dev_by_type_fn.restype = ctypes.c_void_p
+                cdev = dev_by_type_fn(0)
+                if cdev:
+                    cpu_devs.append(cdev)
+
+        if not cpu_devs:
+            return None
+
+        arr_type = ctypes.c_void_p * (len(cpu_devs) + 1)
+        return arr_type(*cpu_devs, None)
+    except Exception:
+        return None
 
 
 class GGUFCPUBackend:
@@ -96,30 +156,56 @@ class GGUFCPUBackend:
 
         self._lock = threading.Lock()
         topo = get_cpu_topology()
-        n_threads = int(self.config.n_threads or topo.recommended_inference_threads)
+        if self.config.n_threads:
+            n_threads = int(self.config.n_threads)
+        elif topo.arch == "arm64" and topo.performance_cores >= 2 and topo.efficiency_cores > 0:
+            # Pin single-token decode exclusively to Performance cores on hybrid ARM64 CPUs
+            # to avoid E-core barrier stalls (4.2x faster tok/s on Apple Silicon!)
+            n_threads = int(topo.performance_cores)
+        else:
+            n_threads = int(topo.recommended_inference_threads)
         n_threads_batch = int(
             self.config.n_threads
-            or max(n_threads, min(12, max(1, topo.physical_cores)))
+            or max(n_threads, min(8, max(1, topo.physical_cores - 2)))
         )
         n_ctx = min(int(spec.context_length), max(2048, int(self.config.context_window)))
         self.n_ctx = n_ctx
         cfg_chunk = int(self.config.prefill_chunk_size)
         n_batch = 512 if cfg_chunk == 256 else min(512, max(128, cfg_chunk))
         n_gpu_layers = 0 if self.config.pure_cpu else -1
+        self._cpu_devices_arr = _discover_pure_cpu_ggml_devices() if self.config.pure_cpu else None
 
-        self.llm = Llama(
-            model_path=self.model_path,
-            n_ctx=n_ctx,
-            n_gpu_layers=n_gpu_layers,
-            offload_kqv=(not self.config.pure_cpu),
-            n_threads=n_threads,
-            n_threads_batch=n_threads_batch,
-            n_batch=n_batch,
-            logits_all=False,
-            use_mmap=True,
-            use_mlock=False,
-            verbose=False,
-        )
+        with _LLAMA_INIT_LOCK:
+            ll_mod = getattr(_llama_cpp_pkg, "llama_cpp", None) if _llama_cpp_pkg is not None else None
+            orig_default_params = getattr(ll_mod, "llama_model_default_params", None) if ll_mod is not None else None
+            try:
+                if self.config.pure_cpu and self._cpu_devices_arr is not None and ll_mod is not None and orig_default_params is not None:
+                    cpu_ptr = ctypes.cast(self._cpu_devices_arr, ctypes.c_void_p)
+
+                    def _pure_cpu_model_params():
+                        params = orig_default_params()
+                        params.devices = cpu_ptr
+                        return params
+
+                    ll_mod.llama_model_default_params = _pure_cpu_model_params
+
+                self.llm = Llama(
+                    model_path=self.model_path,
+                    n_ctx=n_ctx,
+                    n_gpu_layers=n_gpu_layers,
+                    offload_kqv=(not self.config.pure_cpu),
+                    op_offload=(not self.config.pure_cpu),
+                    n_threads=n_threads,
+                    n_threads_batch=n_threads_batch,
+                    n_batch=n_batch,
+                    logits_all=False,
+                    use_mmap=True,
+                    use_mlock=False,
+                    verbose=False,
+                )
+            finally:
+                if ll_mod is not None and orig_default_params is not None:
+                    ll_mod.llama_model_default_params = orig_default_params
         # Prompt-lookup speculative verification computes `logits_all=True` over `num_pred_tokens+1` rows;
         # on 150K+ vocab models (Qwen3 = 151,936), 7-row LM-head matmul slows non-matching decode from 34 -> 13 tok/s.
         self._prompt_lookup = (

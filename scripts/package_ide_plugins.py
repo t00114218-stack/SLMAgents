@@ -115,15 +115,15 @@ def _build_content_types_xml() -> str:
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
-        '  <Default Extension=".json" ContentType="application/json"/>\n'
-        '  <Default Extension=".js" ContentType="application/javascript"/>\n'
-        '  <Default Extension=".html" ContentType="text/html"/>\n'
-        '  <Default Extension=".md" ContentType="text/markdown"/>\n'
-        '  <Default Extension=".png" ContentType="image/png"/>\n'
-        '  <Default Extension=".svg" ContentType="image/svg+xml"/>\n'
-        '  <Default Extension=".vsixmanifest" ContentType="text/xml"/>\n'
-        '  <Default Extension=".xml" ContentType="text/xml"/>\n'
-        '  <Default Extension="LICENSE" ContentType="text/plain"/>\n'
+        '  <Default Extension="json" ContentType="application/json"/>\n'
+        '  <Default Extension="js" ContentType="application/javascript"/>\n'
+        '  <Default Extension="html" ContentType="text/html"/>\n'
+        '  <Default Extension="md" ContentType="text/markdown"/>\n'
+        '  <Default Extension="png" ContentType="image/png"/>\n'
+        '  <Default Extension="svg" ContentType="image/svg+xml"/>\n'
+        '  <Default Extension="vsixmanifest" ContentType="text/xml"/>\n'
+        '  <Default Extension="xml" ContentType="text/xml"/>\n'
+        '  <Override PartName="/extension/LICENSE" ContentType="text/plain"/>\n'
         "</Types>\n"
     )
 
@@ -168,6 +168,7 @@ def _build_vsix_manifest(pkg: Dict[str, object]) -> str:
   <Assets>
     <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />
+    <Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE" Addressable="true" />
     <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/assets/icon.png" Addressable="true" />
   </Assets>

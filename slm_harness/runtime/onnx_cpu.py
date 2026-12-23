@@ -131,20 +131,15 @@ def format_chatml_prompt(
             schema_txt = json.dumps(grammar.json_schema, separators=(",", ":"))
             if schema_txt not in content:
                 content = f"{content}\n\nOutput MUST be strict JSON matching schema: {schema_txt}"
-        if (
-            idx == last_user_idx
-            and is_qwen3_hybrid
-            and not enable_thinking
-            and "/no_think" not in content
-            and "/think" not in content
-        ):
-            content = content.rstrip() + " /no_think"
         parts.append(f"<|im_start|>{role}\n{content}<|im_end|>")
 
     parts.append("<|im_start|>assistant\n")
-    if is_qwen3_hybrid and not enable_thinking:
-        # Qwen3 hybrid models immediately skip chain-of-thought when seeded with empty think block
-        parts[-1] = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    if is_qwen3_hybrid:
+        if enable_thinking:
+            parts[-1] = "<|im_start|>assistant\n<think>\n"
+        else:
+            # Hybrid thinking models skip chain-of-thought cleanly when seeded with an empty think block
+            parts[-1] = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
     return "\n".join(parts)
 
 

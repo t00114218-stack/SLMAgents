@@ -21,15 +21,14 @@ import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
-DEFAULT_CENTRAL_REPO = os.environ.get("SLM_CENTRAL_REPO", "SLMAgents Team/SLMAgents")
-DEFAULT_CENTRAL_BRANCH = os.environ.get("SLM_CENTRAL_BRANCH", "slm-agents-2.0")
+DEFAULT_CENTRAL_REPO = os.environ.get("SLM_CENTRAL_REPO", "t00114218-stack/SLMAgents")
+DEFAULT_CENTRAL_BRANCH = os.environ.get("SLM_CENTRAL_BRANCH", "main")
 
-# Candidate (repo, branch) pairs checked so uploads to either `slm-agents-2.0` or `main` are picked up automatically
+# Candidate (repo, branch) pairs checked so uploads to `main` are picked up automatically
 CANDIDATE_GIT_SOURCES: List[Tuple[str, str]] = [
     (DEFAULT_CENTRAL_REPO, DEFAULT_CENTRAL_BRANCH),
-    (DEFAULT_CENTRAL_REPO, "main"),
-    ("SLMAgents Team/SLMAgents", "slm-agents-2.0"),
-    ("SLMAgents Team/SLMAgents", "main"),
+    ("t00114218-stack/SLMAgents", "main"),
+    ("SuryaprakashCV/SLMAgents", "main"),
 ]
 
 SYNC_ROOT = os.path.expanduser("~/.slm_harness/central_sync")

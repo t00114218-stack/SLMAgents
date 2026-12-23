@@ -2932,9 +2932,47 @@ def mount_harness_routes(app: FastAPI) -> None:
             message=str(payload.get("message") or ""),
             session_id=str(payload.get("session_id") or "vscode_http_session"),
             mode=str(payload.get("mode") or "agent"),
+            selected_model=str(payload.get("selected_model") or "orchestrator"),
             workspace_dir=str(payload.get("workspace_dir") or ""),
             active_file=str(payload.get("active_file") or ""),
             selected_text=str(payload.get("selected_text") or ""),
+            prefer_local_folder=bool(payload.get("prefer_local_folder", False)),
+            attachments=[str(x) for x in (payload.get("attachments") or []) if str(x).strip()],
+        )
+
+    @app.post("/api/ide/models")
+    @app.get("/api/ide/models")
+    async def api_ide_list_models() -> Dict[str, Any]:
+        from ..runtime.ide_model_manager import list_ide_cpu_models
+
+        return await asyncio.to_thread(list_ide_cpu_models)
+
+    @app.post("/api/ide/models/select")
+    async def api_ide_select_model(request: Request) -> Dict[str, Any]:
+        from ..runtime.ide_model_manager import select_or_download_cpu_model
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            select_or_download_cpu_model,
+            model_id=str(payload.get("model_id") or "orchestrator"),
+        )
+
+    @app.post("/api/ide/models/add-hf")
+    async def api_ide_add_hf_model(request: Request) -> Dict[str, Any]:
+        from ..runtime.ide_model_manager import add_huggingface_cpu_model
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            add_huggingface_cpu_model,
+            hf_url_or_repo=str(payload.get("hf_url") or ""),
         )
 
     @app.post("/api/ide/build-app")
@@ -3030,6 +3068,56 @@ def mount_harness_routes(app: FastAPI) -> None:
             get_config().workspace_dir,
         )
         return structured
+
+    @app.post("/api/ide/restore-points")
+    async def api_ide_list_restore_points(request: Request) -> Dict[str, Any]:
+        from .mcp_server import list_code_restore_points
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            list_code_restore_points,
+            project_dir=str(payload.get("project_dir") or ""),
+            active_file=str(payload.get("active_file") or ""),
+            session_id=str(payload.get("session_id") or ""),
+        )
+
+    @app.post("/api/ide/restore-points/create")
+    async def api_ide_create_restore_point(request: Request) -> Dict[str, Any]:
+        from .mcp_server import dispatch_mcp_tool_call
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        _, structured, _ = await asyncio.to_thread(
+            dispatch_mcp_tool_call,
+            "slm_create_restore_point",
+            payload,
+            get_config().workspace_dir,
+        )
+        return structured
+
+    @app.post("/api/ide/restore-points/restore")
+    async def api_ide_restore_checkpoint(request: Request) -> Dict[str, Any]:
+        from .mcp_server import restore_code_checkpoint
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        payload = body if isinstance(body, dict) else {}
+        return await asyncio.to_thread(
+            restore_code_checkpoint,
+            project_dir=str(payload.get("project_dir") or ""),
+            checkpoint_id=str(payload.get("checkpoint_id") or ""),
+            active_file=str(payload.get("active_file") or ""),
+            session_id=str(payload.get("session_id") or ""),
+        )
 
     @app.get("/api/projects/{project_slug}/ui-screenshot")
     async def get_built_project_ui_screenshot(project_slug: str) -> FileResponse:

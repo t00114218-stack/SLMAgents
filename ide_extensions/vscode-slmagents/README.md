@@ -1,38 +1,52 @@
-# SLMAgents — Pure-CPU Coding, App Builder & Test Verifier
+# SLMAgents — Pure-CPU Coding Agent & Test Verifier
 
-**SLMAgents Coding & Test Studio** brings the **10-Plane Pure-CPU SLMAgents Harness** directly into **Visual Studio Code** and **Antigravity IDE** (`Open VSX`) so you can **build, diagnose, unit-test, and auto-repair applications 100% locally on standard CPUs** (`0 GPU`, `$0.00` cloud API cost).
+**SLMAgents** is a **100% local, Pure-CPU AI Coding Agent** for **Visual Studio Code** (`0 GPU`, `$0.00` cloud API keys). Build, edit, unit-test, debug, and run full-stack Python and Web UI applications offline on standard CPUs — powered by the **SLMAgents 10-Plane Harness**, **`SLMAgents-HSPNet` (`slm-hspnet-sentence-pointer`)**, **`SLMAgents-Text2SQL-R1-1.5B`**, and local open-weights CPU models.
 
 ---
 
-## Key Capabilities for Building & Testing Applications
+## Highlights
 
-1. **Interactive Coding & Test Studio Sidebar**:
-   - **Build & Verify Applications**: Scaffold interactive Web UIs and multi-file Python/JS apps locally on CPU. Uses ephemeral session sandboxes by default so scratch builds never clutter your disk, or writes directly into your open workspace when toggled.
-   - **Multi-Layer Workspace Diagnostics & Test Runner**: Runs Python `ast.parse`, contract import checks, JavaScript `node --check`, HTML/DOM wiring validation, Python `unittest` discovery, and Node `node --test` suites in one click.
-   - **Native Problems Panel Integration**: Surfaces exact file, line, and column diagnostics inside the IDE **Problems** tab.
-2. **Inline Function & Class CodeLens (`Generate & Run Tests` · `Diagnose & Fix`)**:
-   - Appears automatically above Python (`def` / `class`) and JavaScript/TypeScript (`function` / `class`) symbols.
-   - Synthesizes runnable `unittest` (`.py`) or `node:test` (`.js`) test suites under `tests/` and executes them immediately to verify pass status.
-3. **Surgical Auto-Fix (`slmagents.fixIssues`)**:
-   - Repairs syntax errors, missing imports, HTML/JS wiring mismatches, and failing unit tests, then re-runs verification automatically.
-4. **Custom SLMAgents Models Built In**:
-   - **`SLMAgents-Text2SQL-R1-1.5B`**: Generates schema-aware SQL queries and dry-run verifies them via SQLite `EXPLAIN QUERY PLAN`.
-   - **`SLMAgents-HSPNet` (`slm-hspnet-sentence-pointer`)**: Sub-second generation-free Pure-CPU pointer RAG for grounded documentation and codebase Q&A.
-5. **Dual Offline Transport (HTTP + Embedded Stdio MCP)**:
-   - Connects automatically to a running local SLMAgents Studio server (`http://127.0.0.1:7860`) **or** seamlessly spawns `./slm mcp-serve` over stdio JSON-RPC 2.0 with zero manual server setup.
+- **Single-Input Conversational Coding Agent (`Agent` · `Plan` · `Ask` Modes)**
+  - **Agent Mode**: Scaffolds complete applications, edits existing files in place, resolves Python dependencies, starts local servers, and verifies code with deterministic AST + `unittest` + DOM checks.
+  - **Plan Mode**: Drafts a structured multi-phase engineering roadmap before writing files.
+  - **Ask Mode** *(and automatic read-only Q&A inside Agent Mode)*: Answers questions grounded in your maintained session and workspace context in seconds without modifying files.
+- **`SLM Orchestrator` & Pure-CPU Model Selector**
+  - **`SLM Orchestrator` (Default)**: Automatically routes tasks across fast CPU tiers (`Qwen3.5-0.8B`, `Qwen2.5-Coder-1.5B-Instruct`, `Qwen2.5-Coder-3B-Instruct`, `Qwen3-4B-Instruct-2507`, `Qwen3-8B`) and custom SLMAgents models.
+  - **Custom SLMAgents Models Built In**:
+    - **`SLMAgents-HSPNet` (`slm-hspnet-sentence-pointer`)**: Sub-second generation-free Pure-CPU pointer RAG for grounded documentation and codebase lookup.
+    - **`SLMAgents-Text2SQL-R1-1.5B`**: Schema-aware SQL generator verified via SQLite `EXPLAIN QUERY PLAN`.
+  - **Add Any Hugging Face CPU Model**: Paste any Hugging Face GGUF repository or `.gguf` file URL directly in the model selector to download and run it locally on CPU.
+- **Full Application Lifecycle Automation**
+  - **Automatic `.venv` & Dependency Resolution**: Creates isolated `<project>/.venv` environments, installs missing PyPI packages into `requirements.txt`, handles port conflicts automatically, and launches live web app previews inside VS Code.
+  - **Instant Screenshot Traceback Debugging**: Paste or attach terminal/browser error screenshots (or code files) directly into chat for fast RapidOCR traceback extraction and surgical repair.
+  - **Copilot-Style File Diffs & Code Restore Points**: Inspect `+added / -removed` line diffs side-by-side in VS Code and roll back to any saved checkpoint in one click.
+  - **Inline Function/Class CodeLens & Problems Panel**: One-click `Generate & Run Tests` and `Diagnose & Fix` above Python and JavaScript/TypeScript functions and classes.
 
 ---
 
 ## Quick Start
 
-1. Install SLMAgents locally (`pip install slm-orchestrator slm-code-interpreter slm-text-to-sql slm-sentence-pointer` or download the standalone OS installer from [https://www.slmagents.ai](https://www.slmagents.ai)).
-2. Open the **SLMAgents Coding & Test Studio** icon in the Activity Bar, or run any command from the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`):
-   - `SLMAgents: Build & Verify Application`
-   - `SLMAgents: Run Application Diagnostics & Unit Tests`
-   - `SLMAgents: Generate & Run Unit Tests for Active File`
-   - `SLMAgents: Diagnose & Auto-Fix Workspace Issues`
-   - `SLMAgents: Generate & Verify SQL (SLMAgents-Text2SQL-R1-1.5B)`
-   - `SLMAgents: Ask Specialist Agent (HSPNet RAG / Coding / Math)`
+1. Install **SLMAgents — Pure-CPU Coding Agent & Test Verifier** from the VS Code Extensions view (`slmagents.slmagents-coding-studio`).
+2. Click the **SLMAgents** icon in the VS Code Activity Bar (left sidebar).
+   - *Zero manual setup required:* On first launch, if `SLMAgents` is not already installed on your machine, the extension automatically provisions an isolated local runtime under `~/.slm_harness/` (requires **Python 3.10+** and **Git**).
+3. Choose **`Agent`**, **`Plan`**, or **`Ask`**, keep **`SLM Orchestrator`** selected (or pick/download any CPU model), and prompt:
+   - `"Build a loan amortization calculator Python web app and run it"`
+   - `"Create math_helpers.py with prime factorization and unit tests"`
+   - `"Resolve all detected issues and restart the server"`
+
+---
+
+## Commands (`Cmd+Shift+P` / `Ctrl+Shift+P`)
+
+- `SLMAgents: Open Coding Agent Chat`
+- `SLMAgents: Build & Verify Application`
+- `SLMAgents: Run Python Application in .venv Terminal`
+- `SLMAgents: Run Application Diagnostics & Unit Tests`
+- `SLMAgents: Generate & Run Unit Tests for Active File`
+- `SLMAgents: Diagnose & Auto-Fix Workspace Issues`
+- `SLMAgents: Generate & Verify SQL (SLMAgents-Text2SQL-R1-1.5B)`
+- `SLMAgents: Ask Specialist Agent (HSPNet RAG / Coding / Math)`
+- `SLMAgents: Report Issue on GitHub`
 
 ---
 
@@ -40,16 +54,18 @@
 
 | Setting | Default | Description |
 | :--- | :--- | :--- |
-| `slmagents.serverUrl` | `http://127.0.0.1:7860` | Local SLMAgents HTTP Studio URL (auto-falls back to stdio MCP when offline) |
-| `slmagents.pythonPath` | `""` | Optional Python 3.10+ interpreter path |
-| `slmagents.slmRepoPath` | `""` | Optional local SLMAgents installation or checkout directory |
-| `slmagents.autoTestOnSave` | `false` | Automatically run diagnostics & unit tests on file save |
+| `slmagents.projectsDirectory` | `""` | Default directory for new projects when no workspace folder is open (`~/Documents/SLMAgents_Projects`) |
+| `slmagents.pythonPath` | `""` | Optional Python 3.10+ interpreter path for the local SLMAgents MCP engine |
+| `slmagents.slmRepoPath` | `""` | Optional path to a local SLMAgents installation or checkout |
+| `slmagents.autoTestOnSave` | `false` | Automatically run AST, syntax, and unit-test diagnostics on file save |
 | `slmagents.enableCodeLens` | `true` | Show inline `Generate & Run Tests` and `Diagnose & Fix` CodeLens actions |
+| `slmagents.useHttpServer` | `false` | Connect to an external SLMAgents HTTP Studio server instead of embedded stdio MCP |
+| `slmagents.serverUrl` | `http://127.0.0.1:7860` | External SLMAgents HTTP Studio endpoint when `slmagents.useHttpServer` is enabled |
 
 ---
 
 ## Links
 
-- **Website & Live Downloads**: [https://www.slmagents.ai](https://www.slmagents.ai)
+- **Website**: [https://www.slmagents.ai](https://www.slmagents.ai)
 - **GitHub Repository**: [https://github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
-- **Hugging Face Models**: [https://huggingface.co/slmagents](https://huggingface.co/slmagents)
+- **Issues & Feedback**: [https://github.com/t00114218-stack/SLMAgents/issues](https://github.com/t00114218-stack/SLMAgents/issues)

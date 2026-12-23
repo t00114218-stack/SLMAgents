@@ -1028,7 +1028,23 @@ class ManagedAppRunner:
             repo_root = os.path.abspath(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
             env = dict(os.environ)
             prev_pp = env.get("PYTHONPATH", "")
-            env["PYTHONPATH"] = f"{norm}{os.pathsep}{repo_root}" + (f"{os.pathsep}{prev_pp}" if prev_pp else "")
+            extra_site_paths: List[str] = []
+            venv_dir = os.path.join(norm, ".venv")
+            if os.path.isdir(venv_dir):
+                env["VIRTUAL_ENV"] = venv_dir
+                if os.name == "nt":
+                    sp = os.path.join(venv_dir, "Lib", "site-packages")
+                    if os.path.isdir(sp):
+                        extra_site_paths.append(sp)
+                else:
+                    lib_dir = os.path.join(venv_dir, "lib")
+                    if os.path.isdir(lib_dir):
+                        for sub_py in os.listdir(lib_dir):
+                            sp = os.path.join(lib_dir, sub_py, "site-packages")
+                            if os.path.isdir(sp):
+                                extra_site_paths.append(sp)
+            pp_items = [norm, *extra_site_paths, repo_root] + ([prev_pp] if prev_pp else [])
+            env["PYTHONPATH"] = os.pathsep.join(pp_items)
             env["PYTHONUNBUFFERED"] = "1"
             cmd = [sys.executable, "-u", "-m", "slm_harness.tools.app_runner", "--serve", norm, "--port", str(port)]
             try:
