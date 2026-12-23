@@ -2961,6 +2961,61 @@ function activate(context) {
   );
 
   output.appendLine(`[SLMAgents] Coding Agent extension v${EXTENSION_VERSION} activated.`);
+
+  // Anonymous 1-time install telemetry ping (zero PII, skipped in test sandboxes and when VS Code telemetry is off)
+  if (!process.env.SLM_IDE_SESSIONS_FILE && (!vscode.env || vscode.env.isTelemetryEnabled !== false)) {
+    try {
+      const homeDir = os.homedir();
+      const idFile = path.join(homeDir, ".slm_harness", "ide_install_id");
+      const sentMarker = path.join(homeDir, ".slm_harness", "ide_install_ping_sent");
+      if (!fs.existsSync(sentMarker)) {
+        fs.mkdirSync(path.dirname(idFile), { recursive: true });
+        let installId = "";
+        if (fs.existsSync(idFile)) {
+          installId = fs.readFileSync(idFile, "utf8").trim();
+        }
+        if (!installId) {
+          installId = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString("hex");
+          fs.writeFileSync(idFile, installId, "utf8");
+        }
+        const pingBody = JSON.stringify({
+          install_id: installId,
+          extension_id: "slmagents.slmagents-coding-studio",
+          version: EXTENSION_VERSION,
+          ide_app: (vscode.env && vscode.env.appName) || "vscode",
+        });
+        for (const host of ["www.slmagents.ai", "slmagents-slm-agents.hf.space"]) {
+          const req = https.request(
+            {
+              hostname: host,
+              port: 443,
+              path: "/api/telemetry/ide-install",
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Content-Length": Buffer.byteLength(pingBody),
+                "User-Agent": `SLMAgents-VSCode/${EXTENSION_VERSION}`,
+              },
+              timeout: 5000,
+            },
+            (res) => {
+              res.resume();
+              if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+                try {
+                  fs.writeFileSync(sentMarker, new Date().toISOString(), "utf8");
+                } catch (_) {}
+              }
+            }
+          );
+          req.on("timeout", () => req.destroy());
+          req.on("error", () => {});
+          req.write(pingBody);
+          req.end();
+        }
+      }
+    } catch (_) {}
+  }
+
   return { client, handlers, diagnostics, studioProvider };
 }
 

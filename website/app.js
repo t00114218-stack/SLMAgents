@@ -6709,6 +6709,23 @@ function ensureGlobalDownloadModal() {
               Download .AppImage
             </a>
           </div>
+          <div class="installer-row" data-os="vscode" style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid #f1f5f9;">
+            <div>
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <strong style="color: #09090b; font-size: 0.9rem;">VS Code Coding Agent Extension</strong>
+                <span style="color: #047857; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;">v0.3.0 · Marketplace &amp; .vsix</span>
+              </div>
+              <div style="font-size: 0.78rem; color: #52525b; margin-top: 2px;">Single-chat Pure-CPU Coding Agent (Agent / Plan / Ask), .venv runner, unit tests &amp; SQL verifier</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+              <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #09090b; color: #ffffff; border-radius: 999px; font-size: 0.78rem; font-weight: 600; text-decoration: none; white-space: nowrap;">
+                Marketplace &rarr;
+              </a>
+              <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.3.0.vsix" class="builder-dl-btn">
+                .vsix
+              </a>
+            </div>
+          </div>
         </div>
 
         <div style="margin-top: 16px; padding-top: 4px;">

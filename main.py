@@ -3915,7 +3915,7 @@ async def get_realtime_download_stats(refresh: bool = False):
     )
     from slm_harness.telemetry.realtime_sync import ensure_realtime_poller_started
 
-    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=45.0)
+    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=30.0)
     if refresh:
         loop = asyncio.get_event_loop()
         snap = await loop.run_in_executor(None, sync_upstream_channels_into_db, True)
@@ -3924,6 +3924,40 @@ async def get_realtime_download_stats(refresh: bool = False):
     _DOWNLOAD_STATS_CACHE["ts"] = time.time()
     _DOWNLOAD_STATS_CACHE["data"] = snap
     return JSONResponse(content=snap, headers=_NO_CACHE_HEADERS)
+
+
+@app.post("/api/telemetry/ide-install")
+async def record_realtime_ide_install(request: Request):
+    """Sub-second real-time webhook for unique first-time VS Code / IDE extension installs."""
+    from slm_harness.telemetry.downloads_db import record_ide_activation_install_in_db
+
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    install_id = str(payload.get("install_id") or "").strip()
+    ext_id = str(payload.get("extension_id") or "slmagents.slmagents-coding-studio").strip()
+    ver = str(payload.get("version") or "0.3.0").strip()
+    ide_app = str(payload.get("ide_app") or "vscode").strip()
+    is_new, snap = record_ide_activation_install_in_db(
+        install_id=install_id,
+        extension_id=ext_id,
+        version=ver,
+        ide_app=ide_app,
+    )
+    if is_new:
+        _broadcast_instant_installer_increment(snap)
+    return JSONResponse(
+        content={
+            "ok": True,
+            "recorded_new": is_new,
+            "ide_plugins_total": int((snap.get("ide_plugins") or {}).get("total_downloads") or 0),
+            "ecosystem_total_with_mirrors": int(snap.get("ecosystem_total_with_mirrors") or 0),
+        },
+        headers={**_NO_CACHE_HEADERS, "Access-Control-Allow-Origin": "*"},
+    )
 
 
 @app.get("/api/stats/downloads/stream")
@@ -3939,7 +3973,7 @@ async def stream_realtime_download_stats(request: Request):
         unsubscribe_downloads,
     )
 
-    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=45.0)
+    ensure_realtime_poller_started(lambda: sync_upstream_channels_into_db(force=True), interval_sec=30.0)
 
     async def _event_gen():
         sub_q = subscribe_downloads()
@@ -4242,8 +4276,8 @@ def _resolve_installer_catalog(agent_slug: str = ""):
             "os": "VS Code & Antigravity IDE",
             "title": "VS Code & Antigravity IDE Coding Agent (.vsix)",
             "subtitle": "Single-Chat Pure-CPU Coding Agent, Problems Diagnostics, Unit Test CodeLens & SQL Verifier",
-            "filename": "ide_plugins/slmagents-coding-studio-0.2.2.vsix",
-            "version": "0.2.2",
+            "filename": "ide_plugins/slmagents-coding-studio-0.3.0.vsix",
+            "version": "0.3.0",
             "media_type": "application/octet-stream",
         },
         {
@@ -4251,8 +4285,8 @@ def _resolve_installer_catalog(agent_slug: str = ""):
             "os": "Google Antigravity",
             "title": "Native Antigravity Agent Plugin Bundle (.zip)",
             "subtitle": "Bundles plugin.json + slmagents-harness MCP + build-and-test skill + app-tester agent",
-            "filename": "ide_plugins/slmagents-antigravity-plugin-0.2.2.zip",
-            "version": "0.2.2",
+            "filename": "ide_plugins/slmagents-antigravity-plugin-0.3.0.zip",
+            "version": "0.3.0",
             "media_type": "application/zip",
         },
     ]

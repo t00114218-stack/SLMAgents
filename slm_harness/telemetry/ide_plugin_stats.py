@@ -138,14 +138,16 @@ def parse_vscode_marketplace_response(payload: Any) -> Dict[str, Any]:
             except (TypeError, ValueError):
                 pass
     installs = max(0, int(stats_map.get("install", 0)))
+    onprem = max(0, int(stats_map.get("onpremDownloads", 0)))
     updates = max(0, int(stats_map.get("updateCount", 0)))
     versions = ext.get("versions") or []
     ver = str(versions[0].get("version") or "") if versions and isinstance(versions[0], dict) else ""
     return {
         "published": True,
         "installs": installs,
+        "onprem_downloads": onprem,
         "updates": updates,
-        "downloads": installs + updates,
+        "downloads": installs + onprem + updates,
         "version": ver,
     }
 
@@ -208,14 +210,15 @@ def fetch_vscode_marketplace_stats(
 
 
 def fetch_github_plugin_release_downloads(
-    repos: Sequence[str] = ("SLMAgentsLab/SLMAgents",),
+    repos: Sequence[str] = ("SLMAgentsLab/SLMAgents", "t00114218-stack/SLMAgents"),
     token: str = "",
     timeout: int = 8,
 ) -> Dict[str, Any]:
     total_plugin_dl = 0
     any_live = False
+    seen_release_ids: set = set()
     headers = {
-        "User-Agent": "SLMAgents-Plugin-Telemetry/0.2",
+        "User-Agent": "SLMAgents-Plugin-Telemetry/0.3",
         "Accept": "application/vnd.github+json",
     }
     if token:
@@ -229,7 +232,15 @@ def fetch_github_plugin_release_downloads(
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 rels = json.loads(resp.read().decode("utf-8"))
-            _, plug_cnt = split_github_release_downloads(rels)
+            unique_rels = []
+            for rel in (rels if isinstance(rels, list) else []):
+                rid = rel.get("id") if isinstance(rel, dict) else None
+                if rid is not None and rid in seen_release_ids:
+                    continue
+                if rid is not None:
+                    seen_release_ids.add(rid)
+                unique_rels.append(rel)
+            _, plug_cnt = split_github_release_downloads(unique_rels)
             total_plugin_dl += plug_cnt
             any_live = True
         except Exception:
@@ -276,20 +287,20 @@ def collect_ide_plugin_download_stats(
     total_dl = open_vsx_dl + vscode_dl + gh_rel_dl + direct_total
     channels: List[Dict[str, Any]] = [
         {
+            "id": "vscode-marketplace",
+            "name": "VS Code Marketplace",
+            "slug": DEFAULT_EXTENSION_ID,
+            "downloads": vscode_dl,
+            "published": bool(vsce.get("published", True)),
+            "url": f"https://marketplace.visualstudio.com/items?itemName={DEFAULT_EXTENSION_ID}",
+        },
+        {
             "id": "open-vsx",
             "name": "Antigravity IDE / Open VSX",
             "slug": f"{DEFAULT_PUBLISHER}/{DEFAULT_EXTENSION_NAME}",
             "downloads": open_vsx_dl,
             "published": bool(ovsx.get("published")),
             "url": f"https://open-vsx.org/extension/{DEFAULT_PUBLISHER}/{DEFAULT_EXTENSION_NAME}",
-        },
-        {
-            "id": "vscode-marketplace",
-            "name": "VS Code Marketplace",
-            "slug": DEFAULT_EXTENSION_ID,
-            "downloads": vscode_dl,
-            "published": bool(vsce.get("published")),
-            "url": f"https://marketplace.visualstudio.com/items?itemName={DEFAULT_EXTENSION_ID}",
         },
         {
             "id": "direct-and-github",

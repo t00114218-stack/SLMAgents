@@ -12,6 +12,8 @@ github_repo: SLMAgentsLab/SLMAgents
 # SLMAgents — Autonomous Local AI Agents on Standard CPUs
 
 [![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FSLMAgentsLab%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/slmagents.slmagents-coding-studio?style=flat-square&label=VS%20Code%20Marketplace&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
+[![VS Code Installs](https://img.shields.io/visual-studio-marketplace/i/slmagents.slmagents-coding-studio?style=flat-square&label=VS%20Code%20Installs&color=059669)](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
 [![GitHub Stars](https://img.shields.io/github/stars/SLMAgentsLab/SLMAgents?style=flat-square&label=Stars&color=f59e0b)](https://github.com/SLMAgentsLab/SLMAgents/stargazers)
 [![Contribute](https://img.shields.io/badge/Contribute-good%20first%20issues-059669?style=flat-square)](https://github.com/SLMAgentsLab/SLMAgents/contribute)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
@@ -30,15 +32,18 @@ github_repo: SLMAgentsLab/SLMAgents
 
 ## 60-Second Quick Start (Try Locally at Full CPU Speed)
 
-### Option 1: One-Click Native OS Installers *(No Python Setup Required)*
+### Option 1: VS Code Coding Agent Extension *(Live on VS Code Marketplace)*
+Install [**SLMAgents — Pure-CPU Coding Agent & Test Verifier**](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio) (`code --install-extension slmagents.slmagents-coding-studio`) directly from the Visual Studio Code Extensions view.
+
+### Option 2: One-Click Native OS Installers *(No Python Setup Required)*
 Download the standalone app + `./slm` CLI for **macOS (`.dmg`)**, **Windows (`.exe`)**, or **Linux (`.AppImage`)** from [www.slmagents.ai/#os-installers](https://www.slmagents.ai/#os-installers) or the [GitHub Releases](https://github.com/SLMAgentsLab/SLMAgents/releases) page.
 
-### Option 2: Install Individual Agents from PyPI (`v0.2.0`)
+### Option 3: Install Individual Agents from PyPI (`v0.2.0`)
 ```bash
 pip install slm-sentence-pointer slm-text-to-sql slm-orchestrator slm-rag slm-summarizer slm-cli-agent slm-code-interpreter slm-document-parser slm-db-migration slm-embeddings slm-math
 ```
 
-### Option 3: Clone & Run the Full 27-Agent Harness (`./slm`)
+### Option 4: Clone & Run the Full 27-Agent Harness (`./slm`)
 ```bash
 git clone https://github.com/SLMAgentsLab/SLMAgents.git
 cd SLMAgents

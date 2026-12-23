@@ -487,7 +487,9 @@ def _recompute_summary_locked(conn: sqlite3.Connection, now_iso: Optional[str] =
         for r in conn.execute("SELECT * FROM channel_items WHERE channel = 'ide_plugin'").fetchall()
     }
     ide_ovsx = int(ide_rows["open_vsx_antigravity"]["total_count"]) if "open_vsx_antigravity" in ide_rows else 0
-    ide_vsce = int(ide_rows["vscode_marketplace"]["total_count"]) if "vscode_marketplace" in ide_rows else 0
+    ide_vsce_raw = int(ide_rows["vscode_marketplace"]["total_count"]) if "vscode_marketplace" in ide_rows else 0
+    ide_verified_act = int(ide_rows["verified_ide_activations"]["total_count"]) if "verified_ide_activations" in ide_rows else 0
+    ide_vsce = max(ide_vsce_raw, ide_verified_act)
     ide_ghrel = int(ide_rows["github_releases"]["total_count"]) if "github_releases" in ide_rows else 0
     ide_d_vsix = int(ide_rows["direct_vscode_vsix"]["total_count"]) if "direct_vscode_vsix" in ide_rows else 0
     ide_d_agy = int(ide_rows["direct_antigravity_plugin"]["total_count"]) if "direct_antigravity_plugin" in ide_rows else 0
@@ -1429,6 +1431,80 @@ def record_ide_plugin_download_in_db(
     return get_dashboard_snapshot_from_db(target)
 
 
+def record_ide_activation_install_in_db(
+    install_id: str,
+    extension_id: str = "slmagents.slmagents-coding-studio",
+    version: str = "0.3.0",
+    ide_app: str = "vscode",
+    db_path: Optional[str] = None,
+) -> Tuple[bool, Dict[str, Any]]:
+    """
+    Idempotently records a unique first-time IDE extension install/activation in SQLite WAL.
+    Reconciles via `MAX(vscode_marketplace_gallery, verified_ide_activations)` so real-time
+    activations reflect in <1s over SSE without double-counting once Microsoft's Gallery API updates.
+    Returns `(is_new_install, snapshot)`.
+    """
+    clean_raw = str(install_id or "").strip()[:128]
+    if len(clean_raw) < 8:
+        target = ensure_downloads_db_initialized(db_path)
+        return False, get_dashboard_snapshot_from_db(target)
+
+    ev_uid = "ide_install:" + hashlib.sha256(clean_raw.encode("utf-8")).hexdigest()[:28]
+    target = ensure_downloads_db_initialized(db_path)
+    now_iso = _utc_now_iso()
+    today_str = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    meta_str = json.dumps(
+        {
+            "extension_id": str(extension_id or "slmagents.slmagents-coding-studio")[:80],
+            "version": str(version or "0.3.0")[:24],
+            "ide_app": str(ide_app or "vscode")[:40],
+        }
+    )
+
+    inserted_new = False
+    with _DB_WRITE_LOCK:
+        conn = _connect_db(target)
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            cur = conn.execute(
+                """
+                INSERT OR IGNORE INTO download_events (
+                    event_uid, instance_id, channel, target_key, agent_slug, referer_page, day_utc, created_at
+                ) VALUES (?, ?, 'ide_plugin', 'verified_ide_activations', ?, ?, ?, ?)
+                """,
+                (ev_uid, _PROCESS_INSTANCE_ID, str(version or "0.3.0")[:24], str(ide_app or "vscode")[:40], today_str, now_iso),
+            )
+            inserted_new = int(cur.rowcount or 0) > 0
+            if inserted_new:
+                total_verified = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM download_events WHERE channel = 'ide_plugin' AND target_key = 'verified_ide_activations'"
+                    ).fetchone()[0]
+                )
+                conn.execute(
+                    """
+                    INSERT INTO channel_items (channel, item_key, display_name, total_count, is_live, metadata_json, updated_at)
+                    VALUES ('ide_plugin', 'verified_ide_activations', 'verified_ide_activations', ?, 1, ?, ?)
+                    ON CONFLICT(channel, item_key) DO UPDATE SET
+                        total_count = MAX(channel_items.total_count, excluded.total_count),
+                        metadata_json = excluded.metadata_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (total_verified, meta_str, now_iso),
+                )
+                _recompute_summary_locked(conn, now_iso=now_iso, bump_revision=True)
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    if inserted_new:
+        schedule_cloud_db_flush()
+    return inserted_new, get_dashboard_snapshot_from_db(target)
+
+
 def get_website_installer_stats_from_db(db_path: Optional[str] = None) -> Dict[str, Any]:
     """Reads website OS & 27-agent installer analytics directly from SQLite in <1ms."""
     target = ensure_downloads_db_initialized(db_path)
@@ -1634,7 +1710,9 @@ def get_dashboard_snapshot_from_db(db_path: Optional[str] = None) -> Dict[str, A
     gh_24h = int(summary["github_24h"]) if summary else 0
 
     ide_ovsx = int(ide_rows["open_vsx_antigravity"]["total_count"]) if "open_vsx_antigravity" in ide_rows else 0
-    ide_vsce = int(ide_rows["vscode_marketplace"]["total_count"]) if "vscode_marketplace" in ide_rows else 0
+    ide_vsce_raw = int(ide_rows["vscode_marketplace"]["total_count"]) if "vscode_marketplace" in ide_rows else 0
+    ide_verified_act = int(ide_rows["verified_ide_activations"]["total_count"]) if "verified_ide_activations" in ide_rows else 0
+    ide_vsce = max(ide_vsce_raw, ide_verified_act)
     ide_ghrel = int(ide_rows["github_releases"]["total_count"]) if "github_releases" in ide_rows else 0
     ide_d_vsix = int(ide_rows["direct_vscode_vsix"]["total_count"]) if "direct_vscode_vsix" in ide_rows else 0
     ide_d_agy = int(ide_rows["direct_antigravity_plugin"]["total_count"]) if "direct_antigravity_plugin" in ide_rows else 0
@@ -1642,39 +1720,43 @@ def get_dashboard_snapshot_from_db(db_path: Optional[str] = None) -> Dict[str, A
         int(ide_rows["direct_portal"]["total_count"]) if "direct_portal" in ide_rows else 0,
         ide_d_vsix + ide_d_agy,
     )
-    ide_tot = int(summary["ide_plugins_total"]) if summary else (ide_ovsx + ide_vsce + ide_ghrel + ide_direct)
-    ide_30d = int(summary["ide_plugins_30d"]) if summary else ide_tot
+    ide_tot = max(
+        int(summary["ide_plugins_total"]) if summary else 0,
+        ide_ovsx + ide_vsce + ide_ghrel + ide_direct,
+    )
+    ide_30d = max(int(summary["ide_plugins_30d"]) if summary else 0, ide_tot)
     ide_24h = int(summary["ide_plugins_24h"]) if summary else 0
+    vsce_meta: Dict[str, Any] = {}
+    if "vscode_marketplace" in ide_rows:
+        try:
+            vsce_meta = json.loads(str(ide_rows["vscode_marketplace"]["metadata_json"] or "{}"))
+        except Exception:
+            vsce_meta = {}
+    live_ver = str(vsce_meta.get("version") or "0.3.0")
 
     ide_stats: Dict[str, Any] = {
         "live": True,
         "extension_id": "slmagents.slmagents-coding-studio",
         "antigravity_plugin_id": "slmagents",
-        "version": "0.2.2",
+        "version": live_ver,
         "total_downloads": ide_tot,
         "downloads_30d": ide_30d,
         "downloads_24h": ide_24h,
         "open_vsx_antigravity": ide_ovsx,
         "vscode_marketplace": ide_vsce,
+        "vscode_marketplace_gallery": ide_vsce_raw,
+        "verified_ide_activations": ide_verified_act,
         "github_releases": ide_ghrel,
         "direct_portal": ide_direct,
         "direct_vscode_vsix": ide_d_vsix,
         "direct_antigravity_plugin": ide_d_agy,
         "channels": [
             {
-                "id": "open-vsx",
-                "name": "Antigravity IDE / Open VSX",
-                "slug": "slmagents/slmagents-coding-studio",
-                "downloads": ide_ovsx,
-                "published": ide_ovsx > 0,
-                "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio",
-            },
-            {
                 "id": "vscode-marketplace",
                 "name": "VS Code Marketplace",
-                "slug": "slmagents.slmagents-coding-studio",
+                "slug": f"slmagents.slmagents-coding-studio · v{live_ver}",
                 "downloads": ide_vsce,
-                "published": ide_vsce > 0,
+                "published": True,
                 "url": "https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio",
             },
             {
@@ -1684,6 +1766,14 @@ def get_dashboard_snapshot_from_db(db_path: Optional[str] = None) -> Dict[str, A
                 "downloads": ide_direct + ide_ghrel,
                 "published": True,
                 "url": "https://github.com/SLMAgentsLab/SLMAgents/releases",
+            },
+            {
+                "id": "open-vsx",
+                "name": "Antigravity IDE / Open VSX",
+                "slug": "slmagents/slmagents-coding-studio",
+                "downloads": ide_ovsx,
+                "published": ide_ovsx > 0,
+                "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio",
             },
         ],
     }
@@ -1900,6 +1990,7 @@ def sync_upstream_channels_into_db(
 
     ide_ovsx_dl: Optional[int] = None
     ide_vsce_dl: Optional[int] = None
+    ide_vsce_meta_json: str = "{}"
     try:
         from slm_harness.telemetry.ide_plugin_stats import fetch_open_vsx_stats, fetch_vscode_marketplace_stats
 
@@ -1909,6 +2000,15 @@ def sync_upstream_channels_into_db(
         vs = fetch_vscode_marketplace_stats(timeout=6)
         if vs.get("live"):
             ide_vsce_dl = max(0, int(vs.get("downloads") or 0))
+            ide_vsce_meta_json = json.dumps(
+                {
+                    "published": bool(vs.get("published")),
+                    "version": str(vs.get("version") or "0.3.0"),
+                    "installs": int(vs.get("installs") or 0),
+                    "onprem_downloads": int(vs.get("onprem_downloads") or 0),
+                    "updates": int(vs.get("updates") or 0),
+                }
+            )
     except Exception:
         pass
 
@@ -2023,13 +2123,15 @@ def sync_upstream_channels_into_db(
             if ide_vsce_dl is not None:
                 conn.execute(
                     """
-                    INSERT INTO channel_items (channel, item_key, display_name, total_count, is_live, updated_at)
-                    VALUES ('ide_plugin', 'vscode_marketplace', 'vscode_marketplace', ?, 1, ?)
+                    INSERT INTO channel_items (channel, item_key, display_name, total_count, is_live, metadata_json, updated_at)
+                    VALUES ('ide_plugin', 'vscode_marketplace', 'vscode_marketplace', ?, 1, ?, ?)
                     ON CONFLICT(channel, item_key) DO UPDATE SET
                         total_count = MAX(channel_items.total_count, excluded.total_count),
+                        is_live = 1,
+                        metadata_json = excluded.metadata_json,
                         updated_at = excluded.updated_at
                     """,
-                    (ide_vsce_dl, now_iso),
+                    (ide_vsce_dl, ide_vsce_meta_json, now_iso),
                 )
 
             summary_changed = _recompute_summary_locked(conn, now_iso=now_iso)

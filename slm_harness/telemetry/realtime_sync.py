@@ -405,6 +405,12 @@ def _github_writethrough_worker() -> None:
                             if isinstance(snap.get("website_installers"), dict):
                                 hist_obj["website_installers"] = snap["website_installers"]
                                 totals["website_installers_total"] = int(snap["website_installers"].get("total_downloads") or 0)
+                            if isinstance(snap.get("ide_plugins"), dict):
+                                hist_obj["ide_plugins"] = snap["ide_plugins"]
+                                totals["ide_plugins_total"] = max(
+                                    int(totals.get("ide_plugins_total") or 0),
+                                    int(snap["ide_plugins"].get("total_downloads") or 0),
+                                )
                             if isinstance(snap.get("github"), dict):
                                 totals["github_total"] = max(int(totals.get("github_total") or 0), int(snap["github"].get("total_downloads") or 0))
                                 totals["total_clones"] = max(int(totals.get("total_clones") or 0), int(snap["github"].get("total_clones") or 0))

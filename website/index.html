@@ -319,13 +319,13 @@
                 <div id="eco-gh-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
 
-              <div style="display: none; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;" aria-hidden="true">
+              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
-                    <strong style="font-size: 0.95rem; color: var(--text-primary);">🧩 VS Code &amp; Antigravity Plugins</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-ide-total">0</span> IDE &amp; agent plugin downloads</div>
+                    <strong style="font-size: 0.95rem; color: var(--text-primary);">🧩 VS Code Extension &amp; IDE Plugins</strong>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-ide-total">0</span> Marketplace installs &amp; plugin downloads</div>
                   </div>
-                  <a href="#ide-plugins" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">Get Plugins &rarr;</a>
+                  <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">Marketplace &rarr;</a>
                 </div>
                 <div id="eco-ide-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
@@ -527,29 +527,26 @@
             </div>
           </div>
 
-          <!-- VS Code & Antigravity Coding & App-Testing Plugins (Hidden until release) -->
-          <div id="ide-plugins" class="agent-installer-builder" style="display: none !important; margin-top: 1rem; border-color: #a7f3d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);" aria-hidden="true">
+          <!-- VS Code & Antigravity Coding & App-Testing Plugins -->
+          <div id="ide-plugins" class="agent-installer-builder" style="margin-top: 1rem; border-color: #a7f3d0; background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);">
             <div>
               <div style="font-weight: 700; font-size: 0.94rem; color: var(--text-primary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
-                <span>🧩 VS Code &amp; Antigravity Coding Agent &amp; Test Verifier Plugins</span>
-                <span class="os-size-tag" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">v0.2.2 · Open VSX &amp; VS Code</span>
+                <span>🧩 VS Code &amp; Antigravity Coding Agent Extension</span>
+                <span class="os-size-tag" style="background: #ecfdf5; color: #047857; border-color: #a7f3d0;">v0.3.0 · Live on VS Code Marketplace</span>
               </div>
               <div style="font-size: 0.81rem; color: var(--text-secondary); margin-top: 3px;">
-                Single-chat Pure-CPU coding agent to build applications, populate the IDE <strong>Problems</strong> panel with multi-layer AST/JS/DOM diagnostics, generate &amp; run unit tests, and verify SQL with <code>SLMAgents-Text2SQL-R1-1.5B</code> &amp; <code>SLMAgents-HSPNet</code>.
+                Single-chat Pure-CPU coding agent to build &amp; run Python (<code>.venv</code>) and Web UI apps, auto-repair issues, generate unit tests, and verify SQL with <code>SLMAgents-Text2SQL-R1-1.5B</code> &amp; <code>SLMAgents-HSPNet</code>.
               </div>
             </div>
             <div class="builder-controls" style="flex-wrap: wrap;">
-              <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.2.2.vsix" class="btn btn-primary" style="padding: 0.5rem 0.85rem; font-size: 0.79rem;">
-                VS Code &amp; Antigravity IDE (.vsix)
+              <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" class="btn btn-primary" style="padding: 0.5rem 0.85rem; font-size: 0.79rem;">
+                Install on VS Code Marketplace &rarr;
               </a>
-              <a href="/api/installers/download/antigravity-plugin" download="slmagents-antigravity-plugin-0.2.2.zip" class="builder-dl-btn">
-                Antigravity Agent Plugin (.zip)
+              <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.3.0.vsix" class="builder-dl-btn">
+                Direct VSIX (.vsix)
               </a>
-              <a href="https://open-vsx.org/extension/slmagents/slmagents-coding-studio" target="_blank" class="builder-dl-btn">
-                Open VSX &rarr;
-              </a>
-              <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" class="builder-dl-btn">
-                VS Code Marketplace &rarr;
+              <a href="/api/installers/download/antigravity-plugin" download="slmagents-antigravity-plugin-0.3.0.zip" class="builder-dl-btn">
+                Antigravity Plugin (.zip)
               </a>
             </div>
           </div>
@@ -1719,9 +1716,9 @@ print(answer)</code></pre>
       idePlugins30d: 0,
       idePlugins24h: 0,
       idePluginsChannels: [
-        { name: 'Antigravity IDE / Open VSX', slug: 'slmagents/slmagents-coding-studio', downloads: 0, url: 'https://open-vsx.org/extension/slmagents/slmagents-coding-studio' },
-        { name: 'VS Code Marketplace', slug: 'slmagents.slmagents-coding-studio', downloads: 0, url: 'https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio' },
-        { name: 'Direct VSIX & Antigravity Bundle', slug: 'slmagents.ai + GitHub Releases', downloads: 0, url: '#ide-plugins' }
+        { id: 'vscode-marketplace', name: 'VS Code Marketplace', slug: 'slmagents.slmagents-coding-studio · v0.3.0', downloads: 0, url: 'https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio' },
+        { id: 'direct-and-github', name: 'Direct VSIX & Antigravity Bundle', slug: 'slmagents.ai + GitHub Releases', downloads: 0, url: '#ide-plugins' },
+        { id: 'open-vsx', name: 'Antigravity IDE / Open VSX', slug: 'slmagents/slmagents-coding-studio', downloads: 0, url: 'https://open-vsx.org/extension/slmagents/slmagents-coding-studio' }
       ],
       webInstallersLive: false,
       webInstallersTotal: 0,
@@ -1836,7 +1833,7 @@ print(answer)</code></pre>
           badge.textContent = '● REAL-TIME LIVE';
           badge.style.background = '#ecfdf5';
           badge.style.color = '#047857';
-        } else if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive || ECO_STATE.webInstallersLive) {
+        } else if (ECO_STATE.pypiLive || ECO_STATE.hfLive || ECO_STATE.githubLive || ECO_STATE.idePluginsLive || ECO_STATE.webInstallersLive) {
           badge.textContent = '● LIVE';
           badge.style.background = '#ecfdf5';
           badge.style.color = '#047857';
@@ -2104,10 +2101,56 @@ print(answer)</code></pre>
       } catch (e) {}
     }
 
+    function pollLiveVsCodeMarketplaceDirect() {
+      fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json;api-version=3.0-preview.1',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          filters: [{ criteria: [{ filterType: 7, value: 'slmagents.slmagents-coding-studio' }], pageNumber: 1, pageSize: 1 }],
+          flags: 914
+        })
+      })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(payload) {
+          if (!payload || !Array.isArray(payload.results) || !payload.results[0]) return;
+          var exts = payload.results[0].extensions || [];
+          if (!exts[0]) return;
+          var stats = {};
+          (exts[0].statistics || []).forEach(function(s) {
+            if (s && s.statisticName) stats[s.statisticName] = Number(s.value || 0);
+          });
+          var vsceDl = Math.max(0, Math.round((stats.install || 0) + (stats.onpremDownloads || 0) + (stats.updateCount || 0)));
+          var ver = (exts[0].versions && exts[0].versions[0] && exts[0].versions[0].version) || '0.3.0';
+          var channels = Array.isArray(ECO_STATE.idePluginsChannels) ? ECO_STATE.idePluginsChannels.slice() : [];
+          var otherDl = 0;
+          var updatedAny = false;
+          channels.forEach(function(ch) {
+            if (ch.id === 'vscode-marketplace' || ch.name === 'VS Code Marketplace') {
+              var nextVal = Math.max(Number(ch.downloads || 0), vsceDl);
+              if (nextVal !== ch.downloads || !ECO_STATE.idePluginsLive) updatedAny = true;
+              ch.downloads = nextVal;
+              ch.slug = 'slmagents.slmagents-coding-studio · v' + ver;
+            } else {
+              otherDl += Number(ch.downloads || 0);
+            }
+          });
+          ECO_STATE.idePluginsChannels = channels;
+          ECO_STATE.idePluginsTotal = Math.max(Number(ECO_STATE.idePluginsTotal || 0), vsceDl + otherDl);
+          ECO_STATE.idePluginsLive = true;
+          if (updatedAny) renderEcosystemDownloads();
+        })
+        .catch(function() {});
+    }
+
     window.loadEcosystemDownloads = loadEcosystemDownloads;
     renderEcosystemDownloads();
     loadEcosystemDownloads(false);
     connectRealtimeDownloadStream();
+    pollLiveVsCodeMarketplaceDirect();
+    setInterval(pollLiveVsCodeMarketplaceDirect, 30000);
 
     // Instant refresh right after clicking any OS/Agent/Modal installer download link
     document.addEventListener('click', function(ev) {
