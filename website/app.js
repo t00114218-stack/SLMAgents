@@ -3265,7 +3265,7 @@ window.openCreateIssueModal = function(encodedSnippet, agentName) {
   const bodyTextarea = document.getElementById("issue-body-textarea");
   if (bodyTextarea) {
     const chatSnippet = snippet ? `### Context / Response Snippet:\n\`\`\`text\n${snippet.slice(0, 1500)}\n\`\`\`\n\n` : "";
-    bodyTextarea.value = `### Description\n<!-- Briefly describe what occurred or what is requested -->\n\n${chatSnippet}### Expected Behavior\n\n### Actual Behavior\n\n### Environment Details\n- **OS / Platform**: Local CPU ONNX Runtime\n- **Agent Module**: ${currentAgent}\n- **Repository**: t00114218-stack/SLMAgents`;
+    bodyTextarea.value = `### Description\n<!-- Briefly describe what occurred or what is requested -->\n\n${chatSnippet}### Expected Behavior\n\n### Actual Behavior\n\n### Environment Details\n- **OS / Platform**: Local CPU ONNX Runtime\n- **Agent Module**: ${currentAgent}\n- **Repository**: SLMAgentsLab/SLMAgents`;
   }
 
   modal.style.display = "flex";
@@ -3312,7 +3312,7 @@ window.submitToGitHub = function() {
   const body = encodeURIComponent(document.getElementById("issue-body-textarea") ? document.getElementById("issue-body-textarea").value : "");
   const label = encodeURIComponent(document.getElementById("issue-category-select") ? document.getElementById("issue-category-select").value : "bug");
 
-  const repoUrl = `https://github.com/t00114218-stack/SLMAgents/issues/new?title=${title}&body=${body}&labels=${label}`;
+  const repoUrl = `https://github.com/SLMAgentsLab/SLMAgents/issues/new?title=${title}&body=${body}&labels=${label}`;
   window.open(repoUrl, "_blank");
 };
 
@@ -6828,11 +6828,11 @@ window.showPostDownloadStarToast = function showPostDownloadStarToast() {
       Help keep capable, private CPU AI <strong>100% free for everyone</strong> &mdash; star or fork SLMAgents on GitHub to follow new offline agents &amp; releases.
     </p>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" rel="noopener"
+      <a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank" rel="noopener"
         style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#f59e0b;color:#09090b;font-size:0.76rem;font-weight:700;text-decoration:none;">
         <span>&#9733;</span><span>Star on GitHub</span>
       </a>
-      <a href="https://github.com/t00114218-stack/SLMAgents/fork" target="_blank" rel="noopener"
+      <a href="https://github.com/SLMAgentsLab/SLMAgents/fork" target="_blank" rel="noopener"
         style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:#27272a;color:#f4f4f5;font-size:0.75rem;font-weight:600;text-decoration:none;">
         <span>Fork / Contribute &rarr;</span>
       </a>

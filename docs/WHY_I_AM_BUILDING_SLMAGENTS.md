@@ -122,7 +122,7 @@ We are not trying to replace frontier LLMs. We are eliminating the reason most p
 
 ---
 
-* **GitHub Repository:** [github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
+* **GitHub Repository:** [github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 * **Technical Deep Dive & Benchmark Data:** [Context Distillation on CPU RAG (Full Engineering Study)](docs/BUILDING_CPU_RAG_HUMAN_ENGINEER.md)
 
 — **slmagents.ai**

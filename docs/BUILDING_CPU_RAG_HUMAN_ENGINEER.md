@@ -12,7 +12,7 @@ If you're running a 70B model in the cloud on an A100 GPU, that works fine. The 
 2. **Context distraction & hallucination:** Sub-3B models have low signal-to-noise tolerance. When 80% of what you hand them is irrelevant filler, they latch onto the wrong sentence and make things up.
 3. **Exact-match blindness:** Pure cosine vector search is notoriously weak at exact matches. Ask it to find invoice `INV-2026-88A` or error code `0x80070005`, and it will often return a conceptually related paragraph that doesn't actually contain that string.
 
-Over the past several months building **[SLMAgents](https://github.com/t00114218-stack/SLMAgents)** (an open-source suite of offline local agents running on everyday edge hardware), we engineered a RAG pipeline that delivers **95.8% accuracy** and **1.15-second response times** on modest CPU hardware.
+Over the past several months building **[SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)** (an open-source suite of offline local agents running on everyday edge hardware), we engineered a RAG pipeline that delivers **95.8% accuracy** and **1.15-second response times** on modest CPU hardware.
 
 Here is the complete engineering breakdown: how we chose the right small model, how we shrunk its footprint, how we tuned execution for 2 vCPUs, and the retrieval architecture that makes it work.
 
@@ -223,7 +223,7 @@ All code, evaluation datasets, and agent architectures referenced here are fully
 - **Benchmark Driver:** [`benchmark/run_rag_ablation.py`](benchmark/run_rag_ablation.py)  
   *(Run `python3 benchmark/run_rag_ablation.py` to reproduce the exact statistical tables and category breakdowns).*
 - **120-Query Dataset:** [`benchmark/rag_eval_dataset.json`](benchmark/rag_eval_dataset.json)
-- **GitHub Repository:** [github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
+- **GitHub Repository:** [github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 - **Live Interactive Demo:** [huggingface.co/spaces/spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents) *(Select "Case 3: Enterprise Document Intelligence" to watch live execution).*
 
 ### Summary

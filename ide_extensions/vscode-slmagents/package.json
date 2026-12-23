@@ -31,10 +31,10 @@
   "homepage": "https://www.slmagents.ai",
   "repository": {
     "type": "git",
-    "url": "https://github.com/t00114218-stack/SLMAgents.git"
+    "url": "https://github.com/SLMAgentsLab/SLMAgents.git"
   },
   "bugs": {
-    "url": "https://github.com/t00114218-stack/SLMAgents/issues"
+    "url": "https://github.com/SLMAgentsLab/SLMAgents/issues"
   },
   "activationEvents": [
     "onStartupFinished"

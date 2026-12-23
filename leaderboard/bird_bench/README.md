@@ -78,7 +78,7 @@ The pipeline is engineered from the ground up for high-precision, low-latency Te
 
 ```bash
 # Clone repository
-git clone https://github.com/t00114218-stack/SLMAgents.git
+git clone https://github.com/SLMAgentsLab/SLMAgents.git
 cd SLMAgents
 
 # Activate virtual environment

@@ -130,7 +130,7 @@
   <li><strong>RAM Thrashing &amp; OOM Crashes:</strong> Loading an LLM alongside an embedding model, a reranker, an OCR engine, and a speech-to-text model naively blows past 16 GB of system memory.</li>
 </ol>
 
-<p>Over the past several months building <strong><a href="https://github.com/t00114218-stack/SLMAgents">SLMAgents</a></strong>, we set out to prove a different systems thesis:</p>
+<p>Over the past several months building <strong><a href="https://github.com/SLMAgentsLab/SLMAgents">SLMAgents</a></strong>, we set out to prove a different systems thesis:</p>
 
 <blockquote>
   <strong>Small models do not fail because they lack reasoning capacity for everyday tasks; they fail because we wrap them in lazy harnesses designed for 200B-parameter cloud models.</strong>
@@ -442,7 +442,7 @@ cat broken.json | ./slm ask "Extract clean record" --schema '{"type":"object","p
 <p>The entire <code>SLMAgents</code> monorepo, including <code>slm_harness</code> and all 26 specialist agent libraries, is open-source under the <strong>MIT License</strong>:</p>
 
 <ul>
-  <li><strong>GitHub Repository:</strong> <a href="https://github.com/t00114218-stack/SLMAgents">github.com/t00114218-stack/SLMAgents</a></li>
+  <li><strong>GitHub Repository:</strong> <a href="https://github.com/SLMAgentsLab/SLMAgents">github.com/SLMAgentsLab/SLMAgents</a></li>
   <li><strong>Official Portal &amp; Sandbox:</strong> <a href="https://www.slmagents.ai/">www.slmagents.ai</a></li>
   <li><strong>Live Hugging Face Space:</strong> <a href="https://huggingface.co/spaces/spcv/slm-agents">huggingface.co/spaces/spcv/slm-agents</a></li>
 </ul>

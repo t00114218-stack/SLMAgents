@@ -102,7 +102,7 @@ The entire pipeline runs 100% locally on standard CPU hardware without GPU accel
 ### 1. Environment Setup
 
 ```bash
-git clone https://github.com/t00114218-stack/SLMAgents.git
+git clone https://github.com/SLMAgentsLab/SLMAgents.git
 cd SLMAgents
 
 # Create and activate Python 3.11 virtual environment
@@ -152,5 +152,5 @@ leaderboard/enterprise_rag/
 ## 📬 Contact & Citation
 
 - **Maintainer:** SLMAgents Core Team
-- **Repository:** [https://github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
+- **Repository:** [https://github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 - **Live Demo:** [https://huggingface.co/spaces/spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents)

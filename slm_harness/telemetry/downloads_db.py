@@ -35,9 +35,9 @@ DEFAULT_HF_TELEMETRY_DATASET = "slmagents/slm-website-telemetry"
 DEFAULT_HF_DB_FILENAME = "downloads_telemetry.db"
 DEFAULT_HF_JSON_MIRROR_FILENAME = "website_installer_downloads.json"
 DEFAULT_TRAFFIC_HISTORY_URL = (
-    "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json"
+    "https://raw.githubusercontent.com/SLMAgentsLab/SLMAgents/traffic-data/traffic_history.json"
 )
-CANONICAL_GITHUB_REPO = "t00114218-stack/SLMAgents"
+CANONICAL_GITHUB_REPO = "SLMAgentsLab/SLMAgents"
 
 PYPI_PUBLISHED_PACKAGES: Tuple[str, ...] = (
     "slm-orchestrator",
@@ -228,15 +228,29 @@ def _connect_db(db_path: Optional[str] = None) -> sqlite3.Connection:
     return conn
 
 
+_LEGACY_REPO_SOURCE_ALIASES: Dict[str, str] = {
+    "slmagentslab/slmagents": "src_ce18019ff1b7",
+    "t00114218-stack/slmagents": "src_ce18019ff1b7",
+    "slmagentslab/slmagentsportal": "src_1a26637c5cd9",
+    "t00114218-stack/slmagentsportal": "src_1a26637c5cd9",
+}
+
+
 def _repo_source_id(full_name: str) -> str:
     raw = str(full_name or "").strip().lower()
     if raw.startswith("src_") and len(raw) == 16:
         return raw
+    if raw in _LEGACY_REPO_SOURCE_ALIASES:
+        return _LEGACY_REPO_SOURCE_ALIASES[raw]
     return "src_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
 def _is_slm_repo(full_name: str) -> bool:
-    short = str(full_name or "").split("/")[-1].lower()
+    parts = [p.strip().lower() for p in str(full_name or "").split("/") if p.strip()]
+    if len(parts) == 2 and parts[0] == parts[1]:
+        # Exclude GitHub profile README repository (e.g. SLMAgentsLab/SLMAgentsLab)
+        return False
+    short = parts[-1] if parts else ""
     return "slm" in short
 
 
@@ -1669,7 +1683,7 @@ def get_dashboard_snapshot_from_db(db_path: Optional[str] = None) -> Dict[str, A
                 "slug": "slmagents.ai + GitHub Releases",
                 "downloads": ide_direct + ide_ghrel,
                 "published": True,
-                "url": "https://github.com/t00114218-stack/SLMAgents/releases",
+                "url": "https://github.com/SLMAgentsLab/SLMAgents/releases",
             },
         ],
     }
@@ -1827,8 +1841,8 @@ def sync_upstream_channels_into_db(
         from slm_harness.telemetry.ide_plugin_stats import split_github_release_downloads
 
         slm_repos_set = {
-            "t00114218-stack/SLMAgents",
-            "t00114218-stack/SLMAgentsPortal",
+            "SLMAgentsLab/SLMAgents",
+            "SLMAgentsLab/SLMAgentsPortal",
             "SuryaprakashCV/SLMAgents",
             "SuryaprakashCV/SLM-RAG",
             "SuryaprakashCV/SLM---Orchestrator",

@@ -208,7 +208,7 @@ def fetch_vscode_marketplace_stats(
 
 
 def fetch_github_plugin_release_downloads(
-    repos: Sequence[str] = ("t00114218-stack/SLMAgents",),
+    repos: Sequence[str] = ("SLMAgentsLab/SLMAgents",),
     token: str = "",
     timeout: int = 8,
 ) -> Dict[str, Any]:
@@ -297,7 +297,7 @@ def collect_ide_plugin_download_stats(
             "slug": "slmagents.ai + GitHub Releases",
             "downloads": direct_total + gh_rel_dl,
             "published": True,
-            "url": "https://github.com/t00114218-stack/SLMAgents/releases",
+            "url": "https://github.com/SLMAgentsLab/SLMAgents/releases",
         },
     ]
     return {

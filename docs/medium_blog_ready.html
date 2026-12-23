@@ -104,7 +104,7 @@
   <li><strong>Exact-match blindness:</strong> Pure cosine vector search is notoriously weak at exact matches. Ask it to find invoice <code>INV-2026-88A</code> or error code <code>0x80070005</code>, and it will often return a conceptually related paragraph that doesn't actually contain that string.</li>
 </ol>
 
-<p>Over the past several months building <strong><a href="https://github.com/t00114218-stack/SLMAgents">SLMAgents</a></strong> (an open-source suite of offline local agents running on everyday edge hardware), we engineered a RAG pipeline that delivers <strong>95.8% accuracy</strong> and <strong>1.15-second response times</strong> on modest CPU hardware.</p>
+<p>Over the past several months building <strong><a href="https://github.com/SLMAgentsLab/SLMAgents">SLMAgents</a></strong> (an open-source suite of offline local agents running on everyday edge hardware), we engineered a RAG pipeline that delivers <strong>95.8% accuracy</strong> and <strong>1.15-second response times</strong> on modest CPU hardware.</p>
 
 <p>Here is the complete engineering breakdown: how we chose the right small model, how we shrunk its footprint, how we tuned execution for 2 vCPUs, and the retrieval architecture that makes it work.</p>
 
@@ -355,7 +355,7 @@ Do not extrapolate or assume.
   <li><strong>Benchmark Driver:</strong> <code>benchmark/run_rag_ablation.py</code><br>
   <em>(Run <code>python3 benchmark/run_rag_ablation.py</code> to reproduce the exact statistical tables and category breakdowns).</em></li>
   <li><strong>120-Query Dataset:</strong> <code>benchmark/rag_eval_dataset.json</code></li>
-  <li><strong>GitHub Repository:</strong> <a href="https://github.com/t00114218-stack/SLMAgents">github.com/t00114218-stack/SLMAgents</a></li>
+  <li><strong>GitHub Repository:</strong> <a href="https://github.com/SLMAgentsLab/SLMAgents">github.com/SLMAgentsLab/SLMAgents</a></li>
   <li><strong>Live Interactive Demo:</strong> <a href="https://huggingface.co/spaces/spcv/slm-agents">huggingface.co/spaces/spcv/slm-agents</a> <em>(Select "Case 3: Enterprise Document Intelligence" to watch live execution).</em></li>
 </ul>
 

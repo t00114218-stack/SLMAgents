@@ -67,5 +67,5 @@
 ## Links
 
 - **Website**: [https://www.slmagents.ai](https://www.slmagents.ai)
-- **GitHub Repository**: [https://github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
-- **Issues & Feedback**: [https://github.com/t00114218-stack/SLMAgents/issues](https://github.com/t00114218-stack/SLMAgents/issues)
+- **GitHub Repository**: [https://github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
+- **Issues & Feedback**: [https://github.com/SLMAgentsLab/SLMAgents/issues](https://github.com/SLMAgentsLab/SLMAgents/issues)

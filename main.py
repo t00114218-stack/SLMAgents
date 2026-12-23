@@ -3670,7 +3670,7 @@ def _overlay_realtime_local_installers(base_data: Dict[str, Any]) -> Dict[str, A
         gh_obj["downloads_24h"] = max(int(gh_obj.get("downloads_24h") or 0), int(live_gh.get("downloads_24h") or 0))
         gh_obj["repos"] = [
             {
-                "repo": "t00114218-stack/SLMAgents",
+                "repo": "SLMAgentsLab/SLMAgents",
                 "clones": gh_clones,
                 "releases": gh_rels,
                 "total": gh_tot,
@@ -3759,7 +3759,7 @@ def _collect_realtime_download_stats_sync(force_upstream: bool = False) -> Dict[
 
     try:
         gh_hist = _fetch_json_url(
-            f"https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json?t={int(now // 30)}"
+            f"https://raw.githubusercontent.com/SLMAgentsLab/SLMAgents/traffic-data/traffic_history.json?t={int(now // 30)}"
         )
         if isinstance(gh_hist, dict):
             seed_live_github_state_from_history(gh_hist)
@@ -3818,7 +3818,7 @@ def _collect_realtime_download_stats_sync(force_upstream: bool = False) -> Dict[
 
     github_repos: List[Dict[str, Any]] = [
         {
-            "repo": "t00114218-stack/SLMAgents",
+            "repo": "SLMAgentsLab/SLMAgents",
             "clones": github_clones,
             "releases": github_releases,
             "total": github_total,
@@ -4485,7 +4485,7 @@ async def pull_central_repo_update(request: Request):
 
 @app.post("/api/system/update/push")
 async def push_central_repo_update(request: Request):
-    """Commits and pushes tracked code & `.slm/skills/` updates to the central GitHub repository (`t00114218-stack/SLMAgents`)."""
+    """Commits and pushes tracked code & `.slm/skills/` updates to the central GitHub repository (`SLMAgentsLab/SLMAgents`)."""
     import subprocess
     from slm_harness.updater import DEFAULT_CENTRAL_BRANCH
 

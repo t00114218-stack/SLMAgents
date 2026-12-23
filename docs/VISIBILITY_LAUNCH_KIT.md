@@ -4,7 +4,7 @@ Ready-to-paste copy, GitHub metadata, Hugging Face model card snippets, Awesome-
 
 ---
 
-## 1. GitHub Repository Settings (5-Minute Setup on `t00114218-stack/SLMAgents`)
+## 1. GitHub Repository Settings (5-Minute Setup on `SLMAgentsLab/SLMAgents`)
 
 Go to **Repo → About (gear icon)** and paste:
 
@@ -51,7 +51,7 @@ Go to **Repo → About (gear icon)** and paste:
   ```text
   Show HN: SLMAgents – 27 local AI agents and generation-free CPU RAG without a GPU
   ```
-- **URL**: `https://github.com/t00114218-stack/SLMAgents`
+- **URL**: `https://github.com/SLMAgentsLab/SLMAgents`
 - **First Comment (post immediately after submitting)**:
   ```text
   Hi HN, I built SLMAgents because wrapping 1B–8B local models in prompt-heavy loops designed for cloud frontier APIs falls apart quickly on normal laptops without GPUs.
@@ -91,7 +91,7 @@ Go to **Repo → About (gear icon)** and paste:
   - **Drop-in interfaces**: `./slm chat` TUI, Unix stdin piping (`cat dirty.json | ./slm ask --schema ...`), local Web Chat + OpenAI `/v1` API, and `./slm mcp-serve` (stdio MCP server).
 
   ### Links
-  - **GitHub (MIT)**: https://github.com/t00114218-stack/SLMAgents
+  - **GitHub (MIT)**: https://github.com/SLMAgentsLab/SLMAgents
   - **HSPNet INT8 ONNX model**: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx
   - **Text2SQL-R1-1.5B GGUF**: https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF
   - **Paper & OS Installers (macOS/Win/Linux)**: https://www.slmagents.ai
@@ -120,7 +120,7 @@ Go to **Repo → About (gear icon)** and paste:
   - Compiled into 4 dynamic-axis **INT8 ONNX** graphs (~353 MB total) for multi-core CPU inference.
 
   - **Paper**: https://www.slmagents.ai/hspnet_paper.html
-  - **Code (MIT)**: https://github.com/t00114218-stack/SLMAgents/tree/main/slm_sentence_pointer
+  - **Code (MIT)**: https://github.com/SLMAgentsLab/SLMAgents/tree/main/slm_sentence_pointer
   - **INT8 ONNX Weights**: https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx
   - **Interactive Browser Tester**: https://www.slmagents.ai/sentence_pointer.html
   ```
@@ -133,19 +133,19 @@ Go to **Repo → About (gear icon)** and paste:
 - **Category**: Developer Tools / Local AI / Aggregators
 - **Markdown Entry**:
   ```markdown
-  - [SLMAgents](https://github.com/t00114218-stack/SLMAgents) 🐍 🏠 - Pure-CPU local AI agent harness (`./slm mcp-serve`) exposing 27 offline specialists (Text-to-SQL, HSPNet CPU RAG, Python sandbox, OCR, SymPy math, JSON repair) over stdio MCP with zero GPU or cloud API keys.
+  - [SLMAgents](https://github.com/SLMAgentsLab/SLMAgents) 🐍 🏠 - Pure-CPU local AI agent harness (`./slm mcp-serve`) exposing 27 offline specialists (Text-to-SQL, HSPNet CPU RAG, Python sandbox, OCR, SymPy math, JSON repair) over stdio MCP with zero GPU or cloud API keys.
   ```
 
 ### B. `e2b-dev/awesome-ai-agents` / `kyrolabs/awesome-agents` / `awesome-local-ai`
 - **Markdown Entry**:
   ```markdown
-  - [SLMAgents](https://github.com/t00114218-stack/SLMAgents) - Open-source 10-Plane Pure-CPU Local AI Agent Harness (`llama.cpp` GGUF + INT4/INT8 ONNX) with 27 offline specialist agents, `<35ms` Cascade Router, GBNF JSON-Schema decoding, HSPNet generation-free CPU RAG, and native macOS/Windows/Linux installers.
+  - [SLMAgents](https://github.com/SLMAgentsLab/SLMAgents) - Open-source 10-Plane Pure-CPU Local AI Agent Harness (`llama.cpp` GGUF + INT4/INT8 ONNX) with 27 offline specialist agents, `<35ms` Cascade Router, GBNF JSON-Schema decoding, HSPNet generation-free CPU RAG, and native macOS/Windows/Linux installers.
   ```
 
 ### C. `awesome-rag` / `awesome-onnx`
 - **Markdown Entry**:
   ```markdown
-  - [SLMAgents / HSPNet](https://github.com/t00114218-stack/SLMAgents) - 353 MB INT8 ONNX hierarchical sentence & word-offset pointer network (`slm_sentence_pointer`) for generation-free, reranker-free RAG on pure CPU, plus 26 companion local SLM agents.
+  - [SLMAgents / HSPNet](https://github.com/SLMAgentsLab/SLMAgents) - 353 MB INT8 ONNX hierarchical sentence & word-offset pointer network (`slm_sentence_pointer`) for generation-free, reranker-free RAG on pure CPU, plus 26 companion local SLM agents.
   ```
 
 ---
@@ -156,9 +156,9 @@ Paste this near the top of your README on **`slmagents/SLMAgents-Text2SQL-R1-1.5
 
 ```markdown
 > 🚀 **Run locally with the full 27-agent CPU Harness & Desktop App (MIT Open Source):**  
-> ⭐ **GitHub**: [t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents) · 💻 **Native OS Installers (macOS / Windows / Linux)**: [www.slmagents.ai](https://www.slmagents.ai/#os-installers)
+> ⭐ **GitHub**: [SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents) · 💻 **Native OS Installers (macOS / Windows / Linux)**: [www.slmagents.ai](https://www.slmagents.ai/#os-installers)
 >
 > ```bash
-> git clone https://github.com/t00114218-stack/SLMAgents.git && cd SLMAgents && ./slm chat
+> git clone https://github.com/SLMAgentsLab/SLMAgents.git && cd SLMAgents && ./slm chat
 > ```
 ```

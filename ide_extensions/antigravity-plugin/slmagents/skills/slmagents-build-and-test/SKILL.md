@@ -26,4 +26,4 @@ Use the `slmagents-harness` MCP server tools to build, test, and verify software
 6. **Grounded Specialist Queries (`slm_ask_specialist`)**:
    - Call `slm_ask_specialist(query=..., agent="slm_rag")` for sub-second `SLMAgents-HSPNet` generation-free pointer RAG or `"slm_math"` for SymPy-verified math.
 7. **Report an Issue to GitHub (User GitHub Sign-In)**:
-   - Whenever the user asks to report a bug or harness accuracy issue in SLMAgents, first check whether they are signed in to GitHub (`gh auth status`). If not signed in, ask the user to sign in (`gh auth login`) or open `https://github.com/t00114218-stack/SLMAgents/issues/new` in their browser so the issue is posted in simple plain English under their own GitHub account.
+   - Whenever the user asks to report a bug or harness accuracy issue in SLMAgents, first check whether they are signed in to GitHub (`gh auth status`). If not signed in, ask the user to sign in (`gh auth login`) or open `https://github.com/SLMAgentsLab/SLMAgents/issues/new` in their browser so the issue is posted in simple plain English under their own GitHub account.

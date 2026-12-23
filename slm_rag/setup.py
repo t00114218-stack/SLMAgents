@@ -8,7 +8,7 @@ setup(
     long_description_content_type="text/markdown",
     author="SLMAgents Core Team",
     author_email="maintainers@slmagents.org",
-    url="https://github.com/t00114218-stack/SLMAgents",
+    url="https://github.com/SLMAgentsLab/SLMAgents",
     packages=["slm_rag"],
     include_package_data=True,
     install_requires=[

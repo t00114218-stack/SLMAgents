@@ -56,12 +56,12 @@ PYPI_PACKAGES = [
 ]
 
 HF_AUTHOR = "slmagents"
-GITHUB_USERS_TO_SCAN = ["t00114218-stack", "SuryaprakashCV"]
+GITHUB_USERS_TO_SCAN = ["SLMAgentsLab", "SuryaprakashCV"]
 REMOTE_TRAFFIC_URLS = [
-    "https://raw.githubusercontent.com/t00114218-stack/SLMAgents/traffic-data/traffic_history.json",
+    "https://raw.githubusercontent.com/SLMAgentsLab/SLMAgents/traffic-data/traffic_history.json",
 ]
 PUBLIC_RELEASE_REPOS = [
-    "t00114218-stack/SLMAgents",
+    "SLMAgentsLab/SLMAgents",
 ]
 BASE_REPO_ABOUT = (
     "Run 27 autonomous local AI agents 100% offline on standard CPUs "
@@ -69,20 +69,33 @@ BASE_REPO_ABOUT = (
 )
 
 
-CANONICAL_GITHUB_REPO = "t00114218-stack/SLMAgents"
+CANONICAL_GITHUB_REPO = "SLMAgentsLab/SLMAgents"
+
+
+_LEGACY_REPO_SOURCE_ALIASES: Dict[str, str] = {
+    "slmagentslab/slmagents": "src_ce18019ff1b7",
+    "t00114218-stack/slmagents": "src_ce18019ff1b7",
+    "slmagentslab/slmagentsportal": "src_1a26637c5cd9",
+    "t00114218-stack/slmagentsportal": "src_1a26637c5cd9",
+}
 
 
 def is_slm_repo(full_name: str) -> bool:
-    """Keep strictly SLMAgents / SLM ecosystem repositories (exclude unrelated repos like clearnlp or GATE plugins)."""
-    repo_short = str(full_name or "").split("/")[-1].lower()
+    """Keep strictly SLMAgents / SLM ecosystem repositories (exclude profile README repo and unrelated repos)."""
+    parts = [p.strip().lower() for p in str(full_name or "").split("/") if p.strip()]
+    if len(parts) == 2 and parts[0] == parts[1]:
+        return False
+    repo_short = parts[-1] if parts else ""
     return "slm" in repo_short
 
 
 def repo_source_id(full_name: str) -> str:
-    """Deterministic anonymized source key so all SLM clones roll up under `t00114218-stack/SLMAgents` without exposing mirror repo names."""
+    """Deterministic anonymized source key so all SLM clones roll up under `SLMAgentsLab/SLMAgents` without exposing mirror repo names."""
     raw = str(full_name or "").strip().lower()
     if raw.startswith("src_") and len(raw) == 16:
         return raw
+    if raw in _LEGACY_REPO_SOURCE_ALIASES:
+        return _LEGACY_REPO_SOURCE_ALIASES[raw]
     return "src_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -223,7 +236,7 @@ def render_markdown(data: Dict[str, Any]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Daily unified download & Git clone refresh")
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "t00114218-stack/SLMAgents"))
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "SLMAgentsLab/SLMAgents"))
     parser.add_argument("--out-dir", default=".")
     args = parser.parse_args()
 
@@ -265,7 +278,7 @@ def main() -> int:
     hf_all_time = sum(int(m["downloads_all_time"]) for m in hf_models)
     hf_30d = sum(int(m["downloads_30d"]) for m in hf_models)
 
-    # 3. Cumulative GitHub Clones + Release Asset Downloads (consolidated under t00114218-stack/SLMAgents)
+    # 3. Cumulative GitHub Clones + Release Asset Downloads (consolidated under SLMAgentsLab/SLMAgents)
     source_daily_clones: Dict[str, Dict[str, Dict[str, int]]] = {}
     for sk, dm in (history.get("source_daily_clones") or {}).items():
         if isinstance(dm, dict):

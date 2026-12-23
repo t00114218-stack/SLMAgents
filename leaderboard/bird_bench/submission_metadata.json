@@ -2,7 +2,7 @@
   "submission_name": "SLMAgents-Text2SQL-CPU",
   "system_type": "Open Source / Local SLM",
   "description": "Ultra-lightweight, 100% CPU-optimized Text-to-SQL translation agent powered by ONNX Runtime GenAI. Features evidence-grounded reasoning, foreign-key schema link pruning, and dynamic SQLite in-memory compilation self-correction.",
-  "repository_url": "https://github.com/t00114218-stack/SLMAgents",
+  "repository_url": "https://github.com/SLMAgentsLab/SLMAgents",
   "leaderboard": "BIRD-Bench (BIg Bench for Large-scale Database Grounded Text-to-SQLs)",
   "benchmark_url": "https://bird-bench.github.io/",
   "hardware_requirements": {

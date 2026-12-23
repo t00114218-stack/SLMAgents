@@ -6,14 +6,14 @@ colorTo: blue
 sdk: docker
 app_port: 7860
 pinned: false
-github_repo: t00114218-stack/SLMAgents
+github_repo: SLMAgentsLab/SLMAgents
 ---
 
 # SLMAgents — Autonomous Local AI Agents on Standard CPUs
 
-[![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Ft00114218-stack%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
-[![GitHub Stars](https://img.shields.io/github/stars/t00114218-stack/SLMAgents?style=flat-square&label=Stars&color=f59e0b)](https://github.com/t00114218-stack/SLMAgents/stargazers)
-[![Contribute](https://img.shields.io/badge/Contribute-good%20first%20issues-059669?style=flat-square)](https://github.com/t00114218-stack/SLMAgents/contribute)
+[![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FSLMAgentsLab%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
+[![GitHub Stars](https://img.shields.io/github/stars/SLMAgentsLab/SLMAgents?style=flat-square&label=Stars&color=f59e0b)](https://github.com/SLMAgentsLab/SLMAgents/stargazers)
+[![Contribute](https://img.shields.io/badge/Contribute-good%20first%20issues-059669?style=flat-square)](https://github.com/SLMAgentsLab/SLMAgents/contribute)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Pure CPU](https://img.shields.io/badge/Hardware-Pure%20CPU%20(0%20GPU)-09090b?style=flat-square)](#pure-cpu-ram-profiles)
@@ -23,7 +23,7 @@ github_repo: t00114218-stack/SLMAgents
 > **Our Goal — Capable, Private AI for All People at Zero Cost:** Make powerful AI available to everyone on everyday laptop and server CPUs — running 27 autonomous AI agents 100% offline with zero GPU requirement, zero cloud subscriptions, and $0 API token cost, built openly with an open-source community.  
 > Powered by hybrid pure-CPU `llama.cpp` GGUF (`n_gpu_layers=0`), quantized INT4/INT8 ONNX Runtime, and **HSPNet v2.1** (353 MB generation-free CPU RAG).
 
-🌐 **Website & Installers**: [www.slmagents.ai](https://www.slmagents.ai/) · 🤗 **Live Demo**: [Hugging Face Space](https://huggingface.co/spaces/spcv/SLM-Agents) · 🤝 **Contribute**: [CONTRIBUTING.md](./CONTRIBUTING.md) & [`good first issue`s](https://github.com/t00114218-stack/SLMAgents/contribute)  
+🌐 **Website & Installers**: [www.slmagents.ai](https://www.slmagents.ai/) · 🤗 **Live Demo**: [Hugging Face Space](https://huggingface.co/spaces/spcv/SLM-Agents) · 🤝 **Contribute**: [CONTRIBUTING.md](./CONTRIBUTING.md) & [`good first issue`s](https://github.com/SLMAgentsLab/SLMAgents/contribute)  
 ⭐ *If zero-cost offline CPU AI is useful to you, please **Star** this repo and click **Watch → Custom → Releases** to get notified of new offline models & agents!*
 
 ---
@@ -31,7 +31,7 @@ github_repo: t00114218-stack/SLMAgents
 ## 60-Second Quick Start (Try Locally at Full CPU Speed)
 
 ### Option 1: One-Click Native OS Installers *(No Python Setup Required)*
-Download the standalone app + `./slm` CLI for **macOS (`.dmg`)**, **Windows (`.exe`)**, or **Linux (`.AppImage`)** from [www.slmagents.ai/#os-installers](https://www.slmagents.ai/#os-installers) or the [GitHub Releases](https://github.com/t00114218-stack/SLMAgents/releases) page.
+Download the standalone app + `./slm` CLI for **macOS (`.dmg`)**, **Windows (`.exe`)**, or **Linux (`.AppImage`)** from [www.slmagents.ai/#os-installers](https://www.slmagents.ai/#os-installers) or the [GitHub Releases](https://github.com/SLMAgentsLab/SLMAgents/releases) page.
 
 ### Option 2: Install Individual Agents from PyPI (`v0.2.0`)
 ```bash
@@ -40,7 +40,7 @@ pip install slm-sentence-pointer slm-text-to-sql slm-orchestrator slm-rag slm-su
 
 ### Option 3: Clone & Run the Full 27-Agent Harness (`./slm`)
 ```bash
-git clone https://github.com/t00114218-stack/SLMAgents.git
+git clone https://github.com/SLMAgentsLab/SLMAgents.git
 cd SLMAgents
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt

@@ -21,13 +21,13 @@ import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
-DEFAULT_CENTRAL_REPO = os.environ.get("SLM_CENTRAL_REPO", "t00114218-stack/SLMAgents")
+DEFAULT_CENTRAL_REPO = os.environ.get("SLM_CENTRAL_REPO", "SLMAgentsLab/SLMAgents")
 DEFAULT_CENTRAL_BRANCH = os.environ.get("SLM_CENTRAL_BRANCH", "main")
 
 # Candidate (repo, branch) pairs checked so uploads to `main` are picked up automatically
 CANDIDATE_GIT_SOURCES: List[Tuple[str, str]] = [
     (DEFAULT_CENTRAL_REPO, DEFAULT_CENTRAL_BRANCH),
-    ("t00114218-stack/SLMAgents", "main"),
+    ("SLMAgentsLab/SLMAgents", "main"),
     ("SuryaprakashCV/SLMAgents", "main"),
 ]
 

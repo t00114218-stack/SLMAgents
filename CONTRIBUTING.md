@@ -18,7 +18,7 @@ Whether you want to test SLMAgents on your laptop CPU, add a new specialist offl
    - `llama.cpp` GGUF (`n_gpu_layers=0`) and INT4/INT8 ONNX Runtime CPU optimizations (`AVX2`, `AVX-512 VNNI`, `ARM NEON`).
    - Docker Compose recipes, Homebrew/Winget/AppImage packaging, and MCP client integrations (`./slm mcp-serve`).
 4. **Pick Up an Open Issue**
-   - Browse starter tasks at **[`github.com/t00114218-stack/SLMAgents/contribute`](https://github.com/t00114218-stack/SLMAgents/contribute)**.
+   - Browse starter tasks at **[`github.com/SLMAgentsLab/SLMAgents/contribute`](https://github.com/SLMAgentsLab/SLMAgents/contribute)**.
 
 ---
 
@@ -59,5 +59,5 @@ Whether you want to test SLMAgents on your laptop CPU, add a new specialist offl
 
 ## Community & Questions
 
-- **GitHub Discussions**: Ask architecture questions, share ideas, or vote on upcoming offline agents in [Discussions](https://github.com/t00114218-stack/SLMAgents/discussions).
+- **GitHub Discussions**: Ask architecture questions, share ideas, or vote on upcoming offline agents in [Discussions](https://github.com/SLMAgentsLab/SLMAgents/discussions).
 - **Releases**: Click **Watch → Custom → Releases** at the top of the repo to get notified when new CPU models and standalone OS installers ship.

@@ -90,7 +90,7 @@ Every row below was executed live on 30 queries over **unseen banking schedules*
 
 ## Try HSPNet in 5 Lines of Python (MIT Open Source — ONNX, GGUF, MLX, SafeTensors)
 
-- **GitHub:** `https://github.com/t00114218-stack/SLMAgents`
+- **GitHub:** `https://github.com/SLMAgentsLab/SLMAgents`
 - **Hugging Face (`INT8 ONNX`):** `https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx`
 - **Hugging Face (`GGUF`):** `https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-gguf`
 - **Hugging Face (`MLX 8-Bit`):** `https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-mlx-8bit`

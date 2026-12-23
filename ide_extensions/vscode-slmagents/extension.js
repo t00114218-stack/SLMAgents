@@ -19,7 +19,7 @@ const os = require("os");
 const path = require("path");
 
 const EXTENSION_VERSION = "0.3.0";
-const GITHUB_ISSUES_REPO = "t00114218-stack/SLMAgents";
+const GITHUB_ISSUES_REPO = "SLMAgentsLab/SLMAgents";
 
 function sanitizeIssueContext(rawText, maxLen = 1400) {
   let text = String(rawText || "").trim();
@@ -515,7 +515,7 @@ class SlmHarnessClient {
           "clone",
           "--depth",
           "1",
-          "https://github.com/t00114218-stack/SLMAgents.git",
+          "https://github.com/SLMAgentsLab/SLMAgents.git",
           syncDir,
         ]);
       }

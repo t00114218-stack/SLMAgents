@@ -201,5 +201,5 @@ Running this on edge hardware or laptops with limited RAM requires two memory op
 
 The complete source code, agent orchestrator, and interactive CPU playgrounds are open source:
 
-- ⭐️ **GitHub Repository**: [t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
+- ⭐️ **GitHub Repository**: [SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 - 🚀 **Live Demo on Hugging Face**: [spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents)

@@ -7,7 +7,7 @@ Targets:
      via `OVSX_PAT` / `--ovsx-pat`
   2. Visual Studio Code Marketplace (`marketplace.visualstudio.com`)
      via `VSCE_PAT` / `--vsce-pat`
-  3. GitHub Releases (`https://github.com/t00114218-stack/SLMAgents/releases`)
+  3. GitHub Releases (`https://github.com/SLMAgentsLab/SLMAgents/releases`)
      attaching `.vsix` + `slmagents-antigravity-plugin-<version>.zip` via `GH_TOKEN` / `GITHUB_TOKEN`
 """
 
@@ -214,7 +214,7 @@ def publish_to_vscode_marketplace(vsix_path: Path, vsce_pat: str) -> Dict[str, A
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Package, validate & publish SLMAgents VS Code & Antigravity plugins")
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "t00114218-stack/SLMAgents"))
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "SLMAgentsLab/SLMAgents"))
     parser.add_argument("--ovsx-pat", default=os.environ.get("OVSX_PAT", ""))
     parser.add_argument("--vsce-pat", default=os.environ.get("VSCE_PAT", ""))
     parser.add_argument("--gh-token", default=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "")

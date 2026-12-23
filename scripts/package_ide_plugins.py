@@ -30,9 +30,51 @@ AGY_PLUGIN_DIR = REPO_ROOT / "ide_extensions" / "antigravity-plugin" / "slmagent
 OUT_DIR = REPO_ROOT / "dist" / "ide_plugins"
 
 
-def generate_extension_icon_png(target_path: Path, size: int = 128) -> Path:
-    """Renders a crisp 128x128 RGBA PNG icon (emerald CPU chip motif on slate navy) using pure stdlib."""
+def generate_extension_icon_png(target_path: Path, size: int = 256) -> Path:
+    """Renders the official SLMAgents stacked-planes brand logo (#09090b rounded badge + white 3-plane stack)."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from PIL import Image, ImageDraw
+
+        S = 2048
+        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        pad = int(S * 0.04)
+        box_w = S - 2 * pad
+        radius = int(box_w * (6.0 / 26.0))
+        draw.rounded_rectangle(
+            [pad, pad, S - pad - 1, S - pad - 1],
+            radius=radius,
+            fill=(9, 9, 11, 255),
+            outline=(39, 39, 42, 255),
+            width=max(8, S // 128),
+        )
+        icon_span = box_w * (16.4 / 26.0)
+        origin_x = (S - icon_span) / 2.0
+        origin_y = (S - icon_span) / 2.0
+        unit = icon_span / 24.0
+        stroke_w = int(round(2.5 * unit))
+        half_r = stroke_w / 2.0
+
+        def pt(vx: float, vy: float) -> Tuple[float, float]:
+            return (origin_x + vx * unit, origin_y + vy * unit)
+
+        def draw_round_polyline(pts, closed: bool = False) -> None:
+            segs = list(zip(pts, pts[1:]))
+            if closed:
+                segs.append((pts[-1], pts[0]))
+            for (x1, y1), (x2, y2) in segs:
+                draw.line([(x1, y1), (x2, y2)], fill=(255, 255, 255, 255), width=stroke_w)
+            for (x, y) in pts:
+                draw.ellipse([x - half_r, y - half_r, x + half_r, y + half_r], fill=(255, 255, 255, 255))
+
+        draw_round_polyline([pt(12, 2), pt(2, 7), pt(12, 12), pt(22, 7)], closed=True)
+        draw_round_polyline([pt(2, 12), pt(12, 17), pt(22, 12)], closed=False)
+        draw_round_polyline([pt(2, 17), pt(12, 22), pt(22, 17)], closed=False)
+        img.resize((size, size), Image.Resampling.LANCZOS).save(str(target_path), format="PNG", optimize=True)
+        return target_path
+    except Exception:
+        pass
     rows = []
     margin = int(size * 0.10)
     chip_min = int(size * 0.27)
@@ -137,7 +179,7 @@ def _build_vsix_manifest(pkg: Dict[str, object]) -> str:
     categories = saxutils.escape(",".join(pkg.get("categories") or ["AI", "Testing"]))
     tags = saxutils.escape(",".join(pkg.get("keywords") or ["slmagents", "antigravity"]))
     engine = saxutils.escape(str((pkg.get("engines") or {}).get("vscode", "^1.85.0")))
-    repo_url = saxutils.escape(str((pkg.get("repository") or {}).get("url", "https://github.com/t00114218-stack/SLMAgents")))
+    repo_url = saxutils.escape(str((pkg.get("repository") or {}).get("url", "https://github.com/SLMAgentsLab/SLMAgents")))
     homepage = saxutils.escape(str(pkg.get("homepage") or "https://www.slmagents.ai"))
 
     return f"""<?xml version="1.0" encoding="utf-8"?>

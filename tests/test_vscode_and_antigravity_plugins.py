@@ -806,7 +806,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                           capturedGitHubPost = payload;
                           return {{
                             number: 42,
-                            html_url: "https://github.com/t00114218-stack/SLMAgents/issues/42",
+                            html_url: "https://github.com/SLMAgentsLab/SLMAgents/issues/42",
                             title: payload.title,
                           }};
                         }},
@@ -819,7 +819,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                         authCalls.some((c) => c.providerId === "github" && c.opts && c.opts.createIfNone === true),
                         "Report Issue flow must ask user to sign in to GitHub via vscode.authentication.getSession(..., createIfNone: true)"
                       );
-                      assert.ok(capturedGitHubPost && capturedGitHubPost.repo === "t00114218-stack/SLMAgents");
+                      assert.ok(capturedGitHubPost && capturedGitHubPost.repo === "SLMAgentsLab/SLMAgents");
                       assert.ok(capturedGitHubPost.body.includes("SLMAgents IDE Plugin v0.3.0"));
 
                       // Verify v0.3.0 Verified · UI <score>/100 badge + Polish UI button on Web UI turns!
@@ -883,7 +883,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                               "- Live Preview: [/projects/loan_calculator_app/index.html](/projects/loan_calculator_app/index.html)\\n" +
                               "- Updated Archive: [Download loan.zip](/api/harness/download/dl_1/loan.zip)\\n" +
                               "- Safety Rollback: Say undo last change or click Undo in Canvas to revert atomically.\\n" +
-                              "- Issue Link: [GitHub #15](https://github.com/t00114218-stack/SLMAgents/issues/15)\\n" +
+                              "- Issue Link: [GitHub #15](https://github.com/SLMAgentsLab/SLMAgents/issues/15)\\n" +
                               "### Change Summary (+0 / -0 lines)\\n- engine.py: +0 / -0\\n" +
                               "### Remaining Verification Issues\\n- duplicate wall item 1\\n- duplicate wall item 2\\n",
                             model_label: "SLM Orchestrator",
@@ -910,7 +910,7 @@ class TestVSCodeAndAntigravityPlugins(unittest.TestCase):
                       assert.strictEqual(browserIssueRes.ok, true);
                       assert.strictEqual(browserIssueRes.method, "browser");
                       assert.ok(
-                        openedExternalUrls.some((u) => u.startsWith("https://github.com/t00114218-stack/SLMAgents/issues/new?")),
+                        openedExternalUrls.some((u) => u.startsWith("https://github.com/SLMAgentsLab/SLMAgents/issues/new?")),
                         "Sign in via Browser must open pre-filled GitHub issue URL"
                       );
 

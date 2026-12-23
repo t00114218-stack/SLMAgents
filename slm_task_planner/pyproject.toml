@@ -34,5 +34,5 @@ email = "maintainers@slmagents.org"
 
 [project.urls]
 Homepage = "https://www.slmagents.ai"
-Repository = "https://github.com/t00114218-stack/SLMAgents"
-"Bug Tracker" = "https://github.com/t00114218-stack/SLMAgents/issues"
+Repository = "https://github.com/SLMAgentsLab/SLMAgents"
+"Bug Tracker" = "https://github.com/SLMAgentsLab/SLMAgents/issues"

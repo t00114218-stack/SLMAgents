@@ -15,7 +15,7 @@ On the flip side, developers who try to escape the cloud bill by downloading a 1
 3. **Blind Hallucination Loops:** Without deterministic verification, a small model that writes a slightly wrong SQL column name or Python import will either return broken code or get stuck repeating the exact same mistake until the context window overflows.
 4. **RAM Thrashing & OOM Crashes:** Loading an LLM alongside an embedding model, a reranker, an OCR engine, and a speech-to-text model naively blows past 16 GB of system memory.
 
-Over the past several months building **[SLMAgents](https://github.com/t00114218-stack/SLMAgents)**, we set out to prove a different systems thesis:
+Over the past several months building **[SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)**, we set out to prove a different systems thesis:
 
 > **Small models do not fail because they lack reasoning capacity for everyday tasks; they fail because we wrap them in lazy harnesses designed for 200B-parameter cloud models.**
 
@@ -311,7 +311,7 @@ Expose the entire SLMAgents Pure-CPU Harness—including all 26 specialists, hyb
 The entire `SLMAgents` monorepo, including `slm_harness` and all 26 specialist agent libraries, is open-source under the **MIT License**:
 
 ```bash
-git clone https://github.com/t00114218-stack/SLMAgents.git
+git clone https://github.com/SLMAgentsLab/SLMAgents.git
 cd SLMAgents
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -324,7 +324,7 @@ python3 download_models.py --profile balanced
 ./slm chat
 ```
 
-* **GitHub Repository:** [github.com/t00114218-stack/SLMAgents](https://github.com/t00114218-stack/SLMAgents)
+* **GitHub Repository:** [github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 * **Official Portal & Sandbox:** [www.slmagents.ai](https://www.slmagents.ai/)
 * **Live Hugging Face Space:** [huggingface.co/spaces/spcv/slm-agents](https://huggingface.co/spaces/spcv/slm-agents)
 

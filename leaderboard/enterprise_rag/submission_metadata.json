@@ -2,7 +2,7 @@
   "submission_name": "SLMAgents-Hybrid-RRF-CPU",
   "system_type": "Open Source",
   "description": "CPU-optimized, privacy-preserving enterprise RAG pipeline utilizing hybrid SQLite FTS5 (BM25) + dense ONNX vector embeddings with Reciprocal Rank Fusion (RRF), BGE-Reranker ONNX, and local ONNX Small Language Model generation.",
-  "repository_url": "https://github.com/t00114218-stack/SLMAgents",
+  "repository_url": "https://github.com/SLMAgentsLab/SLMAgents",
   "leaderboard": "EnterpriseRAG-Bench",
   "hardware_requirements": {
     "device": "CPU (Multi-threaded)",
@@ -27,6 +27,6 @@
   },
   "contact": {
     "maintainer": "SLMAgents Core Team",
-    "repository": "https://github.com/t00114218-stack/SLMAgents"
+    "repository": "https://github.com/SLMAgentsLab/SLMAgents"
   }
 }

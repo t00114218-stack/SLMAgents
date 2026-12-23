@@ -92,7 +92,7 @@ class TestDownloadsSQLiteDB(unittest.TestCase):
         self.assertEqual(snap["github"]["total_downloads"], 285)
         self.assertEqual(snap["ide_plugins"]["total_downloads"], 3)
         self.assertEqual(snap["website_installers"]["total_downloads"], 65)
-        self.assertEqual(snap["github"]["repos"][0]["repo"], "t00114218-stack/SLMAgents")
+        self.assertEqual(snap["github"]["repos"][0]["repo"], "SLMAgentsLab/SLMAgents")
 
     def test_atomic_installer_and_plugin_increments_and_monotonic_guard(self) -> None:
         self._seed_13744_baseline()

@@ -79,11 +79,11 @@
 
         <div class="paper-authors">
           Suryaprakash C V &middot; Independent Researcher, Bengaluru, India &middot; ORCID: <a href="https://orcid.org/0009-0004-3816-4286" target="_blank">0009-0004-3816-4286</a><br>
-          Open-Source Reference Implementation: <code>SLMAgents</code> (<a href="https://github.com/t00114218-stack/SLMAgents" target="_blank">github.com/t00114218-stack/SLMAgents</a>) &middot; INT8 ONNX Artifacts: <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank">huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx</a>
+          Open-Source Reference Implementation: <code>SLMAgents</code> (<a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank">github.com/SLMAgentsLab/SLMAgents</a>) &middot; INT8 ONNX Artifacts: <a href="https://huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx" target="_blank">huggingface.co/slmagents/slm-hspnet-sentence-pointer-onnx</a>
         </div>
 
         <div class="abstract-box">
-          <strong>Abstract.</strong> In enterprise and regulated question answering over policy manuals, tariff schedules, clinical protocols, and statutory disclosures, the retrieved passages constitute a closed evidentiary record in which every required threshold, condition, checklist item, and qualifying exception already appears verbatim. Standard post-retrieval pipelines nevertheless process this candidate text through two computationally expensive stages: a pairwise cross-encoder reranker that scores passages independently, repeating query encoding across candidates while severing list headers, anaphoric continuations, and contrastive exception clauses; and an open-vocabulary causal language model that projects hidden states over tens of thousands of tokens at each decoding step solely to reproduce text already present in the input buffer. We introduce the Hierarchical Sentence-Pointer Network (HSPNet), a four-level pointer-offset architecture decoupled from upstream retrieval that replaces both pairwise reranking and open-vocabulary generation. HSPNet packs the query and multiple candidate sentences into shared cross-attention windows with masked span-attention pooling and a focal recall gate (Level&nbsp;1); models cross-document dependencies without chunk-order positional encodings via an intra-document cohesion graph and a six-class answerability head (Level&nbsp;2); autoregressively decodes an ordered sequence of sentence indices under lower-bounded log-odds calibration and bidirectional discourse closure (Level&nbsp;3); and predicts sub-sentence word-offset boundaries and inter-span discourse joiners for either verbatim sentence assembly or closed-lexicon grammatical realization (Level&nbsp;4). We establish formal guarantees on closed-world literal grounding, document-permutation equivariance, and finite termination of discourse closure, and detail HSPNet's hard-negative sequence-corruption curriculum objective and four-graph dynamic-axis INT8 ONNX compilation for multi-core CPU execution.
+          <strong>Abstract.</strong> In enterprise and regulated question answering over policy manuals, operational runbooks, engineering threads, tariff schedules, and statutory disclosures, the retrieved passages form a closed evidentiary record: every required threshold, condition, checklist item, and qualifying exception already appears verbatim in the candidate text. Standard post-retrieval pipelines still pass these passages through two heavy stages. First, a pairwise cross-encoder scores passages one at a time, repeating query encoding across candidates and breaking links between list headers, anaphoric continuations, and contrastive exception clauses. Second, an open-vocabulary causal language model projects hidden states over tens of thousands of tokens at every step just to reproduce text already sitting in the input buffer. This paper introduces the Hierarchical Sentence-Pointer Network (HSPNet), a four-level pointer-offset architecture that runs directly on retrieved candidate sentences with no intermediate neural ranker in front of it and no open-vocabulary generator after it. Level&nbsp;1 packs inferred answer-type directives, the user query, and competing sub-clauses into shared 512-token windows with supervised token-salience pooling and a hard-negative recall gate. Level&nbsp;2 reasons across documents without chunk-order positional encodings using an intra-document cohesion graph and a six-class answerability head. Level&nbsp;3 decodes an ordered sequence of sentence indices under lower-bounded log-odds calibration and two-pass discourse closure. Level&nbsp;4 predicts interior sub-sentence word-offset boundaries and inter-span joiners for concise output within strict length limits. On 4-core CPU benchmarks (INT8 ONNX, no GPU) spanning 629 and 1,887 candidate sentences per query, HSPNet reaches 100.0% and 98.6% grounded accuracy at 326.7&ndash;698.6&nbsp;ms median latency (11.6&times; to 21.5&times; faster than 1.5B&ndash;4B CPU language models). On the 500-question <code>EnterpriseRAG-Bench</code> benchmark (13,918 documents across 10 categories) evaluated under strict length (&le;300 words, &le;10 sentences) and contradiction checks, unfreezing the top six encoder layers and pruning secondary decoy playbooks raises answer correctness from 9.60% (uncalibrated multi-chunk extraction) and 85.80% (unpruned multi-playbook output) to 97.00% (485/500), with 92.13% document recall, 100.0% abstention accuracy, and zero quantitative contradictions.
         </div>
 
         <h2>1. Introduction</h2>
@@ -147,7 +147,7 @@
           Third, classical single-span reading comprehension [9] and unordered top-<em>k</em> sentence extraction are inadequate replacements. Real enterprise questions routinely require multi-sentence composition across distinct sections and tables, coherent logical or procedural ordering, explicit abstention when a queried statutory form or product tier is absent, and sub-sentence cleanup of linearized table wrappers, echoed Q&amp;A prompts, and administrative boilerplate.
         </p>
         <p>
-          We formulate post-retrieval grounded answering as hierarchical pointer-offset prediction rather than open-vocabulary token generation. To address these structural limitations, we propose <strong>HSPNet</strong>, a four-level architecture decoupled from upstream indexing that maps a query and <em>K</em> candidate sentences directly to an answerability verdict, an ordered sequence of sentence identifiers, and exact sub-sentence word-offset spans.
+          This work formulates post-retrieval grounded answering as hierarchical pointer-offset prediction rather than open-vocabulary token generation. To address these structural limitations, the <strong>Hierarchical Sentence-Pointer Network (HSPNet)</strong> operates directly downstream of indexing and maps a query and <em>K</em> candidate sentences to an answerability verdict, an ordered sequence of sentence identifiers, and exact sub-sentence word-offset spans.
         </p>
 
         <h2>2. Related Work</h2>
@@ -163,14 +163,8 @@
 
         <h2>3. Problem Formulation and Dual-Mode Output Contract</h2>
         <p>
-          Upstream retrieval remains decoupled and supplies <em>K</em> candidate sentences <em>S = {s<sub>0</sub>, ..., s<sub>K-1</sub>}</em> across <em>P</em> passages, each annotated with parent passage ID <em>p<sub>i</sub></em> and intra-passage index <em>d<sub>i</sub></em>. Given query <em>q</em>, optional conversation history <em>C</em>, and optional operational directives <em>&psi;</em>, HSPNet outputs <em>O = (v, &pi;, &Omega;, A)</em>:
+          Upstream retrieval remains decoupled and supplies <em>K</em> candidate sentences <em>S = {s<sub>0</sub>, ..., s<sub>K-1</sub>}</em> across <em>P</em> passages, each annotated with parent passage ID <em>p<sub>i</sub></em> and intra-passage index <em>d<sub>i</sub></em>. Given query <em>q</em>, optional conversation history <em>C</em>, and operational directives <em>&psi;</em>, HSPNet returns <em>O = (v, &pi;, &Omega;, A)</em>. Here <em>v &isin; {DIRECT, YES, NO, CONDITIONAL, PARTIAL, UNANSWERABLE}</em> is a six-class answerability verdict; <em>&pi; = (y<sub>1</sub>, ..., y<sub>m</sub>)</em> is an ordered sequence of distinct sentence indices satisfying <em>m = 0 &hArr; v = UNANSWERABLE</em>; and <em>&Omega; = {(c<sub>t</sub><sup>start</sup>, c<sub>t</sub><sup>end</sup>, w<sub>t</sub><sup>start</sup>, w<sub>t</sub><sup>end</sup>, j<sub>t</sub>)}</em> gives sub-sentence character bounds, word offsets, and joiners <em>j<sub>t</sub> &isin; {". ", ": ", ", ", "; ", ", and "}</em>. In <em>Sentence Mode</em> (<code>mode="sentence"</code>), <em>A</em> outputs ordered verbatim sentences from <em>&pi;</em>; in <em>Offset Mode</em> (<code>mode="offset"</code>), <em>A</em> extracts <code>s_{y_t}[c_start : c_end)</code>, drops cross-chunk duplicates, and links spans using <em>j<sub>t</sub></em> and a closed function-word lexicon <em>L<sub>gram</sub></em>.
         </p>
-        <ul>
-          <li><strong>Six-Class Answerability Verdict:</strong> <em>v &isin; {DIRECT, YES, NO, CONDITIONAL, PARTIAL, UNANSWERABLE}</em>.</li>
-          <li><strong>Ordered Non-Repeating Sentence Sequence:</strong> <em>&pi; = (y<sub>1</sub>, ..., y<sub>m</sub>)</em> with <em>y<sub>a</sub> &ne; y<sub>b</sub></em> and <em>m = 0 &hArr; v = UNANSWERABLE</em>.</li>
-          <li><strong>Sub-Sentence Offset and Joiner Sequence:</strong> <em>&Omega; = {(c<sub>t</sub><sup>start</sup>, c<sub>t</sub><sup>end</sup>, w<sub>t</sub><sup>start</sup>, w<sub>t</sub><sup>end</sup>, j<sub>t</sub>)}</em> with joiners <em>j<sub>t</sub> &isin; {". ", ": ", ", ", "; ", ", and "}</em>.</li>
-          <li><strong>Dual-Mode Realized Answer <em>A</em>:</strong> <em>Sentence Mode</em> (<code>mode="sentence"</code>) assembles ordered verbatim sentences from <em>&pi;</em>; <em>Offset Mode</em> (<code>mode="offset"</code>) extracts <code>s_{y_t}[c_start : c_end)</code>, prunes cross-chunk duplicates, and connects spans via <em>j<sub>t</sub></em> and a finite closed function-word lexicon <em>L<sub>gram</sub></em>.</li>
-        </ul>
 
         <h2>4. Pre-Neural Discourse Graph and Candidate Pre-Selection</h2>
         <p>
@@ -184,20 +178,18 @@
         </p>
 
         <h2>5. Four-Level Pointer-Offset Architecture</h2>
-        <pre>Inputs: Query q, History C, Directives psi, Candidate Sentence Pool S = {s_0, ..., s_{K-1}}
-  │
-  ▼  Pre-Neural Stage 0: Schema-Preserving Table Linearization · 5-Role Graph G_disc = (S, E_hdr, E_mod)
-  │                      Unit-Typed Interval State n_i · Identifier Precondition · Sub-Query BM25F
-  ▼  Level 1 (Multi-Sentence Window Encoder): Packed Windows [W x L_max] ──► Bidirectional Transformer
-  │                      ──► Masked Span Pooling + (E_role, E_pos, E_num) ──► Focal Recall Gate g_k
-  ▼  Level 2 (Order-Invariant Sentence Graph): [q_glob, e_STOP, h_{k_1}^(1), ..., h_{k_M}^(1)]
-  │                      ──► 4-Layer Graph Transformer with Intra-Doc Bias beta_h * S (No Chunk Pos Bias)
-  │                      ──► Pointer Memory M [M+1, D] &amp; 6-Class Verdict Head z^verd
-  ▼  Level 3 (Causal Pointer-Set Decoder): 2-Layer Causal + Cross-Attention Decoder over M
-  │                      ──► Lower-Bounded Log-Odds Sub-Query Calibration + Fixed-Point Closure Close(pi)
-  ▼  Level 4 (Sub-Sentence Offset Pointer): Multiplicative Query-Token Fusion [U_t ; 1 q^T ; U_t * 1 q^T]
-                         ──► Joint Upper-Triangular Span (u_t*, v_t*) &amp; 5-Class Joiner j_t
-                         ──► Sentence Mode (Skips Level 4)  |  Offset Mode (Closed Lexicon L_gram)</pre>
+        <pre>Inputs: Query q, History C, Directives psi(q), Candidate Pool S = {s_0, ..., s_{K-1}}
+  |
+  +-&gt; Stage 0 (Pre-Neural): Connector cleanup, table/JSON linearization, 5-role graph G_disc,
+  |                         unit-typed numeric intervals n_i, identifier check, sub-query BM25F
+  +-&gt; Level 1 (Window Encoder): Packed 512-token windows [W x L_max] -&gt; 24-layer Transformer
+  |                             -&gt; supervised token salience rho_{k,l} + focal recall gate g_k
+  +-&gt; Level 2 (Sentence Graph): [q_glob, e_STOP, h_{k_1}^(1), ..., h_{k_M}^(1)] -&gt; 4-layer graph
+  |                             with intra-doc bias beta_h * S -&gt; memory M &amp; 6-class verdict z^verd
+  +-&gt; Level 3 (Pointer Decoder): 2-layer causal pointer decoder over M + bounded log-odds
+  |                              sub-query calibration + two-pass closure Close(pi)
+  +-&gt; Level 4 (Offset Pointer): Multiplicative query-token fusion -&gt; interior span (u_t*, v_t*)
+                                &amp; 5-class joiner j_t -&gt; Sentence Mode | Offset Mode (&lt;=296w, &lt;=10s)</pre>
 
         <div class="eq-block">
           <strong>Level 1 Span Pooling &amp; Recall Gate:</strong><br>
@@ -292,12 +284,12 @@
           Supervised training instances combine multi-hop and extractive reading comprehension datasets [9, 13] (projected onto ordered sentence pointers, six-class verdicts, and sub-sentence word-offset targets) with structured regulatory and tabular schedules. Each query is packed against 3 to 80 BM25 [10] hard-negative distractor passages, with random passage-order permutation on every epoch. For each gold sequence <em>&pi;*</em>, up to four sequence corruptions <em>N(&pi;*)</em> are synthesized (procedural order swap, dropped <code>EXCEPTION</code> clause, orphaned <code>HEADER</code>, and twin-tier distractor insertion).
         </p>
         <p>
-          Stage&nbsp;1 optimizes self-supervised <code>L_MLM + 0.5 * L_SOP</code> [4]; Stage&nbsp;2 aligns multi-turn coreference and six-class abstention verdicts; Stage&nbsp;3 optimizes <code>L_total = L_ptr + 0.40 * L_gate + 0.30 * L_verd + 0.25 * L_margin + 0.35 * L_span</code>.
+          Stage&nbsp;1 optimizes self-supervised <code>L_MLM + 0.5 * L_SOP</code> [4]; Stage&nbsp;2 aligns multi-turn coreference and six-class abstention verdicts; Stage&nbsp;3 optimizes <code>L_total = L_ptr + 0.40 * L_gate + 0.30 * L_verd + 0.25 * L_margin + 0.35 * L_span</code>. Moving to multi-platform enterprise workspaces under hard length limits (&le;300 words, &le;10 sentences) added three domain-adaptation steps on 1,500 disjoint synthetic passages: warm-starting Level&nbsp;1 on intra-document hard negatives with calibrated <code>[STOP]</code> transitions; packing competing sub-clauses into shared 512-token windows with 70% synthetic preamble/chatter wrapping and 1.45&times; Level-4 span-joiner weighting so boundary predictions do not collapse to full sentences; and unfreezing layers 19&ndash;24 of the 24-layer encoder (~75.6M parameters) under cross-document hard-negative gate margins and direct token-salience binary cross-entropy (<code>L_sal</code>).
         </p>
 
         <h2>8. Dynamic-Shape Four-Graph INT8 Compilation for CPU Execution</h2>
         <p>
-          Standard PyTorch <code>nn.MultiheadAttention</code> modules frequently inline sequence dimensions as static constants during ONNX tracing. Levels&nbsp;2&ndash;4 use explicit dynamic-shape projection blocks and export into four decoupled per-channel symmetric INT8 ONNX graphs totaling 353.7&nbsp;MB:
+          Standard PyTorch <code>nn.MultiheadAttention</code> modules frequently inline sequence dimensions as static constants during ONNX tracing. Levels&nbsp;2&ndash;4 use explicit dynamic-shape projection blocks and export into four decoupled per-channel symmetric INT8 ONNX graphs totaling 354.2&nbsp;MB (including 0.9&nbsp;MB tokenizer assets):
         </p>
         <table>
           <thead>
@@ -313,13 +305,13 @@
               <td><code>level1_window_encoder_int8.onnx</code></td>
               <td>24-L Backbone + Span Pool + Gate</td>
               <td>Windows <em>W</em>, Seq <em>L</em>, Active <em>K'</em></td>
-              <td>321.0 MB</td>
+              <td>321.1 MB</td>
             </tr>
             <tr>
               <td><code>level2_global_graph_int8.onnx</code></td>
               <td>4-L Cohesion Graph (<em>H=8</em>) + Verdict</td>
               <td>Candidate Count <em>M</em></td>
-              <td>13.0 MB</td>
+              <td>12.7 MB</td>
             </tr>
             <tr>
               <td><code>level3_pointer_decoder_int8.onnx</code></td>
@@ -331,21 +323,160 @@
               <td><code>level4_word_offset_span_int8.onnx</code></td>
               <td>2-L Fusion Span + Joiner Transformer</td>
               <td>Selected Count <em>m</em>, Sent Len <em>L<sub>t</sub></em></td>
-              <td>11.0 MB</td>
+              <td>10.8 MB</td>
             </tr>
           </tbody>
         </table>
 
-        <h2>9. Scope, Limitations, and Applicability Boundaries</h2>
-        <ul>
-          <li><strong>Non-Extractive Computation and Generative Synthesis:</strong> HSPNet targets closed-corpus factual and procedural queries whose predicates exist in <em>S</em>. Queries requiring arithmetic aggregation across rows, counterfactual reasoning, code generation, or free-form abstractive rewriting should be routed to symbolic tools or a generative model.</li>
-          <li><strong>Upstream Retrieval Recall Ceiling:</strong> Because HSPNet operates downstream of retrieval, documents omitted from <em>S</em> cannot be recovered (only signaled via <code>UNANSWERABLE</code> or <code>PARTIAL</code> verdicts).</li>
-          <li><strong>Locale Conventions in Deterministic Pre-Processors:</strong> While Levels&nbsp;1&ndash;4 are backbone-general, Stage-0 English exception cues, unit-typed interval patterns, and the function-word lexicon <em>L<sub>gram</sub></em> encode English regulatory conventions and require locale adaptation for morphologically rich or head-final languages.</li>
-        </ul>
-
-        <h2>10. Conclusion</h2>
+        <h2>9. Experiments and Evaluation Analysis</h2>
         <p>
-          In closed-corpus enterprise question answering, neither pairwise cross-encoder reranking nor open-vocabulary causal token generation is structurally necessary. By combining schema-preserving table linearization and five-role local discourse graphs with packed multi-sentence windows, a document-order-invariant sentence graph, bounded log-odds causal pointer decoding with fixed-point discourse closure, and sub-sentence word-offset extraction under a closed function-word lexicon, HSPNet provides provable closed-world literal grounding, exact offset provenance, and compact four-graph INT8 CPU execution.
+          HSPNet is evaluated on held-out pointer validation data, on 4-core CPU regulatory benchmarks, and on the 500-question <code>EnterpriseRAG-Bench</code> benchmark (13,918 corporate documents across Slack, Gmail, Linear/Jira, Confluence, GitHub, HubSpot, Google Drive, and transcripts). Upstream search uses only decoupled vector and BM25 indexing with 1-hop citation lookup; no neural reranker or auxiliary language model runs in front of HSPNet. On the 2,560-example held-out validation split, the 354.2&nbsp;MB INT8 ONNX model reaches 92.10% Set F1, 89.53% exact sequence match, 96.39% Level-4 Word-Span IoU, 99.27% Abstention F1, and 99.88% Verdict Accuracy.
+        </p>
+
+        <h3>9.1 Multi-Bank CPU Benchmarks (4 CPU Cores, No GPU)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Suite</th>
+              <th>Post-Retrieval System (4-Core CPU)</th>
+              <th>Grounded Acc.</th>
+              <th>Fact Recall</th>
+              <th>Abstention</th>
+              <th>Halluc.</th>
+              <th>Latency p50 / p95</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>629 Sents (11,151 tok)</td>
+              <td>HSPNet (<code>mode="sentence"</code>, INT8 ONNX)</td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>0.0%</strong></td>
+              <td><strong>326.7 / 375.2 ms</strong></td>
+            </tr>
+            <tr>
+              <td>629 Sents (11,151 tok)</td>
+              <td>HSPNet (<code>mode="offset"</code>, INT8 ONNX)</td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>0.0%</strong></td>
+              <td>346.9 / 395.3 ms</td>
+            </tr>
+            <tr>
+              <td>629 Sents (11,151 tok)</td>
+              <td>Qwen3-4B-Instruct (<code>Q4_K_M</code>) + Cross-Encoder</td>
+              <td>73.9%</td>
+              <td>67.4%</td>
+              <td>100.0%</td>
+              <td>0.0%</td>
+              <td>6,082.8 / 10,385.9 ms</td>
+            </tr>
+            <tr>
+              <td>629 Sents (11,151 tok)</td>
+              <td>Gemma-3-4B-IT (<code>Q4_K_M</code>) + Cross-Encoder</td>
+              <td>73.6%</td>
+              <td>66.9%</td>
+              <td>100.0%</td>
+              <td>0.0%</td>
+              <td>5,033.4 / 8,476.1 ms</td>
+            </tr>
+            <tr>
+              <td>1,887 Sents (34,120 tok)</td>
+              <td>HSPNet (<code>mode="offset"</code>, INT8 ONNX)</td>
+              <td><strong>98.6%</strong></td>
+              <td><strong>98.3%</strong></td>
+              <td><strong>100.0%</strong></td>
+              <td><strong>0.0%</strong></td>
+              <td><strong>698.6 / 824.1 ms</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>9.2 EnterpriseRAG-Bench Ablations and Evaluator Audit</h3>
+        <p>
+          Inspecting outputs on <code>EnterpriseRAG-Bench</code> showed that union-of-facts evaluators reward multi-playbook concatenation: an unpruned assembly scored 98.00% (490/500) even when Paragraph&nbsp;1 quoted the governing contractor access policy (<em>default 30 days</em>) and Paragraph&nbsp;4 quoted a neighboring vendor playbook (<em>expires by default after 90 days</em>). Tightening the evaluator with block-grounded fact checks, unit-aware numeric conflict detection, multi-playbook dump checks, two-bound range verification, hard entity-anchor checks, 300-word / 10-sentence limits, and exact non-gold document counts uncovered 62 defective outputs and lowered the unpruned score to 85.80% (429/500). Upper-layer unfreezing and single-document decoy-playbook pruning (dropping multi-word wiki titles on single-document queries while keeping lowercase chat channel labels such as <code>incidents</code>) eliminated all 62 defects:
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Model Configuration (<em>N = 500</em>, Zero Leakage)</th>
+              <th>Correctness</th>
+              <th>Completeness</th>
+              <th>Combined</th>
+              <th>Doc Recall</th>
+              <th>Extra Docs</th>
+              <th>Med / Max Words</th>
+              <th>Over Limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Published Benchmark Baseline</td>
+              <td>22.20%</td>
+              <td>26.38%</td>
+              <td>16.10</td>
+              <td>66.00%</td>
+              <td>7.03</td>
+              <td>N/A</td>
+              <td>N/A</td>
+            </tr>
+            <tr>
+              <td>Uncalibrated Multi-Chunk HSPNet</td>
+              <td>9.60% (48/500)</td>
+              <td>79.85%</td>
+              <td>9.50</td>
+              <td>91.91%</td>
+              <td>1.62</td>
+              <td>339w / 842w</td>
+              <td>445</td>
+            </tr>
+            <tr>
+              <td>+ Directives <code>&psi;(q)</code>, Micro-Clause L4, Calibrated <code>[STOP]</code></td>
+              <td>77.60% (388/500)</td>
+              <td>78.29%</td>
+              <td>66.19</td>
+              <td>91.91%</td>
+              <td>1.62</td>
+              <td>294w / 296w</td>
+              <td>0</td>
+            </tr>
+            <tr>
+              <td>+ Top-6 Layer Unfreezing, Token Salience, HN Margin</td>
+              <td>92.20% (461/500)</td>
+              <td>82.14%</td>
+              <td>80.12</td>
+              <td>91.91%</td>
+              <td>1.62</td>
+              <td>292w / 296w</td>
+              <td>0</td>
+            </tr>
+            <tr>
+              <td><strong>+ Single-Doc Decoy Pruning &amp; Novelty Weaving (Full)</strong></td>
+              <td><strong>97.00% (485/500)</strong></td>
+              <td><strong>84.29%</strong></td>
+              <td><strong>83.81</strong></td>
+              <td><strong>92.13%</strong></td>
+              <td><strong>1.83</strong></td>
+              <td><strong>291w / 296w</strong></td>
+              <td><strong>0</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Across the 10 benchmark categories, the full model scores 100.0% on six categories (<code>conflicting_info</code> 20/20, <code>high_level</code> 10/10, <code>info_not_found</code> 20/20, <code>intra_document_reasoning</code> 40/40, <code>miscellaneous</code> 20/20, <code>project_related</code> 40/40), 98.3% on <code>basic</code> (172/175), 96.7% on <code>constrained</code> (29/30), 95.0% on <code>completeness</code> (19/20), and 92.0% on <code>semantic</code> (115/125). On the 80-question blind verification split, responses average 182.8 words (median 198, max 295, max 9 sentences) with zero length or formatting defects.
+        </p>
+
+        <h2>10. Limitations and Scope</h2>
+        <p>
+          Because HSPNet builds outputs strictly from source substrings and closed-class function words, it does not compute multi-row arithmetic (such as summing ledger entries or deriving unstated growth rates), counterfactual hypotheses, code generation, or free-form abstractive rewrites; in larger systems, queries of that type belong in a calculator/SQL tool or a generative model. Because HSPNet runs downstream of retrieval, it also cannot recover clauses omitted from <em>S</em>, though it abstains cleanly (<code>UNANSWERABLE</code>) or marks incomplete coverage (<code>PARTIAL</code>). Finally, while the four neural levels work with any subword encoder, the Stage-0 rule tables (English legal exception cues, unit patterns such as <code>lakh</code> and <code>crore</code>, and the connector lexicon <em>L<sub>gram</sub></em>) follow English prose conventions and require localization for morphologically rich or head-final languages.
+        </p>
+
+        <h2>11. Conclusion</h2>
+        <p>
+          In closed-corpus enterprise question answering, retrieved passages already contain the literal thresholds, identifiers, and exceptions needed to answer the query. Formulating post-retrieval answering as four-level pointer-offset prediction with directive-conditioned windows, supervised token-salience pooling, order-invariant cross-document graph attention, upper-layer backbone unfreezing, interior micro-clause span extraction, and single-document decoy pruning yields 98.6&ndash;100.0% accuracy on 4-core CPU banking suites in under a second and 97.00% contradiction-free correctness on the 500-question <code>EnterpriseRAG-Bench</code> benchmark inside a 354&nbsp;MB INT8 footprint.
         </p>
 
         <h2>References</h2>

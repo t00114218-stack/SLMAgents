@@ -7,7 +7,7 @@ Provides:
      and PyPI installs tick up live without page refresh.
   2. Background 45-second live poller for GitHub Clones/Releases (via encrypted `SLM_GITHUB_TRAFFIC_PAT`
      & `SLM_SURYA_TRAFFIC_PAT` Space secrets), Hugging Face Hub API, and PyPI.
-  3. Debounced REST write-through (`8s` debounce) directly to GitHub `t00114218-stack/SLMAgents`
+  3. Debounced REST write-through (`8s` debounce) directly to GitHub `SLMAgentsLab/SLMAgents`
      (`traffic-data/badge_downloads.json`, `traffic-data/traffic_history.json`, and top-right repo `About`
      description) whenever the unified download count advances.
 """
@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Set
 
-CANONICAL_GITHUB_REPO = "t00114218-stack/SLMAgents"
+CANONICAL_GITHUB_REPO = "SLMAgentsLab/SLMAgents"
 BASE_REPO_ABOUT = (
     "Run 27 autonomous local AI agents 100% offline on standard CPUs "
     "(0 GPU, $0 API cost) — llama.cpp GGUF, INT4/INT8 ONNX, HSPNet CPU RAG, Text-to-SQL & MCP server."
@@ -60,8 +60,19 @@ _POLLER_STARTED = False
 _POLLER_START_LOCK = threading.Lock()
 
 
+_LEGACY_REPO_SOURCE_ALIASES: Dict[str, str] = {
+    "slmagentslab/slmagents": "src_ce18019ff1b7",
+    "t00114218-stack/slmagents": "src_ce18019ff1b7",
+    "slmagentslab/slmagentsportal": "src_1a26637c5cd9",
+    "t00114218-stack/slmagentsportal": "src_1a26637c5cd9",
+}
+
+
 def is_slm_repo(full_name: str) -> bool:
-    repo_short = str(full_name or "").split("/")[-1].lower()
+    parts = [p.strip().lower() for p in str(full_name or "").split("/") if p.strip()]
+    if len(parts) == 2 and parts[0] == parts[1]:
+        return False
+    repo_short = parts[-1] if parts else ""
     return "slm" in repo_short
 
 
@@ -69,6 +80,8 @@ def repo_source_id(full_name: str) -> str:
     raw = str(full_name or "").strip().lower()
     if raw.startswith("src_") and len(raw) == 16:
         return raw
+    if raw in _LEGACY_REPO_SOURCE_ALIASES:
+        return _LEGACY_REPO_SOURCE_ALIASES[raw]
     return "src_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -197,8 +210,8 @@ def poll_live_github_clones_and_releases() -> Dict[str, Any]:
             return dict(_LIVE_GITHUB_STATE)
 
     slm_repos = [
-        "t00114218-stack/SLMAgents",
-        "t00114218-stack/SLMAgentsPortal",
+        "SLMAgentsLab/SLMAgents",
+        "SLMAgentsLab/SLMAgentsPortal",
         "SuryaprakashCV/SLMAgents",
         "SuryaprakashCV/SLM-RAG",
         "SuryaprakashCV/SLM---Orchestrator",
