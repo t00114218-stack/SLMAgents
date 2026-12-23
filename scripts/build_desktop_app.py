@@ -337,9 +337,10 @@ def build_macos_standalone_installers(app_path: str) -> list[str]:
 
     try:
         target_app = "/Applications/SLMAgents.app"
-        if os.path.exists(target_app):
-            shutil.rmtree(target_app)
-        shutil.copytree(app_path, target_app, symlinks=True)
+        if os.path.abspath(app_path) != os.path.abspath(target_app):
+            if os.path.exists(target_app):
+                shutil.rmtree(target_app)
+            shutil.copytree(app_path, target_app, symlinks=True)
         subprocess.run(["xattr", "-cr", target_app], check=False)
         subprocess.run(["codesign", "--force", "--deep", "--sign", "-", target_app], check=False)
         apply_finder_file_icon(target_app)

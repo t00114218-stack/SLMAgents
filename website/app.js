@@ -6783,6 +6783,9 @@ window.installAndOpenMacApp = async function installAndOpenMacApp(btn) {
     const data = await res.json();
     if (data.status === "ok") {
       btn.textContent = "✓ Opened in /Applications";
+      if (typeof window.showPostDownloadStarToast === "function") {
+        window.showPostDownloadStarToast();
+      }
       if (typeof window.loadEcosystemDownloads === "function") {
         setTimeout(() => window.loadEcosystemDownloads(false), 350);
       }
@@ -6799,6 +6802,49 @@ window.installAndOpenMacApp = async function installAndOpenMacApp(btn) {
   }
 };
 
+window.showPostDownloadStarToast = function showPostDownloadStarToast() {
+  let toast = document.getElementById("slm-post-download-star-toast");
+  if (toast) {
+    toast.style.opacity = "1";
+    toast.style.transform = "translateY(0)";
+    return;
+  }
+  toast = document.createElement("div");
+  toast.id = "slm-post-download-star-toast";
+  toast.style.cssText =
+    "position:fixed;right:20px;bottom:20px;z-index:10050;max-width:370px;background:#09090b;color:#f8fafc;" +
+    "border:1px solid #27272a;border-radius:12px;padding:14px 16px;box-shadow:0 20px 45px -10px rgba(0,0,0,0.42);" +
+    "font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;transition:opacity 0.25s ease,transform 0.25s ease;";
+  toast.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+      <div style="font-size:0.83rem;font-weight:700;color:#34d399;display:flex;align-items:center;gap:6px;">
+        <span>&#10003;</span>
+        <span>Download started!</span>
+      </div>
+      <button type="button" aria-label="Close" onclick="var el=document.getElementById('slm-post-download-star-toast');if(el)el.remove();"
+        style="background:transparent;border:none;color:#a1a1aa;font-size:1.05rem;line-height:1;cursor:pointer;padding:0 2px;">&times;</button>
+    </div>
+    <p style="margin:6px 0 11px 0;font-size:0.79rem;line-height:1.45;color:#d4d4d8;">
+      Help keep capable, private CPU AI <strong>100% free for everyone</strong> &mdash; star or fork SLMAgents on GitHub to follow new offline agents &amp; releases.
+    </p>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <a href="https://github.com/t00114218-stack/SLMAgents" target="_blank" rel="noopener"
+        style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#f59e0b;color:#09090b;font-size:0.76rem;font-weight:700;text-decoration:none;">
+        <span>&#9733;</span><span>Star on GitHub</span>
+      </a>
+      <a href="https://github.com/t00114218-stack/SLMAgents/fork" target="_blank" rel="noopener"
+        style="display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;background:#27272a;color:#f4f4f5;font-size:0.75rem;font-weight:600;text-decoration:none;">
+        <span>Fork / Contribute &rarr;</span>
+      </a>
+    </div>
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    const cur = document.getElementById("slm-post-download-star-toast");
+    if (cur) cur.remove();
+  }, 15000);
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   setTimeout(syncHarnessStatusHud, 200);
   setTimeout(loadSkillsFromRepo, 250);
@@ -6806,9 +6852,14 @@ document.addEventListener("DOMContentLoaded", () => {
   setupDownloadLinkInterceptor();
   document.addEventListener("click", (ev) => {
     const dlAnchor = ev.target && ev.target.closest ? ev.target.closest('a[href*="/api/installers/download/"]') : null;
-    if (dlAnchor && typeof window.loadEcosystemDownloads === "function") {
-      setTimeout(() => window.loadEcosystemDownloads(false), 400);
-      setTimeout(() => window.loadEcosystemDownloads(false), 1500);
+    if (dlAnchor) {
+      if (typeof window.showPostDownloadStarToast === "function") {
+        setTimeout(() => window.showPostDownloadStarToast(), 250);
+      }
+      if (typeof window.loadEcosystemDownloads === "function") {
+        setTimeout(() => window.loadEcosystemDownloads(false), 400);
+        setTimeout(() => window.loadEcosystemDownloads(false), 1500);
+      }
     }
   });
 });
