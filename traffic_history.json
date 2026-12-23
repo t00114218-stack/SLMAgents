@@ -1,20 +1,20 @@
 {
   "repo": "SLMAgentsLab/SLMAgents",
-  "refresh_cadence": "daily",
+  "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-23T11:41:08Z",
+  "updated_at": "2026-12-23T12:12:32Z",
   "totals": {
-    "unified_total_downloads": 14635,
+    "unified_total_downloads": 14641,
     "recent_30d_downloads": 2603,
     "recent_7d_downloads": 1089,
     "recent_24h_downloads": 470,
-    "total_clones": 336,
+    "total_clones": 501,
     "total_unique_cloners_sum": 147,
     "release_downloads": 1,
-    "github_total": 337,
+    "github_total": 503,
     "pypi_with_mirrors": 13093,
     "pypi_without_mirrors": 3446,
-    "huggingface_all_time": 707,
+    "huggingface_all_time": 713,
     "huggingface_30d": 688,
     "ide_plugins_total": 11,
     "website_installers_total": 321,
@@ -238,8 +238,8 @@
   "website_installers": {
     "live": true,
     "storage_backend": "sqlite_wal",
-    "instance_id": "c9b8e3886c45",
-    "updated_at": "2026-12-23T11:41:09Z",
+    "instance_id": "6a366a9f42e0",
+    "updated_at": "2026-12-23T12:12:24Z",
     "total_downloads": 321,
     "downloads_30d": 321,
     "downloads_24h": 321,
@@ -632,6 +632,64 @@
         "uniques": 1
       }
     },
+    "src_4a9575ec5ecd": {
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-14": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-15": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-16": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-21": {
+        "count": 1,
+        "uniques": 1
+      }
+    },
     "src_5398d13c20bc": {
       "2026-12-07": {
         "count": 0,
@@ -762,6 +820,64 @@
       "2026-12-22": {
         "count": 48,
         "uniques": 20
+      }
+    },
+    "src_9faaa0e8cdbd": {
+      "2026-12-08": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-09": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-10": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-11": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-12": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-13": {
+        "count": 3,
+        "uniques": 3
+      },
+      "2026-12-14": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-15": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-16": {
+        "count": 1,
+        "uniques": 1
+      },
+      "2026-12-17": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-18": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-19": {
+        "count": 2,
+        "uniques": 2
+      },
+      "2026-12-20": {
+        "count": 0,
+        "uniques": 0
+      },
+      "2026-12-21": {
+        "count": 151,
+        "uniques": 50
       }
     },
     "src_ce18019ff1b7": {
