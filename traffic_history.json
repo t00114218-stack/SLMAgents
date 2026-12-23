@@ -2,9 +2,9 @@
   "repo": "SLMAgentsLab/SLMAgents",
   "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-23T12:15:47Z",
+  "updated_at": "2026-12-23T13:00:02Z",
   "totals": {
-    "unified_total_downloads": 15120,
+    "unified_total_downloads": 15121,
     "recent_30d_downloads": 2603,
     "recent_7d_downloads": 1089,
     "recent_24h_downloads": 470,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 976,
     "huggingface_30d": 688,
     "ide_plugins_total": 11,
-    "website_installers_total": 321,
+    "website_installers_total": 322,
     "stars": 4,
     "forks": 2,
     "watchers": 4
@@ -239,12 +239,12 @@
     "live": true,
     "storage_backend": "sqlite_wal",
     "instance_id": "6a366a9f42e0",
-    "updated_at": "2026-12-23T12:15:38Z",
-    "total_downloads": 321,
-    "downloads_30d": 321,
-    "downloads_24h": 321,
+    "updated_at": "2026-12-23T12:59:54Z",
+    "total_downloads": 322,
+    "downloads_30d": 322,
+    "downloads_24h": 322,
     "macos_installer": 9,
-    "windows_installer": 7,
+    "windows_installer": 8,
     "linux_installer": 6,
     "agent_installers": 299,
     "agent_macos": 101,
@@ -281,11 +281,11 @@
     },
     "by_page": {
       "direct": 221,
-      "index.html": 100
+      "index.html": 101
     },
     "daily": {
       "2026-12-22": 153,
-      "2026-12-23": 168
+      "2026-12-23": 169
     },
     "sessions": {
       "14a0ec25111b": {
@@ -326,6 +326,21 @@
         },
         "daily": {
           "2026-12-22": 52
+        }
+      },
+      "6a366a9f42e0": {
+        "macos_installer": 0,
+        "windows_installer": 1,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 0,
+        "by_agent": {},
+        "by_page": {
+          "index.html": 1
+        },
+        "daily": {
+          "2026-12-23": 1
         }
       },
       "819b4fa1c975": {
@@ -476,7 +491,7 @@
         "id": "windows-installer",
         "name": "Windows 10 / 11 Setup",
         "slug": ".exe \u00b7 64-bit Portable Runtime",
-        "downloads": 7,
+        "downloads": 8,
         "url": "#os-installers"
       },
       {
