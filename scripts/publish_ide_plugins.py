@@ -58,16 +58,19 @@ def validate_plugin_bundles(vsix_path: Path, agy_zip_path: Path) -> List[str]:
     else:
         with zipfile.ZipFile(vsix_path, "r") as zf:
             names = set(zf.namelist())
+            names_lower = {n.lower() for n in names}
             required = {
                 "[Content_Types].xml",
                 "extension.vsixmanifest",
                 "extension/package.json",
                 "extension/extension.js",
-                "extension/README.md",
-                "extension/LICENSE",
                 "extension/assets/icon.png",
             }
-            missing = required - names
+            missing = [r for r in sorted(required) if r not in names and r.lower() not in names_lower]
+            if not any(n in names_lower for n in ("extension/readme.md",)):
+                missing.append("extension/readme.md")
+            if not any(n in names_lower for n in ("extension/license", "extension/license.txt", "extension/license.md")):
+                missing.append("extension/LICENSE(.txt)")
             if missing:
                 errors.append(f"VSIX missing required entries: {sorted(missing)}")
             icon_bytes = zf.read("extension/assets/icon.png") if "extension/assets/icon.png" in names else b""
