@@ -645,7 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("topnav-chat")?.classList.add("active");
   } else if (currentPage === "playground.html") {
     document.getElementById("topnav-playground")?.classList.add("active");
-  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html" || currentPage === "hspnet_paper.html" || currentPage === "release_v2_1.html") {
+  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html" || currentPage === "hspnet_paper.html" || currentPage === "release_v2_1.html" || currentPage === "ide_plugin_blog.html") {
     document.getElementById("topnav-blogs")?.classList.add("active");
   }
 
@@ -707,7 +707,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("nav-chat")?.classList.add("active");
     } else if (page === "playground.html") {
       document.getElementById("nav-playground")?.classList.add("active");
-    } else if (page === "blogs.html" || page === "harness_blog.html" || page === "hspnet_paper.html") {
+    } else if (page === "blogs.html" || page === "harness_blog.html" || page === "hspnet_paper.html" || page === "ide_plugin_blog.html") {
       document.getElementById("nav-blogs")?.classList.add("active");
     } else if (page === "release_v2_1.html") {
       document.getElementById("nav-release-v21")?.classList.add("active");

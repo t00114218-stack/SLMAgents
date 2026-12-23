@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://www.slmagents.ai/ide_plugin_blog.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Building a Pure-CPU Coding Agent for VS Code &amp; Antigravity: 15 Real Failures and How We Solved Them | SLMAgents</title>
+  <meta name="description" content="An honest engineering postmortem on building and shipping SLMAgents Coding Studio (v0.3.0) to the VS Code Marketplace: 15 real failures we hit running 0.8B–8B CPU models inside an IDE—and the deterministic verifiers, .venv runners, Node VM DOM critics, and context caches that fixed them.">
+  <link rel="stylesheet" href="style.css?v=64.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.slmagents.ai/ide_plugin_blog.html">
+  <meta property="og:title" content="Building a Pure-CPU Coding Agent for VS Code &amp; Antigravity: 15 Real Failures and How We Solved Them">
+  <meta property="og:description" content="Every real bug we hit shipping a 100% local CPU coding agent (Qwen3.5-0.8B to Qwen3-8B, SLMAgents-Text2SQL-R1-1.5B, SLMAgents-HSPNet) to the VS Code Marketplace—and how we fixed each one.">
+  <meta property="og:site_name" content="SLMAgents">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Building a Pure-CPU Coding Agent for VS Code &amp; Antigravity: 15 Real Failures and How We Solved Them">
+  <meta name="twitter:description" content="An engineering breakdown of 15 real failures we hit running 0.8B–8B CPU models inside VS Code—and the compiler, .venv, and DOM runtime verifiers that fixed them.">
+  <style>
+    .article-wrapper {
+      max-width: 860px;
+      margin: 0 auto 3.5rem auto;
+      padding: 0;
+      background: transparent;
+      border: none;
+      line-height: 1.75;
+      color: #3f3f46;
+      font-size: 0.96rem;
+    }
+    .article-wrapper h1 {
+      font-size: 2.25rem;
+      line-height: 1.16;
+      letter-spacing: -0.035em;
+      color: var(--text-primary);
+      margin: 0.5rem 0 0.75rem 0;
+      font-weight: 800;
+    }
+    .article-subtitle {
+      font-size: 1.05rem;
+      color: #52525b;
+      line-height: 1.65;
+      margin-bottom: 1.5rem;
+    }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      padding: 1.1rem 0;
+      border-top: 2px solid #09090b;
+      border-bottom: 1px solid #e2e8f0;
+      margin: 1.4rem 0 1.8rem 0;
+      font-family: var(--font-mono);
+    }
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+    .kpi-lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .article-wrapper h2 {
+      font-size: 1.38rem;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-top: 2.4rem;
+      margin-bottom: 0.75rem;
+      font-weight: 800;
+    }
+    .article-wrapper h3 {
+      font-size: 1.06rem;
+      color: var(--text-primary);
+      margin-top: 1.65rem;
+      margin-bottom: 0.45rem;
+      font-weight: 700;
+    }
+    .article-wrapper p {
+      margin-bottom: 1.05rem;
+    }
+    .article-wrapper pre {
+      background: #0a0e17;
+      color: #e2e8f0;
+      border: none;
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.62;
+      margin: 1.15rem 0;
+    }
+    .article-wrapper blockquote {
+      border-left: 3px solid #09090b;
+      background: #f8fafc;
+      padding: 0.9rem 1.2rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1.4rem 0;
+      color: var(--text-primary);
+      font-size: 0.96rem;
+    }
+    .issue-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 1.15rem 1.3rem;
+      margin: 1.15rem 0;
+      background: #ffffff;
+    }
+    .issue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+    }
+    .issue-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .issue-status {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .issue-title {
+      font-size: 1.04rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0.15rem 0 0.55rem 0;
+    }
+    .issue-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.45rem;
+      font-size: 0.9rem;
+    }
+    .issue-label-broken {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #b91c1c;
+      text-transform: uppercase;
+    }
+    .issue-label-cause {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #b45309;
+      text-transform: uppercase;
+    }
+    .issue-label-fix {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: #047857;
+      text-transform: uppercase;
+    }
+    .table-scroll {
+      overflow-x: auto;
+      margin: 1.35rem 0 1.75rem 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    .article-wrapper table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 720px;
+    }
+    .article-wrapper th {
+      background: #09090b;
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.75rem 0.8rem;
+      text-align: left;
+    }
+    .article-wrapper td {
+      padding: 0.68rem 0.8rem;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    @media (max-width: 768px) {
+      .kpi-strip { grid-template-columns: 1fr 1fr; }
+      .article-wrapper h1 { font-size: 1.75rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Engineering Header -->
+  <header class="site-top-header web-only-nav">
+    <div class="container nav-container">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Sidebar">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <a href="index.html" class="logo">
+          <div class="logo-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <span>SLMAgents</span>
+        </a>
+      </div>
+
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" id="topnav-home">Home</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
+          <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
+          <li>
+            <button type="button" onclick="openDownloadModal()" class="btn-nav-download">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download App
+            </button>
+          </li>
+          <li>
+            <a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank" class="btn-github-nav">
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/>
+              </svg>
+              GitHub
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-group">
+        <div class="sidebar-group-title">Documentation</div>
+        <ul class="sidebar-list" id="sidebar-active-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="article-wrapper">
+        <div class="eng-eyebrow">
+          <span class="eng-eyebrow-dot"></span>
+          <span>ENGINEERING POSTMORTEM · VS CODE &amp; ANTIGRAVITY CODING AGENT v0.3.0 · DECEMBER 2026</span>
+        </div>
+
+        <h1>Building a Pure-CPU Coding Agent for VS Code &amp; Antigravity: 15 Real Failures and How We Solved Them</h1>
+
+        <p class="article-subtitle">
+          What actually happens when you try to make <code>0.8B–8B</code> local CPU models build Python apps, manage <code>.venv</code> environments, design Web UIs, debug screenshots, and edit live workspaces inside VS Code like GitHub Copilot or Claude Code—with <strong>$0 cloud APIs</strong> and <strong>zero GPUs</strong>.
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.35rem;">
+          <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" class="btn btn-primary">Install from VS Code Marketplace (v0.3.0)</a>
+          <a href="/api/installers/download/vscode-vsix" class="btn btn-secondary">Download .vsix Bundle</a>
+          <a href="/api/installers/download/antigravity-plugin" class="btn btn-secondary">Download Antigravity Plugin (.zip)</a>
+          <a href="https://github.com/SLMAgentsLab/SLMAgents/tree/main/ide_extensions" target="_blank" class="btn btn-secondary">Inspect Extension Source</a>
+        </div>
+
+        <div class="kpi-strip">
+          <div>
+            <div class="kpi-val" style="color: var(--accent-emerald);">$0.00</div>
+            <div class="kpi-lbl">API Cost · 100% Local CPU</div>
+          </div>
+          <div>
+            <div class="kpi-val">652s &rarr; 18.5s</div>
+            <div class="kpi-lbl">Web UI Build + Verify Latency</div>
+          </div>
+          <div>
+            <div class="kpi-val">87s &rarr; 5.9s</div>
+            <div class="kpi-lbl">Follow-Up Context Q&amp;A (0 Edits)</div>
+          </div>
+          <div>
+            <div class="kpi-val">~25 ms</div>
+            <div class="kpi-lbl">Node VM DOM &amp; WCAG UI Critic</div>
+          </div>
+        </div>
+
+        <h2>01 / Why Building a Local CPU Coding Agent Is Harder Than a Demo</h2>
+        <p>
+          Wrapping a cloud API inside a VS Code sidebar takes an afternoon. Making a <strong>100% local, pure-CPU coding agent</strong> feel reliable inside a real developer's editor is a completely different problem.
+        </p>
+        <p>
+          Cloud coding extensions can lean on 200B+ parameter frontier models to paper over messy prompts, sprawling conversation histories, and missing runtime checks. On a standard laptop CPU, you do not have that luxury. You are running quantized models between <strong>0.8B and 8B parameters</strong>—specifically <code>Qwen3.5-0.8B</code>, <code>Qwen2.5-Coder-1.5B-Instruct</code>, <code>Qwen2.5-Coder-3B-Instruct</code>, <code>Qwen3-4B-Instruct-2507</code>, and <code>Qwen3-8B</code>, paired with domain specialists like <code>SLMAgents-Text2SQL-R1-1.5B</code> for SQL verification and <code>SLMAgents-HSPNet</code> (<code>slm-hspnet-sentence-pointer</code>) for zero-generation grounded retrieval.
+        </p>
+        <blockquote>
+          <strong>The core lesson from shipping <code>slmagents-coding-studio</code> (<code>v0.1.0</code> &rarr; <code>v0.3.0</code>):</strong> You cannot ask a 0.8B or 3B CPU model to self-assess whether its code runs, whether its CSS buttons are visible, or whether a user question requires rewriting four files. The harness around the model has to enforce those guarantees deterministically.
+        </blockquote>
+        <p>
+          While dogfooding our VS Code extension and native Google Antigravity IDE plugin across dozens of real app-building sessions, almost everything that could break did break at least once. Instead of hiding those rough edges, here is the honest list of <strong>15 real engineering failures we hit</strong>—and the exact architectural changes we built to fix every single one.
+        </p>
+
+        <h2>02 / Architecture of the v0.3.0 IDE Coding Engine</h2>
+        <p>
+          Before walking through the bugs, here is how a single prompt flows through the extension today:
+        </p>
+        <pre><code>Developer Prompt / Active Editor File / Selection / Pasted Traceback Screenshot
+   │
+   ▼
+[1] Context &amp; Typo Normalizer + 6-Turn Session Memory + RapidOCR Screenshot Parser
+   │
+   ▼
+[2] Deterministic IDE Router (&lt;35 ms CascadeRouter + Read-Only Q&amp;A Guard)
+   ├──► Read-Only Workspace Q&amp;A ──► Cached File Summary on Qwen3.5-0.8B (~5.9s, 0 file edits)
+   ├──► Direct File / Selection Edit ──► Restore Point + SEARCH/REPLACE + Unified Diff
+   ├──► Python / Full-Stack App ──► Isolated .venv + 35-Pkg Import Resolver + Port Manager
+   ├──► Standalone Web UI / /design ──► Single-Pass Synthesis (~18.5s, 0 external deps)
+   └──► Specialist Verification ──► SLMAgents-Text2SQL-R1-1.5B (EXPLAIN) &amp; SLMAgents-HSPNet
+   │
+   ▼
+[3] Closed-Loop Self-Correction (Monotonic Quality Scoring — Never Regresses Working Code)
+   ├──► Python 5-Gate Verifier: AST &rarr; .venv Import &rarr; Unittest &rarr; Live HTTP/CLI Smoke Probe
+   └──► Headless Node VM UI Critic (~25 ms): JS Syntax &rarr; DOM IDs &rarr; Click Sim &rarr; WCAG Score (0–100)</code></pre>
+
+        <h2>03 / Category A: Routing, Context &amp; Multi-Project Accuracy Failures</h2>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 01 · Context &amp; Intent Routing</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">Asking a simple yes/no question ("is this a python based app?") triggered an 11-step, 87-second rewrite of 4 project files</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> While inspecting an active Python + Web project in <code>Agent</code> mode, asking <em>"is this a python based app?"</em> routed into <code>AgenticSoftwareArchitect</code>, spun up <code>Qwen3-4B-Instruct-2507</code> for 87 seconds, and tried to edit <code>engine.py</code>, <code>server.py</code>, <code>index.html</code>, and <code>app.js</code> to add an <code>is_python_based</code> API endpoint! Similarly, a small typo like <em>"how to run iit"</em> took 299 seconds and lectured about the Indian Institutes of Technology.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Whenever an active project existed in the session, <code>Agent</code> mode greedily assumed non-slash prompts mentioning app keywords were code-change requests unless they started with a narrow whitelist of words.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Built a two-layer guard in <code>mcp_server.py</code> and <code>agentic_architect.py</code>: (1) an interrogative/inspection detector (<code>is</code>, <code>are</code>, <code>does</code>, <code>what</code>, <code>why</code>, <code>how</code>, <code>where</code>, <code>explain</code> without mutation verbs) that answers directly from cached workspace file metadata on <code>Qwen3.5-0.8B</code> in <strong>2 steps (~5.9 seconds) with zero file edits</strong>; and (2) fuzzy typo normalization so <em>"how to run iit"</em> immediately returns exact <code>.venv</code> terminal commands for the active project in <code>&lt;50 ms</code>.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 02 · Multi-Project Disambiguation</span>
+            <span class="issue-status">Resolved in v0.2.8</span>
+          </div>
+          <div class="issue-title">Sibling project folder nesting (<code>calculator_app/loan_calculator_app</code>) and subset-token hijack</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> If a user built <code>calculator_app</code> first and then asked <em>"build a loan calculator app"</em>, the new project was created <em>inside</em> <code>calculator_app/loan_calculator_app</code>. Worse, saying <em>"run the loan calculator app"</em> kept launching the old regular calculator!</div>
+            <div><span class="issue-label-cause">Root Cause:</span> <code>_resolve_project_dir_preview</code> joined the new slug onto <code>workspaceFolders[0]</code> even when that folder was already a generated app inside <code>SLMAgents_Projects</code>. Then <code>resolve_active_project_for_query</code> gave <code>calculator_app</code> a <code>+25</code> active-workspace bonus, scoring <code>55</code> over <code>loan_calculator_app</code>'s <code>50</code>.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Updated workspace resolution to allocate sibling directories cleanly under <code>~/Documents/SLMAgents_Projects/&lt;project_slug&gt;</code>, boosted distinctive multi-token overlap weighting (<code>overlap * 24</code> vs <code>+16</code> explicit bonus &rarr; <code>106 &gt; 74</code>), and auto-switched the VS Code Live Preview panel whenever the active session project changed.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 03 · Prompt Hygiene</span>
+            <span class="issue-status">Resolved</span>
+          </div>
+          <div class="issue-title">Follow-up app prompts unexpectedly returned a 12-slide presentation deck ("Attached_Document")</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> On multi-turn coding sessions, typing follow-ups with words like <em>"explain details"</em> or <em>"review this"</em> occasionally returned a 12-slide presentation report instead of code.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> <code>state_machine.py</code> merged the assistant's own previous Markdown reply into <code>fallback_doc</code>, tricking the document intelligence pipeline into thinking the user had uploaded a document, while slide-export formatting instructions lived unconditionally inside <code>CORE_SYSTEM_PROMPT</code>.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Strictly separated <code>real_attached_doc</code> from assistant history, gated slide/CV prompt add-ons behind explicit export intent, and trimmed core prompt overhead so 2-vCPU <code>lite</code> windows preserve 6 full turns of coding context.</div>
+          </div>
+        </div>
+
+        <h2>04 / Category B: Python Lifecycle, <code>.venv</code> Dependencies, Server Ports &amp; Debugging</h2>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 04 · Python Execution &amp; .venv</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">Generated Python apps had no virtual environment, failed on third-party imports, and couldn't be launched from chat</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> Early versions generated <code>.py</code> files without creating a <code>.venv</code>, crashed on imports whose PyPI names differed from module names (<code>import yaml</code>, <code>import bs4</code>, <code>import PIL</code>, <code>import cv2</code>), or hung indefinitely when generated CLI apps called top-level <code>input()</code>.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Syntax checking (<code>ast.parse</code>) alone cannot verify environment isolation, third-party wheel installation, or non-interactive execution safety.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Built <code>python_env_runner.py</code> and the 5-Gate <code>python_self_corrector.py</code> loop: every Python project automatically provisions <code>&lt;project_dir&gt;/.venv</code>, maps 35+ non-stdlib AST imports to exact PyPI packages (<code>yaml &rarr; pyyaml</code>, <code>sklearn &rarr; scikit-learn</code>, <code>dotenv &rarr; python-dotenv</code>), blocks unguarded top-level <code>input()</code>, runs <code>unittest</code> + a live subprocess smoke probe with <code>stdin=DEVNULL</code>, and feeds X-ray tracebacks (<code>&plusmn;8</code> lines around the failing frame) back to the SLM with monotonic scoring so a repair pass can never degrade passing tests.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 05 · Process &amp; Port Lifecycle</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">Clicking Stop killed the MCP engine ("code: null"), and restarting web apps crashed with <code>Errno 48: Address already in use</code></div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> If a user clicked the red <strong>Stop</strong> button mid-generation and then typed <em>"kill this and start the app.. http://127.0.0.1:50184"</em>, the chat threw <code>SLMAgents local engine stopped (code: null)</code>, while the terminal crashed with <code>OSError: [Errno 48] Address already in use</code>.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Two bugs interacted: (1) in <code>extension.js</code>, the asynchronous <code>close</code> event from the killed <code>mcpProc</code> fired <em>after</em> the replacement process spawned and nulled out the new handle; (2) generated Python HTTP servers bound fixed ports without <code>allow_reuse_address = True</code> and without cleaning up prior listeners.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Bound <code>close</code>/<code>exit</code> listeners to each specific child reference (<code>if (mcpProc === child) mcpProc = null</code>) with automatic transparent retry on stopped-engine errors, enabled <code>SO_REUSEADDR</code> + dynamic free-port probing in <code>python_env_runner.py</code>, and added natural-language server lifecycle handling (<em>"kill port 50184 and restart"</em>) that terminates stale PIDs cleanly and hot-reloads the Live Preview URL.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 06 · Visual Traceback Debugging</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">Pasting an error screenshot into chat didn't locate or patch the crashing line</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> Developers frequently paste a screenshot of a terminal traceback or browser error and say <em>"fix this"</em>. Without a cloud vision-LLM API, pure-text SLMs couldn't see the image contents.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Image attachments were saved to disk by the webview, but the coding router didn't run local OCR extraction before dispatching to the file healer.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Wired offline CPU <code>RapidOCR</code> (<code>rapidocr_onnxruntime</code>) directly into the IDE attachment pipeline: pasted screenshots are transcribed locally on CPU, parsed for <code>File "...", line N</code> stack frames or port errors, and routed straight into surgical file repair with unified <code>+added / -removed</code> diffs.</div>
+          </div>
+        </div>
+
+        <h2>05 / Category C: Web UI Verification, Visual Design &amp; Pure-CPU Speed</h2>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 07 · CPU Latency (35&times; Speedup)</span>
+            <span class="issue-status">Resolved</span>
+          </div>
+          <div class="issue-title">Simple Web UI builds took 652.8 seconds (3.3 tok/s) because they scaffolded a 9-file Python/Flask backend</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> Asking for a client-side HTML/JS calculator or dashboard triggered a 3-phase, 9-file Python server + test generation loop whose 1,900-token repair prompts bogged down 2-vCPU decode and failed on missing <code>flask</code>.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Frontend-only prompts were not separated from full-stack backend prompts prior to architectural planning.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Created <code>build_fast_web_ui_app</code> (~140-token compact design-system prompt) for pure client apps and <code>build_fast_fullstack_python_web_app</code> (zero-dependency stdlib <code>ThreadingHTTPServer</code> + <code>engine.py</code> + <code>index.html</code>) for full-stack apps—cutting Web UI build + verification time from <strong>652.8s down to 18.5s</strong>.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 08 · Runtime DOM &amp; CSS Verification</span>
+            <span class="issue-status">Resolved in v0.2.7–v0.3.0</span>
+          </div>
+          <div class="issue-title">Generated Web UIs passed <code>node --check</code> with invisible white buttons, dead <code>onclick</code> handlers, and <code>div.value</code> bugs</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> A generated app could have 100% valid JavaScript syntax yet render invisible white-on-white buttons (truncated CSS variable <code>background: var(--btn-)</code>), throw <code>ReferenceError</code> on every button click because functions were trapped inside <code>DOMContentLoaded</code> closures, or write <code>displayDiv.value = result</code> on a <code>&lt;div&gt;</code> that only updates via <code>textContent</code>.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Static syntax linters never execute the DOM, never resolve CSS custom properties, and never click buttons. Even our JS comment stripper initially tripped over regex literals like <code>str.replace(/"/g, '')</code>!</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Built <code>ui_design_critic.py</code>—a <strong>~25 ms Headless Node <code>vm</code> UI &amp; Design Critic</strong> that runs on pure CPU without needing Chrome/Playwright binaries. It checks undefined <code>var(--...)</code> CSS tokens, computes WCAG foreground/background luminance contrast (<code>&ge; 3.5:1</code>) and a <code>0–100</code> visual layout score, auto-hoists closure-trapped <code>onclick</code> handlers to <code>window.*</code>, populates inputs, simulates real clicks, and rejects domain mismatches (such as generating a <code>0–9</code> keypad when the user asked for a Loan/EMI Amortization Calculator).</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 09 · Pure-CPU GGUF Runtime</span>
+            <span class="issue-status">Resolved in v0.2.5</span>
+          </div>
+          <div class="issue-title">Hybrid CPU E-core thread spill and <code>ggml_metal_init</code> startup stalls degraded token throughput</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> On Apple Silicon and hybrid multi-core laptops, GGUF initialization stalled probing GPU backends and suffered jittery decode throughput when worker threads spilled onto efficiency cores.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Default thread counts included efficiency cores, causing synchronization barrier stalls on every autoregressive token step.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Explicitly pinned <code>llama_model_params.devices</code> to pure CPU in <code>gguf_cpu.py</code> and matched thread count strictly to physical performance cores, reaching <strong>70–75 tok/s</strong> on <code>Qwen3.5-0.8B</code> (Q8_0) and <strong>24.6 tok/s</strong> with GBNF grammar constraints on 3B–4B coders.</div>
+          </div>
+        </div>
+
+        <h2>06 / Category D: IDE UX, Model Switching, Restore Points &amp; Marketplace Packaging</h2>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 10 · Single-Chat Copilot-Style UX</span>
+            <span class="issue-status">Resolved in v0.2.6–v0.2.8</span>
+          </div>
+          <div class="issue-title">Multi-box forms, lost sessions on tab switch, forced auto-scroll hijack, and tiny 10px fonts</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> Our first prototype had separate form fields instead of a single chat box, wiped conversation state whenever you clicked VS Code's Explorer tab, snapped scroll position to the bottom every second during token prefill (making it impossible to scroll up and read code), and used hard-to-read <code>10px</code> fonts.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Missing <code>retainContextWhenHidden: true</code>, ephemeral webview state, unconditional <code>thread.scrollTop = thread.scrollHeight</code> on 1 Hz heartbeat events, and cramped CSS defaults.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Redesigned <code>webview.html</code> into a clean single-input coding agent with <strong>Agent / Plan / Ask</strong> modes, drag-and-drop &amp; copy-paste file chips, queued prompt submission while a turn is running, disk-persisted sessions (<code>~/.slm_harness/ide_sessions.json</code>), smart sticky-bottom scrolling that disengages the instant you scroll up (showing a <code>&darr; Latest</code> pill), and readable <code>13.8px</code> typography with GitHub Copilot-style expandable <code>+added / -removed</code> file diff cards.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 11 · Instant Model Switching &amp; RAM Guards</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">Switching from <code>SLM Orchestrator</code> to a specific CPU model stalled or failed on 8 GB RAM machines</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> Changing the model dropdown while <code>stdio-mcp</code> was busy didn't stick, and selecting <code>Qwen3-8B</code> on a memory-constrained laptop threw <code>Could not download 'qwen3-8b-gguf' (check internet connection or available RAM headroom)</code> repeatedly on every turn.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Model selection waited on a round-trip through the single-threaded stdio RPC pipe, and failed 8B RAM watermark checks did not automatically fall back or explain exact model names cleanly.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Made model-dropdown switching instant (<code>&lt;1 ms</code> local state commit in <code>extension.js</code> forwarded on every request), exposed exact open-weights names (<code>Qwen3.5-0.8B</code>, <code>Qwen2.5-Coder-1.5B-Instruct</code>, <code>Qwen2.5-Coder-3B-Instruct</code>, <code>Qwen3-4B-Instruct-2507</code>, <code>Qwen3-8B</code>, <code>SLMAgents-Text2SQL-R1-1.5B</code>, <code>SLMAgents-HSPNet</code>), added custom Hugging Face <code>.gguf</code> URL import, and added graceful RAM-headroom fallback so low-memory laptops automatically drop down to <code>Qwen2.5-Coder-3B-Instruct</code> or <code>Qwen2.5-Coder-1.5B-Instruct</code> instead of dead-ending.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issue 12 · Non-Blocking Code Restore Points</span>
+            <span class="issue-status">Resolved in v0.2.8</span>
+          </div>
+          <div class="issue-title">Code Restore Points vanished when Live App Preview held editor focus or while a turn was streaming</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> When an edit went wrong and the user wanted to roll back, clicking <strong>Restore</strong> while the Live Preview webview tab was focused showed zero checkpoints—or hung waiting for the current generation to finish.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Focusing a <code>WebviewPanel</code> sets <code>vscode.window.activeTextEditor</code> to <code>undefined</code>, and listing checkpoints routed through the busy single-threaded Python MCP pipe.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Added automatic pre-edit snapshots before every file mutation, surfaced an inline <strong>Checkpoint saved · Restore · History (N)</strong> bar on every agent response plus a top-bar <strong>Restore</strong> badge, and implemented direct <code>&lt;1 ms</code> Node.js disk lookup (<code>readRestorePointsFromDisk</code>) in <code>extension.js</code> so rollback works instantaneously even mid-stream.</div>
+          </div>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-header">
+            <span class="issue-badge">Issues 13–15 · Specialist Grounding, Zero-Config Bootstrap &amp; Marketplace Publishing</span>
+            <span class="issue-status">Resolved in v0.3.0</span>
+          </div>
+          <div class="issue-title">SQLite inline FK grounding, first-run Marketplace engine bootstrap, and Safari cross-site upload auth</div>
+          <div class="issue-grid">
+            <div><span class="issue-label-broken">What Broke:</span> (13) Inline SQLite <code>REFERENCES parent(id)</code> columns were missed during <code>SLMAgents-Text2SQL-R1-1.5B</code> schema linking; (14) external users installing from the VS Code Marketplace did not have a local clone of the <code>SLMAgents</code> Python repository; and (15) uploading the <code>.vsix</code> in Safari threw Azure DevOps error <code>TF400813: The user 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' is not authorized</code> + case-normalized <code>extension/readme.md</code> / <code>extension/LICENSE.txt</code> zip entries.</div>
+            <div><span class="issue-label-cause">Root Cause:</span> Table-only FK regexes; assuming developer-mode workspace paths; Safari ITP stripping cross-domain <code>FedAuth</code> cookies on <code>marketplace.visualstudio.com</code>; and strict case-sensitive VSIX validator checks.</div>
+            <div><span class="issue-label-fix">How We Solved It:</span> Extended DDL FK parsing + fail-closed <code>EXPLAIN QUERY PLAN</code> dry-runs and <code>SLMAgents-HSPNet</code> sentence-ID bounds guards; added automatic first-run engine + <code>~/.slm_harness/ide_venv</code> bootstrap directly inside <code>extension.js</code> (plus GitHub-authenticated 1-click Issue Reporting inside the IDE); packaged with official <code>@vscode/vsce</code>; and wired real-time download/install telemetry across the VS Code Marketplace Gallery API, SQLite WAL, and Server-Sent Events on <code>slmagents.ai</code>.</div>
+          </div>
+        </div>
+
+        <h2>07 / Before vs. After Engineering Summary</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Workflow / Failure Mode</th>
+                <th>Early Prototype (v0.1–v0.2.4)</th>
+                <th>SLMAgents Coding Studio (v0.3.0)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Client-Side Web UI Build + Verify</strong></td>
+                <td><code>652.8 s</code> (9-file Python/Flask scaffold, crashed on missing Flask)</td>
+                <td><strong><code>18.5 s</code></strong> single-pass synthesis + ~25 ms Node VM DOM &amp; WCAG critic</td>
+              </tr>
+              <tr>
+                <td><strong>Read-Only Question in Agent Mode</strong><br>(<em>"is this a python based app?"</em>)</td>
+                <td><code>87.0 s</code> (11 steps, rewrote 4 project files on <code>Qwen3-4B-Instruct-2507</code>)</td>
+                <td><strong><code>5.9 s</code></strong> (2 steps, cached session Q&amp;A on <code>Qwen3.5-0.8B</code>, <strong>0 file edits</strong>)</td>
+              </tr>
+              <tr>
+                <td><strong>Python App &amp; Dependency Lifecycle</strong></td>
+                <td>Raw <code>.py</code> files, no <code>.venv</code>, crashed on <code>yaml</code>/<code>PIL</code>/<code>Errno 48</code></td>
+                <td>Auto <code>.venv</code> + 35-pkg import resolver + 5-gate self-corrector + port manager</td>
+              </tr>
+              <tr>
+                <td><strong>Invisible CSS / Dead Click Handlers</strong></td>
+                <td>Passed <code>node --check</code> while broken in browser</td>
+                <td>Caught &amp; auto-healed in <code>~25 ms</code> via Node <code>vm</code> click simulation &amp; <code>0–100</code> UI score</td>
+              </tr>
+              <tr>
+                <td><strong>Rollback &amp; Session Safety</strong></td>
+                <td>Lost chat on tab switch; Restore blocked during streaming</td>
+                <td>Persistent disk sessions + <code>&lt;1 ms</code> Node-direct Code Restore Points</td>
+              </tr>
+              <tr>
+                <td><strong>Cloud / GPU Requirement</strong></td>
+                <td>$0 · Pure CPU</td>
+                <td><strong>$0 · Pure CPU</strong> (<code>0.8B–8B</code> GGUF &amp; INT8 ONNX, 100% offline-capable)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>08 / Try It Today in VS Code or Google Antigravity</h2>
+        <p>
+          <code>SLMAgents — Pure-CPU Coding Agent &amp; Test Verifier</code> (<code>v0.3.0</code>) is MIT-licensed and live today on the Microsoft Visual Studio Code Marketplace, GitHub Releases, and <code>slmagents.ai</code>:
+        </p>
+        <pre><code># Option 1: Install directly in VS Code Quick Open (Cmd+P / Ctrl+P)
+ext install slmagents.slmagents-coding-studio
+
+# Option 2: Install from packaged .vsix in VS Code or Antigravity IDE
+code --install-extension slmagents-coding-studio-0.3.0.vsix
+
+# Option 3: Expose the 10-Plane CPU Harness directly as an MCP Server
+./slm mcp-serve</code></pre>
+
+        <div style="margin-top: 2rem; padding-top: 1.35rem; border-top: 1px solid var(--border); display: flex; gap: 10px; flex-wrap: wrap;">
+          <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" class="btn btn-primary">View on VS Code Marketplace</a>
+          <button onclick="openDownloadModal()" class="btn btn-secondary">Download IDE Plugins &amp; OS Installers</button>
+          <a href="blogs.html" class="btn btn-secondary">Back to All Engineering Blogs</a>
+          <a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank" class="btn btn-secondary">Star or File Issues on GitHub</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=103.0"></script>
+</body>
+</html>

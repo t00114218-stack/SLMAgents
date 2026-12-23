@@ -1531,7 +1531,40 @@ print(answer)</code></pre>
             </p>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 3rem; margin-bottom: 3rem;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2.5rem; margin-bottom: 3rem;">
+            <!-- Paper 0: IDE Coding Agent v0.3.0 Postmortem -->
+            <article style="border-top: 2px solid #09090b; padding-top: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+                  <span style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--accent-emerald); letter-spacing: 0.05em;">IDE ENGINEERING · DEC 2026</span>
+                  <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">11 min read</span>
+                </div>
+                <h3 style="font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; margin-bottom: 0.6rem;">
+                  <a href="ide_plugin_blog.html" style="color: var(--text-primary); text-decoration: none;">Building a Pure-CPU Coding Agent for VS Code &amp; Antigravity: 15 Real Failures and How We Solved Them</a>
+                </h3>
+                <p style="font-size: 0.88rem; color: #52525b; line-height: 1.65; margin-bottom: 1.25rem;">
+                  Every real failure we hit bringing 0.8B–8B local CPU coders to the VS Code Marketplace—and how automated <code>.venv</code> self-correction, a <code>~25ms</code> Node VM DOM/WCAG UI Critic, RapidOCR traceback debugging, and cached context Q&amp;A solved them.
+                </p>
+              </div>
+              <div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9; margin-bottom: 1.1rem; font-family: var(--font-mono);">
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--accent-emerald);">18.5 s</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Web UI Build (35&times;)</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">5.9 s</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Cached Context Q&amp;A</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary);">~25 ms</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Node VM UI Critic</div>
+                  </div>
+                </div>
+                <a href="ide_plugin_blog.html" class="agent-docs-link" style="font-size: 0.86rem;">Read IDE Agent Postmortem &rarr;</a>
+              </div>
+            </article>
+
             <!-- Paper 1: 10-Plane Harness -->
             <article style="border-top: 2px solid #09090b; padding-top: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;">
               <div>
