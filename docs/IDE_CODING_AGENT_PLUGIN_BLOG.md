@@ -1,143 +1,152 @@
-# Building a Pure-CPU Coding Agent for VS Code & Antigravity: 15 Real Failures and How We Solved Them
+# How I Built a Pure-CPU Coding Agent for VS Code from Scratch: My Thought Process, the Plan, and Every Bug That Broke
 
-*What actually happens when you try to make `0.8B–8B` local CPU models build Python apps, manage `.venv` environments, design Web UIs, debug screenshots, and edit live workspaces inside VS Code like GitHub Copilot or Claude Code—with **$0 cloud APIs** and **zero GPUs**.*
+*Notes from trying to make 0.8B–8B local CPU models feel like GitHub Copilot or Claude Code inside an IDE—without a GPU and without paying a cent in API tokens.*
 
-- **VS Code Marketplace (`v0.3.0`):** https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio
-- **Live Portal & Downloads:** https://www.slmagents.ai/ide_plugin_blog.html
-- **Open-Source Repository (MIT):** https://github.com/SLMAgentsLab/SLMAgents
+**By Suryaprakash C V** · Creator of SLMAgents · December 2026
 
 ---
 
-## 1. Why Building a Local CPU Coding Agent Is Harder Than a Demo
+I wanted a coding agent inside VS Code and Antigravity that works the way I actually code every day. One single chat box on the side where I can say *"build me a Python loan calculator app"*, *"fix this traceback"*, or *"clean up the UI design"*—and it creates the files, sets up the Python virtual environment, runs the tests, fixes its own mistakes, and opens a live preview.
 
-Wrapping a cloud LLM API inside a VS Code sidebar takes an afternoon. Making a **100% local, pure-CPU coding agent** dependable inside a developer's everyday editor is a completely different engineering problem.
+The catch was our one non-negotiable rule at SLMAgents: **it had to run 100% locally on an ordinary laptop CPU.** No cloud API keys. No GPU requirement. Just quantized local models between `0.8B` and `8B` parameters (`Qwen3.5-0.8B`, `Qwen2.5-Coder-1.5B-Instruct`, `Qwen2.5-Coder-3B-Instruct`, `Qwen3-4B-Instruct-2507`, `Qwen3-8B`) alongside our own specialist models (`SLMAgents-Text2SQL-R1-1.5B` for SQL and `SLMAgents-HSPNet` / `slm-hspnet-sentence-pointer` for zero-hallucination doc lookups).
 
-Cloud coding extensions lean on 200B+ frontier models to absorb messy prompts, sprawling conversation histories, and missing runtime checks. On a standard laptop CPU, you do not have that cushion. You are running quantized models between **0.8B and 8B parameters**—specifically `Qwen3.5-0.8B`, `Qwen2.5-Coder-1.5B-Instruct`, `Qwen2.5-Coder-3B-Instruct`, `Qwen3-4B-Instruct-2507`, and `Qwen3-8B`, paired with domain specialists like `SLMAgents-Text2SQL-R1-1.5B` for SQL verification and `SLMAgents-HSPNet` (`slm-hspnet-sentence-pointer`) for zero-generation grounded retrieval.
+If you have ever tried hooking a 1.5B or 3B local model up to an open-ended coding agent loop, you probably already know what happens: it takes four minutes to read the prompt, edits the wrong file, breaks working code while trying to fix a typo, and proudly says *"All done!"*
 
-> **The core lesson from shipping `slmagents-coding-studio` (`v0.1.0` → `v0.3.0`):** You cannot trust a `0.8B` or `3B` CPU model to self-assess whether its code runs, whether its CSS buttons are visible, or whether a follow-up question requires rewriting four files. The harness around the model has to enforce those guarantees deterministically.
-
-While dogfooding our VS Code extension and Google Antigravity IDE plugin across real app-building sessions, almost everything that could break did break at least once. Here is the candid list of **15 real failures we hit**—and the exact engineering fixes behind `v0.3.0`.
+So before writing the engine, I stepped back and wrote down my thought process and a concrete plan from scratch. Here is how I thought about the problem, what the plan looked like, and the very real mess of bugs we had to solve once we actually used it day in and day out.
 
 ---
 
-## 2. Architecture of the `v0.3.0` IDE Coding Engine
+## Part 1: My Thought Process Before Writing Code
+
+When you look at how cloud coding agents like Claude Code or GitHub Copilot Agent are built, they rely on one big luxury: a gigantic frontier model in a data center. Because the model is huge, you can stuff 15,000 tokens of system instructions, 20 tool definitions, directory trees, and chat history into every turn, and let the model figure out what tool to call next in a `while` loop.
+
+Sitting down with a notebook and timing local CPU runs, three things became obvious right away:
+
+1. **Reading huge prompts is what makes CPUs feel slow, not writing code.** On a normal laptop CPU, generating tokens runs at a very usable `25–75 tokens/sec`. What kills you is *prefill*—making the CPU chew through a 10,000-token system prompt on every single tool step. Five tool calls in a loop means waiting five minutes before anything useful happens.
+2. **Small models write great code when you give them one small, clear job—and terrible code when you dump noise on them.** Hand `Qwen2.5-Coder-3B-Instruct` a focused 250-token prompt saying *"write a function with this signature that passes this check"*, and it nails it almost every time. Hand it six full files and fifteen JSON tool schemas, and it gets distracted, forgets variable names, or cuts off a closing brace.
+3. **You can never trust a small model to grade its own homework.** A `0.8B` or `3B` model does not know when a task is too big for it. It doesn't know that a button it styled is white text on a white background, or that `import yaml` requires `pip install pyyaml`.
+
+> That led to one simple rule that shaped everything else: **never waste CPU tokens asking a small neural model to decide or check something that normal deterministic code can verify in 25 milliseconds.**
+
+---
+
+## Part 2: The 6-Step Plan I Drew Up to Build It from Scratch
+
+Instead of one big "let the LLM do everything" loop, I broke the coding agent down into six practical pieces where deterministic code does the heavy lifting around the small models:
+
+### Step 1 — Put an instant router in front (`<35 ms`)
+Before waking up any coder model, figure out what the user is actually asking for. Give the IDE three clear modes—**Ask** (just read and explain), **Plan** (sketch out the architecture and file changes before touching disk), and **Agent** (write, test, and run code). Add an **Orchestrator** option that automatically sends quick questions to `Qwen3.5-0.8B`, heavy code edits to `Qwen2.5-Coder-3B-Instruct` or `Qwen3-4B-Instruct-2507`, SQL queries to `SLMAgents-Text2SQL-R1-1.5B`, and doc questions to `SLMAgents-HSPNet`—while still letting the user pick a single CPU model or paste any Hugging Face `.gguf` link if they prefer.
+
+### Step 2 — Keep a tiny, clean working memory instead of dumping whole files
+Parse workspace files with an AST parser first and only feed the model a compact skeleton: imports, class and function names, HTML element IDs, and the exact lines selected in the editor—paired with a rolling 6-turn note tracking the active project folder, touched files, and last error. That keeps prompts tiny and fast on CPU while preserving conversation context.
+
+### Step 3 — Treat small file edits differently from new app builds (and save Restore Points)
+Changing ten lines in an existing file should apply a surgical `SEARCH/REPLACE` patch, not regenerate the whole project. Building a new app should pick the lightest architecture that fits (a single HTML/JS page for pure UI tools, a clean Python `.venv` project for scripts, or a lightweight stdlib Python + Web UI pair for full-stack apps). And before touching *any* file on disk, save an automatic Restore Point so the user can undo with one click.
+
+### Step 4 — Build a closed-loop Python runner that creates `.venv` and fixes its own crashes
+Don't stop when the model finishes printing Python code. Automatically create a local `.venv`, install needed packages, check syntax, check imports, run unit tests, and do a real smoke run of the app. If it crashes, pull out just the `±8` lines around the failing line in the traceback and give the model up to 3 focused repair tries. Most importantly: **score every retry** (`syntax OK -> imports OK -> how many tests passed`) and throw away any retry that makes the score worse.
+
+### Step 5 — Verify Web UIs by actually simulating clicks and checking CSS, not just syntax
+A webpage can have valid JavaScript syntax and still be completely broken or ugly. Build a tiny ~25 ms Node sandbox that loads the generated HTML/CSS, checks that all CSS variables exist and text has readable contrast, clicks the buttons, fills sample inputs, and checks that the output on screen actually updates.
+
+### Step 6 — Keep the VS Code UI feeling alive and non-blocking
+Give developers one clean chat box like Copilot or Claude Code: paste or attach files and screenshots, queue up your next message while a task is still running, see a collapsible live Thought Process and `+added / -removed` file diffs, and keep UI controls (scrolling, model switching, session history, Restore Points) instant even when the CPU is busy generating tokens.
+
+On paper, that flow looked clean and simple:
 
 ```text
-Developer Prompt / Active Editor File / Selection / Pasted Traceback Screenshot
-   │
-   ▼
-[1] Context & Typo Normalizer + 6-Turn Session Memory + RapidOCR Screenshot Parser
-   │
-   ▼
-[2] Deterministic IDE Router (<35 ms CascadeRouter + Read-Only Q&A Guard)
-   ├──► Read-Only Workspace Q&A ──► Cached File Summary on Qwen3.5-0.8B (~5.9s, 0 file edits)
-   ├──► Direct File / Selection Edit ──► Restore Point + SEARCH/REPLACE + Unified Diff
-   ├──► Python / Full-Stack App ──► Isolated .venv + 35-Pkg Import Resolver + Port Manager
-   ├──► Standalone Web UI / /design ──► Single-Pass Synthesis (~18.5s, 0 external deps)
-   └──► Specialist Verification ──► SLMAgents-Text2SQL-R1-1.5B (EXPLAIN) & SLMAgents-HSPNet
-   │
-   ▼
-[3] Closed-Loop Self-Correction (Monotonic Quality Scoring — Never Regresses Working Code)
-   ├──► Python 5-Gate Verifier: AST -> .venv Import -> Unittest -> Live HTTP/CLI Smoke Probe
-   └──► Headless Node VM UI Critic (~25 ms): JS Syntax -> DOM IDs -> Click Sim -> WCAG Score (0–100)
+User Prompt / Active File / Pasted Error Screenshot
+  │
+  ├──► [Fast Pre-Check <35 ms] ──► Question only? Answer from cached context (Qwen3.5-0.8B, 0 edits)
+  │
+  ├──► [Save Restore Point] ─────► Surgical file patch OR right-sized new project (.venv / Web UI)
+  │
+  ├──► [Run Real Verifiers] ─────► Python 5-Gate .venv runner + ~25 ms Node DOM/CSS click simulator
+  │
+  └──► [Self-Correct if Broken] ─► Grab ±8 lines around crash -> retry up to 3x (never regress tests)
+                                    │
+                                    ▼
+                        Show +added/-removed Diffs + Live App Preview
 ```
 
 ---
 
-## 3. Category A: Routing, Context & Multi-Project Accuracy Failures
+## Part 3: That Was the Plan. Here Is What Actually Broke (and How We Solved It)
 
-### Issue 1: Asking *"is this a python based app?"* triggered an 11-step, 87-second rewrite of 4 project files
-- **What Broke:** While inspecting an active Python + Web project in `Agent` mode, asking a simple yes/no question (`"is this a python based app?"`) routed into `AgenticSoftwareArchitect`, ran `Qwen3-4B-Instruct-2507` for 87 seconds, and started editing `engine.py`, `server.py`, `index.html`, and `app.js` to add an `is_python_based` API action. Similarly, a typo like `"how to run iit"` took 299 seconds and explained the Indian Institutes of Technology.
-- **Root Cause:** Whenever an active project existed in the session, `Agent` mode treated non-slash prompts mentioning app terms as code-modification requests unless they matched a narrow prefix list.
-- **How We Solved It:** Added an interrogative/read-only inspection guard (`is`, `are`, `does`, `what`, `why`, `how`, `where`, `explain` without code-mutation verbs) that answers directly from cached workspace file metadata on `Qwen3.5-0.8B` in **2 steps (~5.9s) with 0 file edits**, plus fuzzy typo normalization so `"how to run iit"` returns exact `.venv` run commands for the active project in `<50 ms`.
+Plans are great until you open VS Code and start throwing real, messy prompts at your own plugin for hours. Almost immediately, edge cases I hadn't thought of started popping up. Every single issue below happened to us during real testing—here is what went wrong and how we fixed each one.
 
-### Issue 2: Sibling project folder nesting (`calculator_app/loan_calculator_app`) & subset-token hijack
-- **What Broke:** Building `"a loan calculator app"` right after `calculator_app` nested the new folder inside `calculator_app/loan_calculator_app`. Saying `"run the loan calculator app"` kept launching the old regular calculator.
-- **Root Cause:** `_resolve_project_dir_preview` appended the new slug onto `workspaceFolders[0]` even when that directory was already a generated app inside `SLMAgents_Projects`, and `calculator_app` outscored `loan_calculator_app` (`55 > 50`) due to a `+25` active-folder bonus.
-- **How We Solved It:** Allocated sibling folders cleanly under `~/Documents/SLMAgents_Projects/<project_slug>`, increased distinctive multi-token overlap weight (`overlap * 24` vs `+16` explicit bonus → `106 > 74`), and auto-switched the VS Code Live Preview panel when the active session project changed.
+### 1. Asking *"is this a python based app?"* caused an 87-second rewrite of 4 files
+- **What went wrong:** I had just built a Python + Web app in `Agent` mode, and I casually asked in chat: *"is this a python based app?"* Because an active project was open in the session, the router assumed I wanted to modify the app. It woke up `Qwen3-4B-Instruct-2507`, ran for 11 steps (87 seconds!), and started editing `engine.py`, `server.py`, `index.html`, and `app.js` to add an `is_python_based` API endpoint! Even funnier, when I made a typo and asked *"how to run iit"*, it spent nearly five minutes explaining how to apply to the Indian Institutes of Technology.
+- **How we solved it:** We put a read-only question guard right at the front of `Agent` mode. If a prompt is asking a question (`is`, `are`, `does`, `what`, `why`, `how`, `where`) without asking to change or build anything, it skips the code architect completely and answers from the cached file list on `Qwen3.5-0.8B` in **2 steps (~5.9 seconds) with zero file edits**. And fuzzy typo cleanup now catches *"how to run iit"* in under 50 ms and prints the exact `.venv` command for your current project.
 
-### Issue 3: Follow-up app prompts unexpectedly returned a 12-slide presentation deck (`Attached_Document`)
-- **What Broke:** Multi-turn follow-ups containing words like `"explain details"` or `"review"` occasionally produced a 12-slide presentation report instead of code.
-- **Root Cause:** `state_machine.py` merged the assistant's own prior Markdown reply into `fallback_doc`, triggering the document-intelligence branch, while slide-deck formatting rules were unconditionally appended to `CORE_SYSTEM_PROMPT`.
-- **How We Solved It:** Separated `real_attached_doc` strictly from assistant chat history, gated slide/CV add-ons behind explicit export intent, and trimmed prompt overhead so `lite` CPU windows retain 6 full turns of coding context.
+### 2. It kept opening a regular `0–9` calculator when I asked for a Loan Calculator
+- **What went wrong:** Two bugs collided here. First, I built a regular `calculator_app`. Next, I asked for a *"loan calculator app"*. Because VS Code still had `calculator_app` open, the agent created the new folder nested *inside* `calculator_app/loan_calculator_app`—and when I asked to run the loan calculator, its folder matcher gave `calculator_app` a bonus for being the open root folder (`55` points vs `50`), so it kept launching the old calculator! Second, when smaller models saw the word "calculator", they sometimes defaulted to drawing a `0–9` arithmetic keypad instead of Loan Amount, Interest Rate, Term, and Monthly EMI fields.
+- **How we solved it:** We taught the workspace resolver to recognize generated app folders so new apps always become clean siblings under `~/Documents/SLMAgents_Projects/<app_name>`, fixed multi-word matching so `loan_calculator_app` cleanly outscores `calculator_app` (`106 > 74`), and added a domain check inside our UI verifier that rejects `0–9` keypads on Loan/Mortgage/EMI apps and actually tests EMI math (`principal=100000, rate=6.5%, term=10`).
 
----
+### 3. Follow-up coding messages randomly turned into a 12-slide presentation
+- **What went wrong:** Every once in a while, typing a follow-up like *"explain details"* or *"review this"* in the middle of building an app would return a 12-slide presentation report titled `Attached_Document` instead of code.
+- **How we solved it:** Digging into `state_machine.py`, we found that the assistant's own previous Markdown answer was being copied into `fallback_doc`, tricking our document-reader pipeline into thinking the user had uploaded a file—while slide-formatting instructions were sitting inside the global system prompt. Separating real user file attachments from chat history and gating slide rules behind explicit export requests killed this bug permanently.
 
-## 4. Category B: Python Lifecycle, `.venv` Dependencies, Server Ports & Debugging
+### 4. Python apps wouldn't run: missing `.venv`, mismatched package names, and `input()` hangs
+- **What went wrong:** Early on, asking to run a generated Python app fell flat because there was no virtual environment created for the project, imports like `import yaml` or `import PIL` or `import cv2` failed (since their `pip` names are `pyyaml`, `pillow`, and `opencv-python`), and CLI apps with top-level `input()` froze the background test runner forever waiting for keyboard input.
+- **How we solved it:** We built `python_env_runner.py` and `python_self_corrector.py`. Now every Python project automatically gets an isolated `.venv`, an AST scanner maps 35+ tricky import names to their real PyPI packages before installing, top-level unguarded `input()` calls are caught before execution, and smoke runs execute with `stdin=DEVNULL` alongside automated `unittest` checks.
 
-### Issue 4: Generated Python apps lacked `.venv` isolation, crashed on third-party imports, or hung on `input()`
-- **What Broke:** Early Python builds dropped `.py` files without creating `.venv`, crashed when module names differed from PyPI package names (`import yaml`, `import bs4`, `import PIL`, `import cv2`), or hung forever when CLI scripts called top-level `input()`.
-- **Root Cause:** `ast.parse` syntax checks cannot validate virtual environments, missing wheels, or blocking stdin calls.
-- **How We Solved It:** Built `python_env_runner.py` and the 5-Gate `python_self_corrector.py` verifier: every Python project provisions `<project_dir>/.venv`, resolves 35+ non-stdlib imports to PyPI packages (`yaml -> pyyaml`, `sklearn -> scikit-learn`, `dotenv -> python-dotenv`), guards against top-level `input()`, runs `unittest` + a live subprocess smoke probe (`stdin=DEVNULL`), and runs up to 3 X-ray traceback self-correction passes with **monotonic scoring** so a repair never regresses working tests.
+### 5. Clicking Stop broke the next turn (`code: null`), and restarting servers hit `Address already in use`
+- **What went wrong:** I clicked the red **Stop** button while a task was running and typed *"kill this and start the app.. http://127.0.0.1:50184"*. Instead of restarting, the chat showed `SLMAgents local engine stopped (code: null)`, and running the server in the terminal crashed with `Errno 48: Address already in use`.
+- **How we solved it:** The Stop bug turned out to be a classic async race in `extension.js`: when we killed the old Python child process and immediately spawned a new one, the old process's delayed `close` event fired a few milliseconds later and set our global `mcpProc = null`, orphaning the brand-new engine! Tying each `close` listener strictly to its own child instance fixed the race. For servers, we enabled `SO_REUSEADDR`, added automatic free-port fallback, and taught the router to handle *"kill port 50184 and restart"* by cleanly terminating the old listener PID and refreshing Live Preview.
 
-### Issue 5: Clicking Stop killed the MCP engine (`code: null`), and restarting servers hit `Errno 48: Address already in use`
-- **What Broke:** Clicking the red **Stop** button mid-run and then sending `"kill this and start the app.. http://127.0.0.1:50184"` failed with `SLMAgents local engine stopped (code: null)`, while terminals crashed with `Errno 48: Address already in use`.
-- **Root Cause:** In `extension.js`, the async `close` event from the killed `mcpProc` fired *after* the new process spawned and wiped `mcpProc = null`. Meanwhile, Python HTTP servers bound fixed ports without `SO_REUSEADDR` or stale-listener cleanup.
-- **How We Solved It:** Scoped child `close`/`exit` callbacks to the exact child instance (`if (mcpProc === child) mcpProc = null`) with automatic retry, enabled `allow_reuse_address = True` + dynamic free-port probing, and added natural-language port/server lifecycle commands (`kill`, `stop`, `restart`) that terminate stale listeners and hot-reload Live Preview.
+### 6. Pasting an error screenshot didn't fix the bug
+- **What went wrong:** When something breaks, the most natural thing a developer does is screenshot the terminal or browser error, paste it into chat, and say *"fix this"*. Because our fast CPU coder models are text-only GGUF models rather than heavy cloud vision models, they couldn't read the screenshot.
+- **How we solved it:** We wired offline CPU `RapidOCR` (`rapidocr_onnxruntime`) into the attachment pipeline. Whenever you paste an image into chat, RapidOCR extracts the text locally on CPU in milliseconds, pulls out any `File "...", line N` stack frames or port errors, and hands the exact broken file and line number straight to the code healer.
 
-### Issue 6: Pasting an error screenshot into chat didn't locate or patch the crashing line
-- **What Broke:** Developers often paste a screenshot of a traceback and ask `"fix this"`. Without a cloud vision API, text-only local SLMs couldn't inspect the image.
-- **Root Cause:** Attachments were saved to disk, but no local OCR pass extracted traceback frames before routing.
-- **How We Solved It:** Wired offline CPU `RapidOCR` (`rapidocr_onnxruntime`) into the IDE attachment pipeline so traceback screenshots are transcribed locally on CPU, parsed for `File "...", line N` frames, and routed directly into surgical file patching.
+### 7. A simple HTML UI took 11 minutes (`652s`) because it tried building a 9-file Flask backend
+- **What went wrong:** Asking for a simple interactive web UI originally ran our full 3-phase, 9-file Python server + test pipeline. On a 2-vCPU profile, chewing through 1,900-token repair prompts slowed generation down to `3.3 tok/s` (`652.8s` total!)—only to fail at the end because `flask` wasn't installed.
+- **How we solved it:** We split app building into right-sized tracks upfront: pure frontend requests use a compact ~140-token single-pass HTML/CSS/JS builder (`build_fast_web_ui_app`), while full-stack requests use Python's built-in `ThreadingHTTPServer` with zero external web framework dependencies. Web UI build + verification time dropped from **652.8 seconds to 18.5 seconds**.
 
----
+### 8. Web pages passed syntax checks with invisible white buttons and dead click handlers
+- **What went wrong:** At one point I asked the agent 4 or 5 times across different sessions to fix a broken UI, and it kept saying *"Verified!"* even though nothing worked on screen. Why? Because `node --check` only checks JS syntax. It didn't catch a truncated CSS variable (`background: var(--btn-)`) that painted white text on white buttons, it didn't catch inline `onclick="calculate()"` attributes failing because `calculate` was hidden inside a `DOMContentLoaded` callback, and it didn't catch code writing `resultDiv.value = 42` on a `<div>` instead of `textContent`. (Even our static JS scanner once got tripped up by quote characters inside regexes like `str.replace(/"/g, '')`!)
+- **How we solved it:** That frustration is why we built `ui_design_critic.py`. In ~25 ms inside Node's built-in `vm` module—no headless Chrome download needed—it checks that every `var(--...)` CSS variable is defined, checks WCAG text contrast so buttons are never invisible, scores layout quality from `0–100`, auto-exposes closure-trapped click handlers, types test numbers into inputs, clicks the buttons, and verifies the DOM actually changes before marking the build green.
 
-## 5. Category C: Web UI Verification, Visual Design & Pure-CPU Speed
+### 9. Laptop CPU speed stuttered until we stopped threads from spilling onto efficiency cores
+- **What went wrong:** On modern hybrid laptops (Performance cores + Efficiency cores), local GGUF inference had weird startup pauses and uneven token speeds.
+- **How we solved it:** During token generation, all threads synchronize at every transformer layer—so even one thread landing on a slow Efficiency core drags the whole model down to E-core speed. Pinning `llama.cpp` strictly to pure-CPU physical performance cores in `gguf_cpu.py` bumped `Qwen3.5-0.8B` up to **70–75 tok/s** and made 3B–4B coder responses smooth and predictable.
 
-### Issue 7: Simple Web UI builds took `652.8s` (`3.3 tok/s`) by running a 9-file Python/Flask scaffold
-- **What Broke:** Asking for a simple HTML/JS app triggered a 3-phase Python server + unittest pipeline with 1,900-token repair prompts and uninstalled `flask` imports.
-- **Root Cause:** Client-side Web UI requests were routed through the backend architecture pipeline.
-- **How We Solved It:** Built single-pass `build_fast_web_ui_app` (~140-token design-system prompt, zero external dependencies) and `build_fast_fullstack_python_web_app` (stdlib `ThreadingHTTPServer` + `engine.py` + `index.html`), cutting Web UI build + verification time from **652.8s to 18.5s**.
+### 10. Early IDE UX friction: lost chats on tab switch, auto-scroll fighting me, and tiny fonts
+- **What went wrong:** Our first VS Code panel had multiple separate input boxes instead of one chat box. Worse, if you clicked over to the VS Code File Explorer and came back, your entire conversation vanished! And while a model was generating, a 1-second progress timer kept forcing `scrollTop = scrollHeight`, yanking the screen back to the bottom every time I tried to scroll up to read code—all rendered in tiny `10px` fonts.
+- **How we solved it:** We stripped the UI down to one clean chat input with file drag-and-drop/paste and message queuing while busy, enabled `retainContextWhenHidden: true` backed by persistent disk sessions (`~/.slm_harness/ide_sessions.json`), bumped typography to a comfortable `13.8px`, added Copilot-style `+added / -removed` file diff cards, and made auto-scroll smart: the instant you scroll up, auto-scroll lets go and shows a small floating `↓ Latest` pill.
 
-### Issue 8: Web UIs passed `node --check` despite invisible white buttons (`var(--btn-)`), dead `onclick` closures, `div.value` bugs, and wrong calculator domains
-- **What Broke:** Generated HTML files passed syntax checks yet rendered invisible white-on-white buttons, threw `ReferenceError` on click (`onclick` functions trapped inside `DOMContentLoaded`), wrote `.value` on `<div>` screens, tripped static JS regex scanners on `/"/g`, or rendered a `0–9` arithmetic keypad when asked for a **Loan / EMI Calculator**.
-- **Root Cause:** Static JS syntax checks never execute the DOM, resolve CSS custom properties, or test domain behavior.
-- **How We Solved It:** Built `ui_design_critic.py`—a **~25 ms Headless Node `vm` UI & Design Critic** running on pure CPU. It catches undefined `var(--...)` CSS tokens, audits WCAG contrast (`>= 3.5:1`) with a `0–100` visual score, auto-hoists closure-trapped `onclick` handlers, simulates user input and clicks in a sandboxed DOM, and enforces domain checks (e.g., testing principal/rate/term EMI output on Loan Calculators).
+### 11. Model switching got stuck on Orchestrator, and 8B models dead-ended on 8 GB laptops
+- **What went wrong:** Trying to switch the dropdown from `Orchestrator` to a specific CPU model while the engine was busy didn't register because the UI waited on the single-threaded Python stdio pipe. And if someone selected `Qwen3-8B` on an 8 GB RAM laptop without enough free memory headroom, every turn failed with a red download/RAM error box.
+- **How we solved it:** Model selection now commits locally in under 1 ms in the extension host and rides along with the very next turn, displays exact model names (no vague aliases), and checks free RAM headroom first—gracefully stepping down to `Qwen2.5-Coder-3B-Instruct` or `Qwen2.5-Coder-1.5B-Instruct` instead of leaving the user stuck.
 
-### Issue 9: Pure-CPU GGUF startup stalls (`ggml_metal_init`) & hybrid E-core thread contention
-- **What Broke:** Hybrid laptop CPUs experienced startup stalls and uneven decode speed when threads spilled onto efficiency cores.
-- **How We Solved It:** Pinned `llama_model_params.devices` strictly to CPU in `gguf_cpu.py` and matched thread count to physical performance cores—delivering **70–75 tok/s** on `Qwen3.5-0.8B` (Q8_0) and **24.6 tok/s** with GBNF grammar constraints on 3B–4B coders.
+### 12. Restore Points disappeared right when Live Preview was focused
+- **What went wrong:** Whenever a UI change looked bad in the Live App Preview tab and I clicked **Restore** to roll back, the restore list came up empty—or hung waiting if the model was still streaming tokens.
+- **How we solved it:** In VS Code, clicking a webview preview tab makes `vscode.window.activeTextEditor` become `undefined`, so the extension forgot which project folder it was looking at! And listing checkpoints was routing through the busy Python pipe. We saved the active project path directly inside the session store, put a clear **Checkpoint saved · Restore · History (N)** bar right inside every code reply, and read checkpoint snapshots directly from disk in Node.js in under 1 ms.
 
----
-
-## 6. Category D: IDE UX, Model Switching, Restore Points & Marketplace Publishing
-
-### Issue 10: Clunky multi-box UI, lost chat on sidebar tab switch, forced auto-scroll hijack, and tiny 10px fonts
-- **How We Solved It:** Rebuilt the sidebar into a single conversational coding box (`Agent`, `Plan`, `Ask` modes) with file drag-and-drop/paste chips, queued prompts while busy, `retainContextWhenHidden: true` + disk-persisted sessions (`~/.slm_harness/ide_sessions.json`), smart sticky-bottom scrolling (`↓ Latest` pill when scrolled up), `13.8px` typography, and Copilot-style `+added / -removed` file diff cards.
-
-### Issue 11: Model dropdown stuck on `SLM Orchestrator` while busy & `Qwen3-8B` RAM headroom errors
-- **How We Solved It:** Decoupled model selection into an instant `<1 ms` local commit forwarded per turn, displayed exact model names (`Qwen3.5-0.8B`, `Qwen2.5-Coder-1.5B-Instruct`, `Qwen2.5-Coder-3B-Instruct`, `Qwen3-4B-Instruct-2507`, `Qwen3-8B`, `SLMAgents-Text2SQL-R1-1.5B`, `SLMAgents-HSPNet`), supported custom Hugging Face `.gguf` URLs, and added automatic RAM-aware fallback on 8 GB laptops.
-
-### Issue 12: Code Restore Points disappeared when Live Preview held focus or while tokens were streaming
-- **How We Solved It:** Added automatic pre-edit snapshots before every file write, inline 1-click **Restore** bars on every response, and `<1 ms` direct Node.js disk lookup (`readRestorePointsFromDisk`) independent of `activeTextEditor` or busy Python stdio pipes.
-
-### Issues 13–15: Inline SQLite FK verification, zero-config Marketplace bootstrap & real-time install telemetry
-- **How We Solved It:** Added inline `REFERENCES` FK parsing + fail-closed `EXPLAIN QUERY PLAN` validation in `SLMAgents-Text2SQL-R1-1.5B` and pointer bounds guards in `SLMAgents-HSPNet`; built automatic first-run `~/.slm_harness/central_sync` + `~/.slm_harness/ide_venv` bootstrap for public Marketplace installs (plus in-IDE GitHub Issue Reporting); packaged cleanly via `@vscode/vsce`; and wired real-time install tracking across the VS Code Marketplace Gallery API, SQLite WAL, and SSE on `slmagents.ai`.
+### 13 & 14. Specialist SQL foreign keys, pointer bounds, and leftover scratch folders
+- **What went wrong:** Two smaller harness issues surfaced during full-stack app tests: SQLite tables using inline `user_id INT REFERENCES users(id)` syntax missed join hints in `SLMAgents-Text2SQL-R1-1.5B`, and scratch tool runs left temporary folders cluttering the workspace.
+- **How we solved it:** We expanded the SQL schema parser to catch inline column `REFERENCES` constraints with a mandatory read-only `EXPLAIN QUERY PLAN` check before returning any query (alongside strict sentence-ID bounds checks in `SLMAgents-HSPNet`), and added `SessionWorkspaceManager` so scratch runs clean themselves up automatically while real IDE projects stay neatly organized under `~/Documents/SLMAgents_Projects/`.
 
 ---
 
-## 7. Before vs. After Summary
+## Where Things Stand Today
 
-| Workflow / Failure Mode | Early Prototype (`v0.1–v0.2.4`) | SLMAgents Coding Studio (`v0.3.0`) |
+| Everyday Task in VS Code | Where We Started | After the 6-Step Plan & Fixes (`v0.3.0`) |
 | :--- | :--- | :--- |
-| **Client-Side Web UI Build + Verify** | `652.8 s` (9-file Flask scaffold) | **`18.5 s`** single-pass + ~25 ms Node VM UI Critic |
-| **Read-Only Question in Agent Mode** | `87.0 s` (11 steps, rewrote 4 files) | **`5.9 s`** (2 steps on `Qwen3.5-0.8B`, **0 file edits**) |
-| **Python App & Dependency Lifecycle** | Raw `.py` files, no `.venv`, `Errno 48` | Auto `.venv` + 35-pkg resolver + 5-gate self-corrector |
-| **Invisible CSS / Dead Clicks** | Passed `node --check` while broken | Caught & healed in `~25 ms` via DOM click simulation |
-| **Rollback & Session Continuity** | Wiped on tab switch; blocked mid-turn | Disk-backed sessions + `<1 ms` Node Restore Points |
-| **Cloud / GPU Cost** | `$0` · Pure CPU | **`$0` · Pure CPU** (`0.8B–8B` GGUF & INT8 ONNX) |
+| **Building & verifying a Web UI** | `652.8 s` (9-file Flask scaffold that crashed) | **`18.5 s`** single-pass build + `~25 ms` DOM/CSS click critic |
+| **Asking *"is this a python based app?"*** | `87.0 s` (rewrote 4 project files by mistake) | **`5.9 s`** cached context answer on `Qwen3.5-0.8B` (**0 edits**) |
+| **Running & fixing a Python app** | No `.venv`, crashed on `yaml`/`PIL` & port `Errno 48` | Auto `.venv` + 35-pkg resolver + 5-gate monotonic repair |
+| **Debugging an error screenshot** | Ignored by text-only CPU models | Offline CPU `RapidOCR` extracts file & line -> surgical patch |
+| **Undoing a bad edit mid-run** | Empty list when Preview tab had focus | `<1 ms` direct Node disk Restore Points + inline 1-click undo |
+
+Building this made me appreciate one thing more than anything else: small local models aren't "too dumb for coding." When they fail inside an IDE, nine times out of ten it's because we handed them noisy context, skipped real execution checks, or asked a 1.5B model to do routing jobs that 50 lines of deterministic Python or Node can do in a few milliseconds.
+
+Once you surround small CPU models with a thoughtful plan—fast routing, compact context, real `.venv` and DOM testing, monotonic retries, and instant rollbacks—you get a local coding assistant you can actually enjoy using every day on hardware you already own, completely free.
 
 ---
 
-## 8. Install & Try It Locally
+- **VS Code Extension:** https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio
+- **Live Article:** https://www.slmagents.ai/ide_plugin_blog.html
+- **GitHub Repository (MIT):** https://github.com/SLMAgentsLab/SLMAgents
 
-```bash
-# 1. Install from VS Code Quick Open (Cmd+P / Ctrl+P)
-ext install slmagents.slmagents-coding-studio
-
-# 2. Or install from a downloaded .vsix in VS Code / Antigravity IDE
-code --install-extension slmagents-coding-studio-0.3.0.vsix
-
-# 3. Or run the 10-Plane Pure-CPU Harness as a stdio MCP Server
-./slm mcp-serve
-```
+— **Suryaprakash C V** (`slmagents.ai`)
