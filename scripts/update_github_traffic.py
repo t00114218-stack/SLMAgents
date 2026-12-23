@@ -563,7 +563,8 @@ def main() -> int:
     md_path.write_text(render_markdown(output_data), encoding="utf-8")
 
     if token:
-        about_text = f"📥 {unified_total:,} Downloads · {BASE_REPO_ABOUT}"
+        show_public_dl = os.environ.get("SLM_SHOW_PUBLIC_DOWNLOAD_COUNTS", "0") == "1"
+        about_text = f"📥 {unified_total:,} Downloads · {BASE_REPO_ABOUT}" if show_public_dl else BASE_REPO_ABOUT
         try:
             body = json.dumps({"description": about_text}).encode("utf-8")
             req = urllib.request.Request(

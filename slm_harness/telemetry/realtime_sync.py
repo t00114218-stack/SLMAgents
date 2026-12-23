@@ -440,8 +440,9 @@ def _github_writethrough_worker() -> None:
                     token=token,
                 )
 
-                # 3. Update top-right GitHub About counter
-                about_text = f"📥 {unified:,} Downloads · {BASE_REPO_ABOUT}"
+                # 3. Update top-right GitHub About description (only show count prefix when SLM_SHOW_PUBLIC_DOWNLOAD_COUNTS=1)
+                show_public_dl = os.environ.get("SLM_SHOW_PUBLIC_DOWNLOAD_COUNTS", "0") == "1"
+                about_text = f"📥 {unified:,} Downloads · {BASE_REPO_ABOUT}" if show_public_dl else BASE_REPO_ABOUT
                 try:
                     _gh_api_request(
                         f"/repos/{CANONICAL_GITHUB_REPO}",

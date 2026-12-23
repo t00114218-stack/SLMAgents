@@ -228,21 +228,21 @@
         <section class="eng-section" id="ecosystem-spotlight" style="padding-top: 2.25rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--border);">
           <div class="eng-section-header" style="margin-bottom: 1.5rem;">
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
-              <div class="eng-section-index">00 / LIVE TELEMETRY, RELEASES, MODELS &amp; PAPERS</div>
-              <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+              <div class="eng-section-index">00 / RELEASES, MODELS &amp; PAPERS</div>
+              <div id="eco-live-controls" style="display: none; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
                 <span id="eco-live-badge" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">● SYNCING LIVE STATS...</span>
                 <button type="button" onclick="loadEcosystemDownloads(true)" style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; padding: 4px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text-primary); cursor: pointer;">↻ Refresh</button>
               </div>
             </div>
-            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Live Downloads, Releases &amp; Research Papers</h2>
+            <h2 class="eng-section-title" style="margin-top: 0.45rem;">Releases, Models &amp; Research Papers</h2>
             <p class="eng-section-desc">
               This live Hugging Face Space runs on limited free-tier CPU &amp; RAM—<strong>download SLMAgents locally</strong> to unlock full speed, privacy, and all 27 offline agents.
             </p>
           </div>
 
-          <!-- Unified Total Downloads + Download Locally CTA + Latest Release Row -->
+          <!-- Unified Total Downloads (hidden while SHOW_PUBLIC_DOWNLOAD_COUNTS=false) + Download Locally CTA + Latest Release Row -->
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
-            <div style="padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between;">
+            <div id="eco-kpi-downloads-card" style="display: none; padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); flex-direction: column; justify-content: space-between;">
               <div>
                 <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
                 <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">14,245</div>
@@ -291,7 +291,7 @@
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🤗 Hugging Face Models (<code>slmagents</code>)</strong>
-                    <div style="font-size: 0.76rem; color: var(--text-muted);">Live downloads pulled from Hugging Face Hub API</div>
+                    <div id="eco-hf-subtitle" style="font-size: 0.76rem; color: var(--text-muted);">Official Pure-CPU ONNX, GGUF, MLX &amp; SafeTensors weights</div>
                   </div>
                   <a href="https://huggingface.co/slmagents" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View Org &rarr;</a>
                 </div>
@@ -304,12 +304,12 @@
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">📦 PyPI Packages (<code>pip install slm-*</code>)</strong>
                     <div style="font-size: 0.76rem; color: var(--text-muted);"><span id="eco-pypi-count">11</span> published agent packages</div>
                   </div>
-                  <a href="https://pypistats.org/packages/slm-orchestrator" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">PyPI Stats &rarr;</a>
+                  <a href="https://pypi.org/search/?q=slm-" target="_blank" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: var(--accent-blue); text-decoration: none;">View PyPI &rarr;</a>
                 </div>
                 <div id="eco-pypi-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
 
-              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div id="eco-gh-card" style="display: none; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🐙 GitHub Clones &amp; Releases (<code>git clone</code>)</strong>
@@ -320,7 +320,7 @@
                 <div id="eco-gh-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
 
-              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div id="eco-ide-stats-card" style="display: none; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">🧩 VS Code Extension &amp; IDE Plugins</strong>
@@ -331,7 +331,7 @@
                 <div id="eco-ide-list" style="padding: 0.5rem 1.15rem;"></div>
               </div>
 
-              <div style="border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
+              <div id="eco-web-stats-card" style="display: none; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden;">
                 <div style="padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: #fafafa;">
                   <div>
                     <strong style="font-size: 0.95rem; color: var(--text-primary);">💻 Website OS &amp; Agent Installers</strong>
@@ -1834,7 +1834,19 @@ print(answer)</code></pre>
       if (btn) btn.innerHTML = open ? 'Hide Details &#9652;' : 'Show Models, Packages, Releases &amp; Papers &#9662;';
     }
 
+    var SHOW_PUBLIC_DOWNLOAD_COUNTS = false;
+
     function renderEcosystemDownloads() {
+      var kpiCardEl = document.getElementById('eco-kpi-downloads-card');
+      var liveCtrlEl = document.getElementById('eco-live-controls');
+      var ghCardEl = document.getElementById('eco-gh-card');
+      var ideCardEl = document.getElementById('eco-ide-stats-card');
+      var webCardEl = document.getElementById('eco-web-stats-card');
+      if (kpiCardEl) kpiCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'flex' : 'none';
+      if (liveCtrlEl) liveCtrlEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'flex' : 'none';
+      if (ghCardEl) ghCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'block' : 'none';
+      if (ideCardEl) ideCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'block' : 'none';
+      if (webCardEl) webCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'block' : 'none';
       var pypiSorted = ECO_STATE.pypi.slice().sort(function(a, b) {
         return (b.with_mirrors || 0) - (a.with_mirrors || 0);
       });
@@ -1905,6 +1917,10 @@ print(answer)</code></pre>
           var isNew = m.id.indexOf('hspnet') !== -1;
           var pillBg = isNew ? '#ecfdf5' : '#f4f4f5';
           var pillFg = isNew ? '#047857' : '#3f3f46';
+          var rightCol = SHOW_PUBLIC_DOWNLOAD_COUNTS
+            ? ('<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(m.downloads) + '</div>' +
+               '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>')
+            : ('<a href="https://huggingface.co/' + m.id + '" target="_blank" style="font-size:0.72rem; font-weight:700; color:var(--accent-blue); text-decoration:none;">Model &rarr;</a>');
           return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.65rem 0; border-bottom:1px solid #f1f5f9;">' +
             '<div style="min-width:0;">' +
               '<div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">' +
@@ -1914,8 +1930,7 @@ print(answer)</code></pre>
               '<div style="font-size:0.75rem; color:var(--text-muted);">' + meta.desc + '</div>' +
             '</div>' +
             '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
-              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(m.downloads) + '</div>' +
-              '<div style="font-size:0.66rem; color:var(--text-muted);">downloads</div>' +
+              rightCol +
             '</div>' +
           '</div>';
         }).join('');
@@ -1925,14 +1940,20 @@ print(answer)</code></pre>
       if (pypiList) {
         pypiList.innerHTML = pypiSorted.map(function(p) {
           var val = p.with_mirrors || 0;
+          var subLine = SHOW_PUBLIC_DOWNLOAD_COUNTS
+            ? '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">30d: ' + fmtNum(p.month) + ' · 7d: ' + fmtNum(p.week) + '</div>'
+            : '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">pip install ' + p.name + '</div>';
+          var rightCol = SHOW_PUBLIC_DOWNLOAD_COUNTS
+            ? ('<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(val) + '</div>' +
+               '<a href="https://pypistats.org/packages/' + p.name + '" target="_blank" style="font-size:0.66rem; color:var(--accent-blue); text-decoration:none;">stats &rarr;</a>')
+            : ('<a href="https://pypi.org/project/' + p.name + '/" target="_blank" style="font-size:0.72rem; font-weight:700; color:var(--accent-blue); text-decoration:none;">PyPI &rarr;</a>');
           return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid #f1f5f9;">' +
             '<div style="min-width:0;">' +
               '<a href="https://pypi.org/project/' + p.name + '/" target="_blank" style="font-family:var(--font-mono); font-size:0.82rem; font-weight:700; color:var(--text-primary); text-decoration:none;">' + p.name + '</a>' +
-              '<div style="font-family:var(--font-mono); font-size:0.7rem; color:var(--text-muted);">30d: ' + fmtNum(p.month) + ' · 7d: ' + fmtNum(p.week) + '</div>' +
+              subLine +
             '</div>' +
             '<div style="text-align:right; flex-shrink:0; font-family:var(--font-mono);">' +
-              '<div style="font-size:0.9rem; font-weight:700; color:var(--text-primary);">' + fmtNum(val) + '</div>' +
-              '<a href="https://pypistats.org/packages/' + p.name + '" target="_blank" style="font-size:0.66rem; color:var(--accent-blue); text-decoration:none;">stats &rarr;</a>' +
+              rightCol +
             '</div>' +
           '</div>';
         }).join('');

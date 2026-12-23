@@ -11,9 +11,11 @@ github_repo: SLMAgentsLab/SLMAgents
 
 # SLMAgents — Autonomous Local AI Agents on Standard CPUs
 
+<!-- Download & install counter badges hidden temporarily (uncomment to restore):
 [![Downloads](https://img.shields.io/endpoint?style=flat-square&cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2FSLMAgentsLab%2FSLMAgents%2Ftraffic-data%2Fbadge_downloads.json)](https://www.slmagents.ai/#ecosystem-spotlight)
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/slmagents.slmagents-coding-studio?style=flat-square&label=VS%20Code%20Marketplace&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
 [![VS Code Installs](https://img.shields.io/visual-studio-marketplace/i/slmagents.slmagents-coding-studio?style=flat-square&label=VS%20Code%20Installs&color=059669)](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
+-->
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/slmagents.slmagents-coding-studio?style=flat-square&label=VS%20Code%20Marketplace&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio)
 [![GitHub Stars](https://img.shields.io/github/stars/SLMAgentsLab/SLMAgents?style=flat-square&label=Stars&color=f59e0b)](https://github.com/SLMAgentsLab/SLMAgents/stargazers)
 [![Contribute](https://img.shields.io/badge/Contribute-good%20first%20issues-059669?style=flat-square)](https://github.com/SLMAgentsLab/SLMAgents/contribute)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
