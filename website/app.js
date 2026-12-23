@@ -645,7 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("topnav-chat")?.classList.add("active");
   } else if (currentPage === "playground.html") {
     document.getElementById("topnav-playground")?.classList.add("active");
-  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html" || currentPage === "hspnet_paper.html" || currentPage === "release_v2_1.html" || currentPage === "ide_plugin_blog.html") {
+  } else if (currentPage === "blogs.html" || currentPage === "harness_blog.html" || currentPage === "hspnet_paper.html" || currentPage === "release_v2_1.html" || currentPage === "release_ide_v0_3.html" || currentPage === "ide_plugin_blog.html") {
     document.getElementById("topnav-blogs")?.classList.add("active");
   }
 
@@ -656,6 +656,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <li class="sidebar-item" id="nav-home"><a href="index.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg> Home</a></li>
       <li class="sidebar-item" id="nav-chat"><a href="chat.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg> Chat</a></li>
       <li class="sidebar-item" id="nav-blogs"><a href="blogs.html"><svg class="sidebar-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg> Blogs</a></li>
+      <li class="sidebar-item" id="nav-release-ide"><a href="release_ide_v0_3.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg> IDE Agent v0.3.0 Release</a></li>
       <li class="sidebar-item" id="nav-release-v21"><a href="release_v2_1.html"><svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> v2.1 Release Note (HSPNet)</a></li>
       
       <!-- Productivity Category -->
@@ -709,6 +710,8 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("nav-playground")?.classList.add("active");
     } else if (page === "blogs.html" || page === "harness_blog.html" || page === "hspnet_paper.html" || page === "ide_plugin_blog.html") {
       document.getElementById("nav-blogs")?.classList.add("active");
+    } else if (page === "release_ide_v0_3.html") {
+      document.getElementById("nav-release-ide")?.classList.add("active");
     } else if (page === "release_v2_1.html") {
       document.getElementById("nav-release-v21")?.classList.add("active");
     } else if (page === "sentence_pointer.html") {
@@ -6717,12 +6720,15 @@ function ensureGlobalDownloadModal() {
               </div>
               <div style="font-size: 0.78rem; color: #52525b; margin-top: 2px;">Single-chat Pure-CPU Coding Agent (Agent / Plan / Ask), .venv runner, unit tests &amp; SQL verifier</div>
             </div>
-            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+            <div style="display: flex; gap: 6px; flex-shrink: 0; align-items: center;">
               <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; background: #09090b; color: #ffffff; border-radius: 999px; font-size: 0.78rem; font-weight: 600; text-decoration: none; white-space: nowrap;">
                 Marketplace &rarr;
               </a>
               <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.3.0.vsix" class="builder-dl-btn">
                 .vsix
+              </a>
+              <a href="release_ide_v0_3.html" class="builder-dl-btn">
+                Notes
               </a>
             </div>
           </div>

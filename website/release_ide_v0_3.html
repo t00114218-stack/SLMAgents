@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="canonical" href="https://www.slmagents.ai/release_ide_v0_3.html">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLMAgents Coding Studio v0.3.0 Release Notes — Pure-CPU Coding Agent for VS Code &amp; Antigravity</title>
+  <meta name="description" content="Release notes for SLMAgents Coding Studio v0.3.0: a 100% local, Pure-CPU AI coding agent for Visual Studio Code and Google Antigravity IDE featuring automated .venv self-correction, ~25ms Headless Node VM UI Critic, RapidOCR traceback debugging, and $0 API cost.">
+  <link rel="stylesheet" href="style.css?v=64.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://www.slmagents.ai/release_ide_v0_3.html">
+  <meta property="og:title" content="SLMAgents Coding Studio v0.3.0 Release Notes — Pure-CPU Coding Agent for VS Code &amp; Antigravity">
+  <meta property="og:description" content="Build, unit-test, debug, and run Python (.venv) and Web UI applications 100% locally on CPU in VS Code and Antigravity at $0 API cost.">
+  <meta property="og:site_name" content="SLMAgents">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SLMAgents Coding Studio v0.3.0 Release Notes — Pure-CPU Coding Agent for VS Code &amp; Antigravity">
+  <meta name="twitter:description" content="Now live on the VS Code Marketplace: Pure-CPU Coding Agent with 5-gate .venv self-correction, ~25ms DOM/WCAG critic, and instant Restore Points.">
+  <style>
+    .rel-wrap { max-width: 960px; margin: 0 auto 3.5rem auto; color: #3f3f46; line-height: 1.72; font-size: 0.96rem; }
+    .rel-wrap h1 { font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.035em; color: var(--text-primary); font-weight: 800; margin: 0.5rem 0 0.75rem 0; }
+    .rel-lead { font-size: 1.05rem; color: #52525b; line-height: 1.65; margin-bottom: 1.4rem; }
+    .rel-kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1.15rem 0; border-top: 2px solid #09090b; border-bottom: 1px solid #e2e8f0; margin: 1.4rem 0 1.8rem 0; font-family: var(--font-mono); }
+    .rel-kpi-val { font-size: 1.42rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.02em; }
+    .rel-kpi-lbl { font-size: 0.73rem; color: var(--text-muted); margin-top: 2px; }
+    .rel-wrap h2 { font-size: 1.38rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); margin-top: 2.35rem; margin-bottom: 0.75rem; }
+    .rel-callout { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #09090b; border-radius: 8px; padding: 1rem 1.25rem; margin: 1.25rem 0; color: var(--text-primary); }
+    .rel-wrap pre { background: #0a0e17; color: #e2e8f0; border-radius: 10px; padding: 1.1rem 1.3rem; overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.62; margin: 1.1rem 0; }
+    .bench-scroll { overflow-x: auto; margin: 1.25rem 0 1.75rem 0; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .bench-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 780px; }
+    .bench-table th { background: #09090b; color: #f8fafc; font-family: var(--font-mono); font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.75rem 0.8rem; text-align: left; white-space: nowrap; }
+    .bench-table td { padding: 0.68rem 0.8rem; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    .bench-table tr.highlight-row { background: #ecfdf5; font-weight: 600; color: #064e3b; }
+    .rel-wrap ul { margin-bottom: 1.2rem; padding-left: 1.35rem; }
+    .rel-wrap li { margin-bottom: 0.5rem; }
+    @media (max-width: 768px) { .rel-kpi-grid { grid-template-columns: 1fr 1fr; } .rel-wrap h1 { font-size: 1.75rem; } }
+  </style>
+</head>
+<body>
+
+  <header class="site-top-header web-only-nav">
+    <div class="container nav-container">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle Sidebar">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <a href="index.html" class="logo">
+          <div class="logo-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <span>SLMAgents</span>
+        </a>
+      </div>
+
+      <nav>
+        <ul class="nav-links">
+          <li><a href="index.html" id="topnav-home">Home</a></li>
+          <li><a href="chat.html" id="topnav-chat">Chat</a></li>
+          <li><a href="blogs.html" id="topnav-blogs">Blogs</a></li>
+          <li>
+            <button type="button" onclick="openDownloadModal()" class="btn-nav-download">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download App
+            </button>
+          </li>
+          <li>
+            <a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank" class="btn-github-nav">
+              <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/>
+              </svg>
+              GitHub
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-group">
+        <div class="sidebar-group-title">Documentation</div>
+        <ul class="sidebar-list" id="sidebar-active-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <div class="rel-wrap">
+        <div class="eng-eyebrow">
+          <span class="eng-eyebrow-dot"></span>
+          <span>RELEASE NOTES · SLMAGENTS CODING STUDIO v0.3.0 · DECEMBER 23, 2026</span>
+        </div>
+
+        <h1>SLMAgents Coding Studio v0.3.0: A 100% Local, Pure-CPU AI Coding Agent for VS Code &amp; Antigravity</h1>
+
+        <p class="rel-lead">
+          Today we are releasing <strong>SLMAgents Coding Studio <code>v0.3.0</code></strong> (<code>slmagents.slmagents-coding-studio</code>)—now live and public on the <strong>Microsoft Visual Studio Code Marketplace</strong> alongside a native <strong>Google Antigravity IDE Plugin</strong>. Build, edit, unit-test, debug, and run full-stack Python (<code>.venv</code>) and Web UI applications 100% locally on everyday laptop CPUs with <strong>zero GPUs</strong> and <strong>$0.00 API cost</strong>.
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.4rem;">
+          <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" class="btn btn-primary">Install on VS Code Marketplace</a>
+          <a href="/api/installers/download/vscode-vsix" download="slmagents-coding-studio-0.3.0.vsix" class="btn btn-secondary">Download .vsix (v0.3.0)</a>
+          <a href="/api/installers/download/antigravity-plugin" download="slmagents-antigravity-plugin-0.3.0.zip" class="btn btn-secondary">Antigravity Plugin (.zip)</a>
+          <a href="https://github.com/SLMAgentsLab/SLMAgents/releases/tag/ide-plugins-v0.3.0" target="_blank" rel="noopener" class="btn btn-secondary">GitHub Release (ide-plugins-v0.3.0)</a>
+          <a href="ide_plugin_blog.html" class="btn btn-secondary">Read Behind-the-Scenes Developer Blog</a>
+        </div>
+
+        <div class="rel-kpi-grid">
+          <div>
+            <div class="rel-kpi-val" style="color: var(--accent-emerald);">$0.00</div>
+            <div class="rel-kpi-lbl">Cloud API &amp; GPU Cost (100% CPU)</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val">18.5 s</div>
+            <div class="rel-kpi-lbl">Single-Pass Web UI Build + Verify</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val" style="color: var(--accent-emerald);">5.9 s</div>
+            <div class="rel-kpi-lbl">Cached Context Q&amp;A (0 File Edits)</div>
+          </div>
+          <div>
+            <div class="rel-kpi-val">~25 ms</div>
+            <div class="rel-kpi-lbl">Headless Node VM DOM &amp; WCAG Critic</div>
+          </div>
+        </div>
+
+        <div class="rel-callout">
+          <strong>Zero-Config First-Run Setup:</strong> Installing <code>slmagents.slmagents-coding-studio</code> directly from the VS Code Extensions view requires no manual repository clone. On first activation, the extension automatically provisions an isolated runtime under <code>~/.slm_harness/</code> and connects over local stdio MCP.
+        </div>
+
+        <h2>What's New in SLMAgents Coding Studio v0.3.0</h2>
+        <ul>
+          <li><strong>Unified Conversational Coding Sidebar (<code>Agent</code> &middot; <code>Plan</code> &middot; <code>Ask</code> Modes):</strong>
+            <ul>
+              <li><strong>Agent Mode:</strong> Scaffolds new applications, performs surgical <code>SEARCH/REPLACE</code> edits on existing workspace files, manages Python dependencies, launches local servers, and opens an integrated VS Code Live App Preview.</li>
+              <li><strong>Plan Mode:</strong> Synthesizes dependency-ordered multi-file implementation blueprints before touching disk.</li>
+              <li><strong>Ask Mode &amp; Fast Context Guard:</strong> Answers codebase and architecture questions from cached session AST/DOM context in ~5.9 seconds without unintended file edits.</li>
+              <li><strong>Modern Agent UX:</strong> Drag-and-drop or clipboard-paste files and screenshots, queue follow-up prompts while a turn is streaming, inspect collapsible live <strong>Thought Process</strong> steps, view GitHub Copilot-style <code>+added / -removed</code> unified file diffs, and preserve up to 50 sessions on disk across sidebar tab switches.</li>
+            </ul>
+          </li>
+          <li><strong>5-Gate Closed-Loop Self-Correcting Python &amp; <code>.venv</code> Engine:</strong>
+            <ul>
+              <li>Automatically creates isolated <code>&lt;project&gt;/.venv</code> virtual environments and resolves 35+ non-stdlib AST imports to exact PyPI packages (e.g., <code>yaml &rarr; pyyaml</code>, <code>PIL &rarr; pillow</code>, <code>cv2 &rarr; opencv-python</code>, <code>sklearn &rarr; scikit-learn</code>).</li>
+              <li>Verifies every edit across <code>ast.parse</code>, live <code>.venv</code> module import, automated <code>unittest</code> suites, and non-interactive smoke runs (<code>stdin=DEVNULL</code>).</li>
+              <li>Feeds localized X-ray tracebacks (<code>&plusmn;8</code> lines around crashes) into up to 3 focused SLM repair passes with <strong>monotonic quality scoring</strong> so retries never regress passing tests, plus automatic <code>SO_REUSEADDR</code> port management and server stop/restart commands.</li>
+            </ul>
+          </li>
+          <li><strong><code>~25 ms</code> Headless Node <code>vm</code> UI &amp; WCAG Design Critic:</strong>
+            <ul>
+              <li>Audits generated HTML/CSS/JS on pure CPU without downloading external browser binaries—catching undefined <code>var(--...)</code> CSS tokens, validating WCAG foreground/background contrast (<code>&ge; 3.5:1</code>) with a <code>0–100</code> UI Design Score, hoisting closure-trapped event handlers, simulating real user inputs and clicks, and verifying domain calculations.</li>
+            </ul>
+          </li>
+          <li><strong>Instant Offline <code>RapidOCR</code> Screenshot Traceback Debugging:</strong>
+            <ul>
+              <li>Paste terminal or browser error screenshots directly into chat: local CPU <code>RapidOCR</code> transcribes stack frames (<code>File "...", line N</code>) in milliseconds and routes directly into surgical code repair.</li>
+            </ul>
+          </li>
+          <li><strong><code>&lt;1 ms</code> Code Restore Points, Inline CodeLens &amp; Problems Panel:</strong>
+            <ul>
+              <li>Automatic pre-edit checkpoints before every file modification with instant <code>&lt;1 ms</code> Node-direct 1-click rollback (even while tokens are streaming or Live Preview holds focus), inline <code>Generate &amp; Run Tests</code> / <code>Diagnose &amp; Fix</code> CodeLens above Python and JS/TS symbols, VS Code Problems panel diagnostics, and a built-in GitHub Issue Reporter.</li>
+            </ul>
+          </li>
+        </ul>
+
+        <h2>Supported Pure-CPU Models &amp; <code>SLM Orchestrator</code></h2>
+        <p>
+          By default, <strong><code>SLM Orchestrator</code></strong> uses a <code>&lt;35 ms</code> router to dispatch each coding, Q&amp;A, SQL, or RAG step to the best local CPU model—while allowing developers to switch models in <code>&lt;1 ms</code> or paste any custom Hugging Face <code>.gguf</code> URL:
+        </p>
+
+        <div class="bench-scroll">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Model Name</th>
+                <th>Format / Runtime</th>
+                <th>Primary Role in Coding Studio</th>
+                <th>RAM Profile</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="highlight-row">
+                <td><strong>SLMAgents-HSPNet</strong> (<code>slm-hspnet-sentence-pointer</code>)</td>
+                <td>4-Level INT8 ONNX (353 MB)</td>
+                <td>Sub-second generation-free pointer RAG for grounded documentation &amp; workspace facts</td>
+                <td>2 GB+ (All laptops)</td>
+              </tr>
+              <tr class="highlight-row">
+                <td><strong>SLMAgents-Text2SQL-R1-1.5B</strong></td>
+                <td>Quantized GGUF + SQLite <code>EXPLAIN</code></td>
+                <td>Schema-linked SQL generation with fail-closed <code>EXPLAIN QUERY PLAN</code> verification</td>
+                <td>4 GB+ RAM</td>
+              </tr>
+              <tr>
+                <td><strong>Qwen3.5-0.8B</strong></td>
+                <td>Pure-CPU GGUF (Q8_0 · 70–75 tok/s)</td>
+                <td>Instant cached workspace Q&amp;A, fast summaries, and lightweight triage</td>
+                <td>4 GB+ RAM</td>
+              </tr>
+              <tr>
+                <td><strong>Qwen2.5-Coder-1.5B-Instruct</strong></td>
+                <td>Pure-CPU GGUF (Q4_K_M)</td>
+                <td>Fast surgical file patches, unit-test synthesis, and low-memory fallback</td>
+                <td>6 GB+ RAM</td>
+              </tr>
+              <tr>
+                <td><strong>Qwen2.5-Coder-3B-Instruct</strong></td>
+                <td>Pure-CPU GGUF (Q4_K_M)</td>
+                <td>Balanced daily Python, JavaScript, and Web UI synthesis &amp; self-correction</td>
+                <td>8 GB+ RAM</td>
+              </tr>
+              <tr>
+                <td><strong>Qwen3-4B-Instruct-2507</strong></td>
+                <td>Pure-CPU GGUF (Q4_K_M)</td>
+                <td>Multi-file architecture planning (<code>Plan</code> mode) and full-stack app generation</td>
+                <td>8–12 GB+ RAM</td>
+              </tr>
+              <tr>
+                <td><strong>Qwen3-8B</strong></td>
+                <td>Pure-CPU GGUF (Q4_K_M)</td>
+                <td>Deep multi-module refactoring on higher-headroom workstations (auto-falls back on 8 GB RAM)</td>
+                <td>16 GB+ RAM</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>60-Second Installation (VS Code &amp; Google Antigravity)</h2>
+        <pre><code># 1. Install directly in VS Code Quick Open (Cmd+P / Ctrl+P) or terminal:
+code --install-extension slmagents.slmagents-coding-studio
+
+# 2. Or install from the standalone .vsix bundle (VS Code / Antigravity / VSCodium):
+code --install-extension slmagents-coding-studio-0.3.0.vsix
+
+# 3. Native Google Antigravity Agent Plugin (.zip):
+#    Unpack slmagents-antigravity-plugin-0.3.0.zip into ~/.gemini/config/plugins/slmagents/
+#    (includes plugin.json + slmagents-harness MCP + slmagents-build-and-test skill + slmagents-app-tester agent)</code></pre>
+
+        <div style="margin-top: 2rem; padding-top: 1.35rem; border-top: 1px solid var(--border); display: flex; gap: 10px; flex-wrap: wrap;">
+          <a href="https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio" target="_blank" rel="noopener" class="btn btn-primary">Open on VS Code Marketplace</a>
+          <a href="ide_plugin_blog.html" class="btn btn-secondary">Read Developer Engineering Notes</a>
+          <a href="release_v2_1.html" class="btn btn-secondary">v2.1 HSPNet Release Notes</a>
+          <a href="https://github.com/SLMAgentsLab/SLMAgents" target="_blank" rel="noopener" class="btn btn-secondary">GitHub Repository</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js?v=103.0"></script>
+</body>
+</html>

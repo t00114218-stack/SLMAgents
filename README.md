@@ -32,8 +32,8 @@ github_repo: SLMAgentsLab/SLMAgents
 
 ## 60-Second Quick Start (Try Locally at Full CPU Speed)
 
-### Option 1: VS Code Coding Agent Extension *(Live on VS Code Marketplace)*
-Install [**SLMAgents — Pure-CPU Coding Agent & Test Verifier**](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio) (`code --install-extension slmagents.slmagents-coding-studio`) directly from the Visual Studio Code Extensions view.
+### Option 1: VS Code Coding Agent Extension *(v0.3.0 · Live on VS Code Marketplace)*
+Install [**SLMAgents — Pure-CPU Coding Agent & Test Verifier**](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio) (`code --install-extension slmagents.slmagents-coding-studio`) directly from the Visual Studio Code Extensions view · [Release Notes v0.3.0](https://www.slmagents.ai/release_ide_v0_3.html) · [Developer Blog](https://www.slmagents.ai/ide_plugin_blog.html).
 
 ### Option 2: One-Click Native OS Installers *(No Python Setup Required)*
 Download the standalone app + `./slm` CLI for **macOS (`.dmg`)**, **Windows (`.exe`)**, or **Linux (`.AppImage`)** from [www.slmagents.ai/#os-installers](https://www.slmagents.ai/#os-installers) or the [GitHub Releases](https://github.com/SLMAgentsLab/SLMAgents/releases) page.
@@ -61,6 +61,16 @@ python download_models.py --profile balanced
 ./slm serve --port 7860           # Local Web Chat (http://127.0.0.1:7860/chat.html) + OpenAI /v1 API
 ./slm mcp-serve                   # Native stdio MCP Server for Claude Desktop, Cursor & CLI agents
 ```
+
+---
+
+## What's New: VS Code & Antigravity Pure-CPU Coding Agent (`v0.3.0`)
+
+**SLMAgents Coding Studio (`v0.3.0`)** brings a full self-correcting Pure-CPU coding agent (`Agent`, `Plan`, and `Ask` modes) directly into **Visual Studio Code** and **Google Antigravity IDE** at **$0.00 API cost**:
+
+- 🧩 **VS Code Marketplace**: [`slmagents.slmagents-coding-studio`](https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio) · [GitHub Release (`ide-plugins-v0.3.0`)](https://github.com/SLMAgentsLab/SLMAgents/releases/tag/ide-plugins-v0.3.0)
+- 📋 **Release Notes & Engineering Story**: [v0.3.0 Release Notes](https://www.slmagents.ai/release_ide_v0_3.html) · [How We Built a Pure-CPU Coding Agent from Scratch](https://www.slmagents.ai/ide_plugin_blog.html)
+- ⚙️ **Key Capabilities**: 5-gate `.venv` Python self-corrector + 35-package PyPI import resolver, `~25 ms` Headless Node `vm` UI & WCAG Design Critic (`18.5s` single-pass Web UI builds), `~5.9s` cached session Q&A (`0` unintended file edits), offline `RapidOCR` screenshot traceback debugging, `<1 ms` Code Restore Points, and `SLM Orchestrator` routing across `Qwen3.5-0.8B`–`Qwen3-8B`, `SLMAgents-Text2SQL-R1-1.5B`, and `SLMAgents-HSPNet`.
 
 ---
 

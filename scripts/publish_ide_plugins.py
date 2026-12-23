@@ -120,26 +120,40 @@ def _gh_api_request(url: str, token: str, method: str = "GET", data: bytes | Non
 
 def publish_to_github_release(repo: str, token: str, tag: str, assets: List[Path]) -> Dict[str, Any]:
     """Creates or updates a GitHub Release on `repo` and uploads `.vsix` + Antigravity `.zip` assets."""
+    notes_file = REPO_ROOT / "docs" / "RELEASE_NOTES_IDE_PLUGIN_v0.3.0.md"
+    release_body = (
+        notes_file.read_text(encoding="utf-8")
+        if notes_file.is_file()
+        else (
+            "### SLMAgents — Pure-CPU Coding, App Builder & Test Verifier Plugins\n\n"
+            "- **VS Code & Antigravity IDE Extension (`.vsix`)**: `slmagents-coding-studio` — Sidebar Coding & Test Studio, inline `Generate & Run Tests` / `Diagnose & Fix` CodeLens, Problems panel diagnostics, `SLMAgents-Text2SQL-R1-1.5B` SQL verifier, and `SLMAgents-HSPNet` RAG.\n"
+            "- **Native Antigravity Agent Plugin (`.zip`)**: `slmagents` — `plugin.json` + `mcp_config.json` (`slmagents-harness`) + `slmagents-build-and-test` skill + `slmagents-app-tester` subagent.\n"
+        )
+    )
+    release_payload = json.dumps(
+        {
+            "tag_name": tag,
+            "name": f"SLMAgents Coding Studio ({tag}) — Pure-CPU Coding Agent for VS Code & Antigravity",
+            "body": release_body,
+            "draft": False,
+            "prerelease": False,
+            "make_latest": "true",
+        }
+    ).encode("utf-8")
+
     release: Dict[str, Any] = {}
     try:
-        release = _gh_api_request(f"https://api.github.com/repos/{repo}/releases/tags/{tag}", token)
+        existing = _gh_api_request(f"https://api.github.com/repos/{repo}/releases/tags/{tag}", token)
+        release = _gh_api_request(
+            f"https://api.github.com/repos/{repo}/releases/{existing['id']}",
+            token,
+            method="PATCH",
+            data=release_payload,
+        )
     except urllib.error.HTTPError as he:
         if he.code != 404:
             raise
-        body = json.dumps(
-            {
-                "tag_name": tag,
-                "name": f"SLMAgents VS Code & Antigravity Coding Plugins ({tag})",
-                "body": (
-                    "### SLMAgents — Pure-CPU Coding, App Builder & Test Verifier Plugins\n\n"
-                    "- **VS Code & Antigravity IDE Extension (`.vsix`)**: `slmagents-coding-studio` — Sidebar Coding & Test Studio, inline `Generate & Run Tests` / `Diagnose & Fix` CodeLens, Problems panel diagnostics, `SLMAgents-Text2SQL-R1-1.5B` SQL verifier, and `SLMAgents-HSPNet` RAG.\n"
-                    "- **Native Antigravity Agent Plugin (`.zip`)**: `slmagents` — `plugin.json` + `mcp_config.json` (`slmagents-harness`) + `slmagents-build-and-test` skill + `slmagents-app-tester` subagent.\n"
-                ),
-                "draft": False,
-                "prerelease": False,
-            }
-        ).encode("utf-8")
-        release = _gh_api_request(f"https://api.github.com/repos/{repo}/releases", token, method="POST", data=body)
+        release = _gh_api_request(f"https://api.github.com/repos/{repo}/releases", token, method="POST", data=release_payload)
 
     rel_id = release["id"]
     existing_assets = {a["name"]: a["id"] for a in (release.get("assets") or []) if isinstance(a, dict) and "name" in a}

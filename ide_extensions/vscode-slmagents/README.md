@@ -67,5 +67,7 @@
 ## Links
 
 - **Website**: [https://www.slmagents.ai](https://www.slmagents.ai)
+- **v0.3.0 Release Notes**: [https://www.slmagents.ai/release_ide_v0_3.html](https://www.slmagents.ai/release_ide_v0_3.html)
+- **Behind-the-Scenes Developer Blog**: [https://www.slmagents.ai/ide_plugin_blog.html](https://www.slmagents.ai/ide_plugin_blog.html)
 - **GitHub Repository**: [https://github.com/SLMAgentsLab/SLMAgents](https://github.com/SLMAgentsLab/SLMAgents)
 - **Issues & Feedback**: [https://github.com/SLMAgentsLab/SLMAgents/issues](https://github.com/SLMAgentsLab/SLMAgents/issues)
