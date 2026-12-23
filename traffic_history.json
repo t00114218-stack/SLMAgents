@@ -2,9 +2,9 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-23T09:41:19Z",
+  "updated_at": "2026-12-23T09:41:29Z",
   "totals": {
-    "unified_total_downloads": 14252,
+    "unified_total_downloads": 14257,
     "recent_30d_downloads": 2385,
     "recent_7d_downloads": 1089,
     "recent_24h_downloads": 252,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 707,
     "huggingface_30d": 688,
     "ide_plugins_total": 7,
-    "website_installers_total": 160,
+    "website_installers_total": 164,
     "stars": 4,
     "forks": 2,
     "watchers": 4
@@ -239,19 +239,19 @@
     "live": true,
     "storage_backend": "sqlite_wal",
     "instance_id": "a2ae8507396b",
-    "updated_at": "2026-12-23T09:41:17Z",
-    "total_downloads": 160,
-    "downloads_30d": 160,
-    "downloads_24h": 160,
+    "updated_at": "2026-12-23T09:41:29Z",
+    "total_downloads": 164,
+    "downloads_30d": 164,
+    "downloads_24h": 164,
     "macos_installer": 9,
     "windows_installer": 7,
-    "linux_installer": 5,
-    "agent_installers": 139,
-    "agent_macos": 50,
-    "agent_windows": 49,
-    "agent_linux": 40,
+    "linux_installer": 6,
+    "agent_installers": 142,
+    "agent_macos": 51,
+    "agent_windows": 50,
+    "agent_linux": 41,
     "by_agent": {
-      "rag": 8,
+      "rag": 11,
       "orchestrator": 7,
       "cli": 6,
       "code_interpreter": 6,
@@ -281,11 +281,11 @@
     },
     "by_page": {
       "index.html": 100,
-      "direct": 60
+      "direct": 64
     },
     "daily": {
       "2026-12-22": 153,
-      "2026-12-23": 7
+      "2026-12-23": 11
     },
     "sessions": {
       "14a0ec25111b": {
@@ -375,19 +375,19 @@
       "a2ae8507396b": {
         "macos_installer": 2,
         "windows_installer": 2,
-        "linux_installer": 1,
-        "agent_macos": 2,
-        "agent_windows": 0,
-        "agent_linux": 0,
+        "linux_installer": 2,
+        "agent_macos": 3,
+        "agent_windows": 1,
+        "agent_linux": 1,
         "by_agent": {
           "cli": 1,
-          "rag": 1
+          "rag": 4
         },
         "by_page": {
-          "direct": 7
+          "direct": 11
         },
         "daily": {
-          "2026-12-23": 7
+          "2026-12-23": 11
         }
       },
       "b7f0b2ad8d56": {
@@ -459,14 +459,14 @@
         "id": "linux-installer",
         "name": "Linux Standalone AppImage",
         "slug": ".AppImage \u00b7 Ubuntu / Debian / Fedora",
-        "downloads": 5,
+        "downloads": 6,
         "url": "#os-installers"
       },
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (50) \u00b7 Win (49) \u00b7 Linux (40)",
-        "downloads": 139,
+        "slug": "macOS (51) \u00b7 Win (50) \u00b7 Linux (41)",
+        "downloads": 142,
         "url": "#os-installers"
       }
     ]
