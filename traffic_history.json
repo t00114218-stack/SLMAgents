@@ -2,9 +2,9 @@
   "repo": "t00114218-stack/SLMAgents",
   "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-23T09:41:09Z",
+  "updated_at": "2026-12-23T09:41:19Z",
   "totals": {
-    "unified_total_downloads": 14250,
+    "unified_total_downloads": 14252,
     "recent_30d_downloads": 2385,
     "recent_7d_downloads": 1089,
     "recent_24h_downloads": 252,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 707,
     "huggingface_30d": 688,
     "ide_plugins_total": 7,
-    "website_installers_total": 158,
+    "website_installers_total": 160,
     "stars": 4,
     "forks": 2,
     "watchers": 4
@@ -239,20 +239,20 @@
     "live": true,
     "storage_backend": "sqlite_wal",
     "instance_id": "a2ae8507396b",
-    "updated_at": "2026-12-23T09:41:05Z",
-    "total_downloads": 158,
-    "downloads_30d": 158,
-    "downloads_24h": 158,
+    "updated_at": "2026-12-23T09:41:17Z",
+    "total_downloads": 160,
+    "downloads_30d": 160,
+    "downloads_24h": 160,
     "macos_installer": 9,
-    "windows_installer": 6,
+    "windows_installer": 7,
     "linux_installer": 5,
-    "agent_installers": 138,
-    "agent_macos": 49,
+    "agent_installers": 139,
+    "agent_macos": 50,
     "agent_windows": 49,
     "agent_linux": 40,
     "by_agent": {
+      "rag": 8,
       "orchestrator": 7,
-      "rag": 7,
       "cli": 6,
       "code_interpreter": 6,
       "meeting_summarizer": 6,
@@ -281,11 +281,11 @@
     },
     "by_page": {
       "index.html": 100,
-      "direct": 58
+      "direct": 60
     },
     "daily": {
       "2026-12-22": 153,
-      "2026-12-23": 5
+      "2026-12-23": 7
     },
     "sessions": {
       "14a0ec25111b": {
@@ -374,19 +374,20 @@
       },
       "a2ae8507396b": {
         "macos_installer": 2,
-        "windows_installer": 1,
+        "windows_installer": 2,
         "linux_installer": 1,
-        "agent_macos": 1,
+        "agent_macos": 2,
         "agent_windows": 0,
         "agent_linux": 0,
         "by_agent": {
-          "cli": 1
+          "cli": 1,
+          "rag": 1
         },
         "by_page": {
-          "direct": 5
+          "direct": 7
         },
         "daily": {
-          "2026-12-23": 5
+          "2026-12-23": 7
         }
       },
       "b7f0b2ad8d56": {
@@ -451,7 +452,7 @@
         "id": "windows-installer",
         "name": "Windows 10 / 11 Setup",
         "slug": ".exe \u00b7 64-bit Portable Runtime",
-        "downloads": 6,
+        "downloads": 7,
         "url": "#os-installers"
       },
       {
@@ -464,8 +465,8 @@
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (49) \u00b7 Win (49) \u00b7 Linux (40)",
-        "downloads": 138,
+        "slug": "macOS (50) \u00b7 Win (49) \u00b7 Linux (40)",
+        "downloads": 139,
         "url": "#os-installers"
       }
     ]
