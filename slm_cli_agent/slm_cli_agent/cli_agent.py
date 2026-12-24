@@ -203,10 +203,21 @@ class SLMCLIAgent:
             return "git status"
         return "echo 'Specify target path or load local SLM model'"
 
+    @staticmethod
+    def _is_execution_disabled() -> bool:
+        if (os.environ.get("SPACE_ID") or "").strip() or (os.environ.get("SPACE_AUTHOR_NAME") or "").strip():
+            return True
+        for k in ("SLM_PUBLIC_DEMO", "SLM_DISABLE_SHELL_EXECUTION", "SLM_DISABLE_CODE_EXECUTION", "HF_SPACE"):
+            if str(os.environ.get(k) or "").strip().lower() in ("1", "true", "yes", "on"):
+                return True
+        return False
+
     def execute_command(self, cmd: str) -> tuple[int, str, str]:
         """
         Safely executes the proposed shell command locally with built-in defense sequences.
         """
+        if self._is_execution_disabled():
+            return -1, "", "Execution Blocked: shell command execution is disabled on the public demo."
         if not cmd or not cmd.strip():
             return -1, "", "Execution Blocked: Empty command."
 
@@ -227,9 +238,15 @@ class SLMCLIAgent:
             return 0, "[Informational Shell Command Template]", ""
 
         try:
+            secret_subs = ("SECRET", "TOKEN", "API_KEY", "PASSWORD", "PRIVATE_KEY", "CREDENTIAL")
+            scrubbed_env = {
+                k: v for k, v in os.environ.items()
+                if not any(sub in k.upper() for sub in secret_subs)
+            }
             res = subprocess.run(
                 cmd,
                 shell=True,
+                env=scrubbed_env,
                 capture_output=True,
                 text=True,
                 timeout=10.0
@@ -254,7 +271,13 @@ class SLMCLIAgent:
         cmd_l = (command or "").strip().lower()
         is_template = any(ph in (command or "") for ph in ["/path/to/", "<", ">", "your_"])
         if command and not is_template:
-            if any(cmd_l.startswith(p) for p in mutating_prefixes):
+            if self._is_execution_disabled():
+                ret_code, stdout, stderr = (
+                    0,
+                    "[Shell execution is disabled on the public demo. Install SLMAgents locally to run commands.]",
+                    "",
+                )
+            elif any(cmd_l.startswith(p) for p in mutating_prefixes):
                 ret_code, stdout, stderr = -1, "", "Execution Blocked: Mutating shell command requires explicit confirmation."
             else:
                 ret_code, stdout, stderr = self.execute_command(command)

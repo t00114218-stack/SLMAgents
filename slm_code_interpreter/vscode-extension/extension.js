@@ -1,5 +1,21 @@
 const vscode = require('vscode');
 const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+function loadLocalHelperToken() {
+    if (process.env.SLM_CODE_HELPER_TOKEN && process.env.SLM_CODE_HELPER_TOKEN.trim()) {
+        return process.env.SLM_CODE_HELPER_TOKEN.trim();
+    }
+    try {
+        const tokPath = path.join(os.homedir(), '.slm_harness', 'code_interpreter_helper.token');
+        if (fs.existsSync(tokPath)) {
+            return fs.readFileSync(tokPath, 'utf8').trim();
+        }
+    } catch (e) {}
+    return '';
+}
 
 let outputChannel;
 
@@ -53,16 +69,22 @@ async function runAgentInstruction(instruction) {
     }, async (progress) => {
         return new Promise((resolve) => {
             const data = JSON.stringify({ instruction: instruction, max_retries: 3 });
+            const helperToken = loadLocalHelperToken();
+            const reqHeaders = {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(data, 'utf8')
+            };
+            if (helperToken) {
+                reqHeaders['Authorization'] = `Bearer ${helperToken}`;
+                reqHeaders['X-SLM-Token'] = helperToken;
+            }
 
             const options = {
                 hostname: '127.0.0.1',
                 port: 8085,
                 path: '/execute',
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Content-Length': data.length
-                }
+                headers: reqHeaders
             };
 
             const req = http.request(options, (res) => {

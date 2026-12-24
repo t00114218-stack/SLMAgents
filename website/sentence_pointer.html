@@ -202,6 +202,46 @@ https://www.hdfcbank.com/personal/save/safe-deposit-locker</textarea>
   </div>
 
   <script>
+    (function installSentencePointerAuthFetch() {
+      if (typeof window === "undefined" || typeof window.fetch !== "function" || window.__slmAuthFetchInstalled) return;
+      window.__slmAuthFetchInstalled = true;
+      const nativeFetch = window.fetch.bind(window);
+      let cachedUiToken = "";
+      async function getTok(force) {
+        if (cachedUiToken && !force) return cachedUiToken;
+        try {
+          const r = await nativeFetch("/api/auth/session", { method: "GET", credentials: "same-origin" });
+          if (r.ok) {
+            const d = await r.json();
+            cachedUiToken = (d && d.ui_token) ? String(d.ui_token) : "";
+          }
+        } catch (e) {}
+        return cachedUiToken;
+      }
+      window.fetch = async function(input, init) {
+        const method = ((init && init.method) || "GET").toUpperCase();
+        const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+        if (method !== "GET" && method !== "HEAD" && urlStr.startsWith("/api/") && urlStr !== "/api/auth/session") {
+          const tok = await getTok(false);
+          const nextInit = Object.assign({ credentials: "same-origin" }, init || {});
+          const hdrs = new Headers((init && init.headers) || {});
+          if (tok && !hdrs.has("X-SLM-Token")) hdrs.set("X-SLM-Token", tok);
+          nextInit.headers = hdrs;
+          let res = await nativeFetch(input, nextInit);
+          if (res && res.status === 401) {
+            const fresh = await getTok(true);
+            if (fresh) {
+              hdrs.set("X-SLM-Token", fresh);
+              nextInit.headers = hdrs;
+              res = await nativeFetch(input, nextInit);
+            }
+          }
+          return res;
+        }
+        return nativeFetch(input, init);
+      };
+    })();
+
     let currentSentences = [];
     let lastPickedOrderMap = {};
     let lastPickedSpanMap = {};

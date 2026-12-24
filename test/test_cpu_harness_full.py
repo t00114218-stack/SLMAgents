@@ -465,8 +465,10 @@ class PureCPUHarnessFullTests(unittest.TestCase):
     def test_09_plane9_fastapi_studio_sse_cancel_and_openai_v1(self) -> None:
         from fastapi.testclient import TestClient
         import main
+        from slm_harness.governance.http_security import get_or_create_server_api_token
 
-        with TestClient(main.app) as client:
+        auth_headers = {"Authorization": f"Bearer {get_or_create_server_api_token()}"}
+        with TestClient(main.app, headers=auth_headers) as client:
             # Offline studio HTML & vendored JS/CSS check (zero external CDN scripts)
             r_html = client.get("/chat.html")
             self.assertEqual(r_html.status_code, 200)

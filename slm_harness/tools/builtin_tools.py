@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 
 from ..config import get_config
 from ..context.artifacts import get_artifact_store
+from ..governance.http_security import is_code_execution_allowed, is_public_demo_mode, is_shell_execution_allowed
 from ..governance.policy import (
     RiskLevel,
     WorkspaceJail,
@@ -477,6 +478,8 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 9. python_sandbox
     def _python_sandbox(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
+        if not is_code_execution_allowed():
+            return "Python sandbox execution is disabled on the public demo. Install SLMAgents locally to execute Python scripts."
         code = str(args.get("code") or "")
         ver = verify_python_code(
             code,
@@ -586,6 +589,8 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 13. shell_exec
     def _shell_exec(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
+        if not is_shell_execution_allowed():
+            return "Shell execution is disabled on the public demo. Install SLMAgents locally to run workspace shell commands."
         cmd = str(args.get("command") or "").strip()
         res = run_sandboxed_subprocess(
             cmd,
@@ -676,6 +681,8 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
 
     # 16. machine_control (Universal OS & Machine Control Plane)
     def _machine_control(args: Dict[str, Any], ctx: ToolExecutionContext) -> str:
+        if is_public_demo_mode():
+            return "Host machine control actions are disabled on the public demo. Install SLMAgents locally to use OS automation."
         from .machine_control import MachineControlEngine
 
         task_query = str(args.get("task") or args.get("query") or "")

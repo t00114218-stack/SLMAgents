@@ -1,3 +1,75 @@
+// Same-Origin UI Session Token Wrapper (Protects /api/* & /v1/* mutations against CSRF & unauthenticated calls)
+(function installSlmSameOriginAuthWrapper() {
+  if (typeof window === "undefined" || typeof window.fetch !== "function" || window.__slmAuthFetchInstalled) {
+    return;
+  }
+  window.__slmAuthFetchInstalled = true;
+  const nativeFetch = window.fetch.bind(window);
+  let cachedUiToken = "";
+  let inflightBootstrap = null;
+
+  function isSameOriginProtectedApi(input, init) {
+    const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
+    const rawUrl = typeof input === "string" ? input : (input && input.url ? input.url : "");
+    if (!rawUrl) return false;
+    try {
+      const resolved = new URL(rawUrl, window.location.origin);
+      const isLocalFileBridge = window.location.protocol === "file:" && (resolved.hostname === "localhost" || resolved.hostname === "127.0.0.1");
+      if (resolved.origin !== window.location.origin && !isLocalFileBridge) return false;
+      if (resolved.pathname === "/api/auth/session") return false;
+      return resolved.pathname.startsWith("/api/") || resolved.pathname.startsWith("/v1/");
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function ensureUiToken(forceRefresh) {
+    if (cachedUiToken && !forceRefresh) return cachedUiToken;
+    if (inflightBootstrap && !forceRefresh) return inflightBootstrap;
+    const authUrl = window.location.protocol === "file:" ? "http://localhost:7860/api/auth/session" : "/api/auth/session";
+    inflightBootstrap = nativeFetch(authUrl, { method: "GET", credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        cachedUiToken = (d && d.ui_token) ? String(d.ui_token) : "";
+        inflightBootstrap = null;
+        return cachedUiToken;
+      })
+      .catch(() => {
+        inflightBootstrap = null;
+        return "";
+      });
+    return inflightBootstrap;
+  }
+
+  window.fetch = async function slmAuthenticatedFetch(input, init) {
+    if (!isSameOriginProtectedApi(input, init)) {
+      return nativeFetch(input, init);
+    }
+    const tok = await ensureUiToken(false);
+    const nextInit = Object.assign({}, init || {});
+    const hdrs = new Headers((init && init.headers) || (input instanceof Request ? input.headers : undefined) || {});
+    if (tok && !hdrs.has("X-SLM-Token") && !hdrs.has("Authorization")) {
+      hdrs.set("X-SLM-Token", tok);
+    }
+    if (!hdrs.has("Content-Type") && !(nextInit.body instanceof FormData) && !(nextInit.body instanceof Blob)) {
+      hdrs.set("Content-Type", "application/json");
+    }
+    nextInit.headers = hdrs;
+    if (!nextInit.credentials) nextInit.credentials = "same-origin";
+    let resp = await nativeFetch(input, nextInit);
+    if (resp && resp.status === 401) {
+      const freshTok = await ensureUiToken(true);
+      if (freshTok && freshTok !== tok) {
+        hdrs.set("X-SLM-Token", freshTok);
+        nextInit.headers = hdrs;
+        resp = await nativeFetch(input, nextInit);
+      }
+    }
+    return resp;
+  };
+})();
+
 // SLM Agent Module Metadata (Global Constant)
 var ALL_AGENTS_METADATA = window.ALL_AGENTS_METADATA = [
   {

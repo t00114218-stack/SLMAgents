@@ -130,16 +130,270 @@ def prewarm_all_models():
         print(f"[System] Harness startup note: {e}")
 
 if FastAPI is not None:
+    from slm_harness.governance.http_security import (
+        SESSION_COOKIE_NAME,
+        check_rate_limit,
+        get_allowed_cors_origins,
+        get_or_create_server_api_token,
+        is_hosted_hf_space,
+        is_loopback_ip,
+        is_public_demo_mode,
+        is_trusted_origin,
+        issue_browser_session_cookie,
+        issue_ui_csrf_token,
+        requires_strict_bearer_token,
+        validate_safe_external_http_url,
+        verify_admin_token,
+        verify_bearer_or_header_api_token,
+        verify_browser_session_cookie,
+        verify_ui_csrf_token,
+    )
+
     app = FastAPI(title="SLM Agents Developer Portal")
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=get_allowed_cors_origins(),
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-SLM-Token"],
     )
+
+    _PUBLIC_DEMO_DISABLED_EXACT = {
+        "/api/system/update/push",
+        "/api/system/update/pull",
+        "/api/installers/install-local",
+        "/api/runs/force-quit",
+        "/api/ide/build-app",
+        "/api/ide/fix-code",
+        "/api/ide/generate-tests",
+        "/api/ide/diagnose-and-test",
+        "/api/ide/restore-points",
+        "/api/ide/restore-points/create",
+        "/api/ide/restore-points/restore",
+        "/api/ide/models/add-hf",
+        "/api/ide/models/select",
+    }
+    _PUBLIC_DEMO_DISABLED_PREFIXES = (
+        "/api/projects/builder/",
+        "/api/harness/personalize/chrome-profiles",
+        "/api/harness/personalize/jobs/",
+        "/api/harness/personalize/emails/",
+        "/api/harness/personalize/dashboard/run",
+    )
+    _UNAUTHENTICATED_POST_ALLOWLIST = {
+        "/api/telemetry/ide-install",
+        "/api/harness/session/end",
+        "/api/harness/session/touch",
+    }
+    _MULTIPART_UPLOAD_PATHS = {
+        "/api/upload",
+        "/api/parse_file",
+    }
+
+    def _is_multipart_route(path_norm: str) -> bool:
+        if path_norm in _MULTIPART_UPLOAD_PATHS:
+            return True
+        return path_norm.startswith("/api/projects/") and path_norm.endswith(("/upload", "/parse_file"))
+
+    def _requires_route_auth(method_u: str, path_norm: str) -> bool:
+        if method_u == "OPTIONS":
+            return False
+        if path_norm in _PUBLIC_DEMO_DISABLED_EXACT or path_norm.startswith(_PUBLIC_DEMO_DISABLED_PREFIXES):
+            if method_u in ("POST", "PUT", "PATCH", "DELETE") or path_norm.endswith(("/browse-dirs", "/pick-folder")):
+                return True
+        if method_u in ("POST", "PUT", "PATCH", "DELETE"):
+            if path_norm in _UNAUTHENTICATED_POST_ALLOWLIST:
+                return False
+            if path_norm.startswith(("/api/", "/v1/")):
+                return True
+        return False
+
+    @app.get("/api/auth/session")
+    async def api_auth_session_bootstrap(request: Request):
+        auth_hdr = request.headers.get("authorization", "")
+        x_tok = request.headers.get("x-slm-token", "")
+        ua = request.headers.get("user-agent", "")
+        host_hdr = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+        origin_hdr = request.headers.get("origin", "")
+        referer_hdr = request.headers.get("referer", "")
+        sec_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        client_ip = request.client.host if request.client else ""
+
+        if verify_bearer_or_header_api_token(auth_hdr, x_tok):
+            sess_cookie = request.cookies.get(SESSION_COOKIE_NAME, "")
+            bind_ctx = ua if is_hosted_hf_space() else f"{sess_cookie}|{ua}"
+            return {
+                "authenticated": True,
+                "public_demo": is_public_demo_mode(),
+                "ui_token": issue_ui_csrf_token(bind_ctx),
+            }
+
+        if requires_strict_bearer_token():
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Authentication required. Pass Authorization: Bearer <SLM_API_TOKEN>."},
+            )
+
+        if origin_hdr and not is_trusted_origin(origin_hdr, expected_host=host_hdr):
+            return JSONResponse(status_code=403, content={"detail": "Untrusted Origin."})
+
+        if is_hosted_hf_space():
+            if sec_site == "cross-site" and not (
+                is_trusted_origin(origin_hdr, expected_host=host_hdr)
+                or is_trusted_origin(referer_hdr, expected_host=host_hdr)
+            ):
+                return JSONResponse(status_code=403, content={"detail": "Cross-site token bootstrap forbidden."})
+            return {
+                "authenticated": True,
+                "public_demo": True,
+                "code_execution_enabled": False,
+                "ui_token": issue_ui_csrf_token(ua),
+            }
+
+        if sec_site == "cross-site":
+            return JSONResponse(status_code=403, content={"detail": "Cross-site requests forbidden."})
+        if not is_loopback_ip(client_ip):
+            return JSONResponse(status_code=401, content={"detail": "Non-loopback access requires Authorization: Bearer <SLM_API_TOKEN>."})
+
+        sess_cookie = request.cookies.get(SESSION_COOKIE_NAME, "")
+        set_new_cookie = False
+        if not verify_browser_session_cookie(sess_cookie):
+            if sec_site == "same-origin" or (not origin_hdr and is_trusted_origin(referer_hdr, expected_host=host_hdr)):
+                sess_cookie = issue_browser_session_cookie()
+                set_new_cookie = True
+            else:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Missing valid local browser session. Load the UI directly or pass Authorization: Bearer <SLM_API_TOKEN>."},
+                )
+
+        resp_data = {
+            "authenticated": True,
+            "public_demo": is_public_demo_mode(),
+            "ui_token": issue_ui_csrf_token(f"{sess_cookie}|{ua}"),
+        }
+        resp = JSONResponse(status_code=200, content=resp_data)
+        if set_new_cookie:
+            is_https = (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
+            resp.set_cookie(
+                key=SESSION_COOKIE_NAME,
+                value=sess_cookie,
+                httponly=True,
+                samesite="strict",
+                secure=is_https,
+                path="/",
+            )
+        return resp
+
+    @app.middleware("http")
+    async def _slm_http_security_middleware(request: Request, call_next):
+        method_u = request.method.upper()
+        path_norm = request.url.path.rstrip("/") or "/"
+        auth_hdr = request.headers.get("authorization", "")
+        x_tok = request.headers.get("x-slm-token", "")
+        host_hdr = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+        origin_hdr = request.headers.get("origin", "")
+        referer_hdr = request.headers.get("referer", "")
+        sec_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        ua = request.headers.get("user-agent", "")
+        client_ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+
+        # 1. Hard-block local/system/host-mutating endpoints on public demo
+        if is_public_demo_mode() and method_u != "OPTIONS":
+            is_demo_blocked = (
+                path_norm in _PUBLIC_DEMO_DISABLED_EXACT
+                or (
+                    path_norm.startswith(_PUBLIC_DEMO_DISABLED_PREFIXES)
+                    and (method_u in ("POST", "PUT", "PATCH", "DELETE") or path_norm.endswith(("/browse-dirs", "/pick-folder")))
+                )
+            )
+            if is_demo_blocked and not verify_admin_token(auth_hdr, x_tok):
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "This local-system/administrative endpoint is disabled on the public demo."},
+                )
+
+        # 2. Extra opt-in lock on git push everywhere
+        if path_norm == "/api/system/update/push" and method_u == "POST":
+            if os.environ.get("SLM_ENABLE_GIT_PUSH", "0") != "1" and not verify_admin_token(auth_hdr, x_tok):
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Git push via HTTP API is disabled unless SLM_ENABLE_GIT_PUSH=1 is explicitly set."},
+                )
+
+        # 3. Protected routes: Origin/CSRF, Content-Type, and Token/Session Auth
+        if _requires_route_auth(method_u, path_norm) and path_norm != "/api/auth/session":
+            has_api_bearer = verify_bearer_or_header_api_token(auth_hdr, x_tok)
+
+            if origin_hdr and not is_trusted_origin(origin_hdr, expected_host=host_hdr):
+                return JSONResponse(status_code=403, content={"detail": "Forbidden cross-origin request."})
+
+            if not has_api_bearer:
+                if sec_site == "cross-site":
+                    if not (
+                        is_hosted_hf_space()
+                        and (is_trusted_origin(origin_hdr, expected_host=host_hdr) or is_trusted_origin(referer_hdr, expected_host=host_hdr))
+                    ):
+                        return JSONResponse(status_code=403, content={"detail": "Cross-site request blocked."})
+
+            if method_u in ("POST", "PUT", "PATCH") and not _is_multipart_route(path_norm):
+                ct_main = (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+                if ct_main != "application/json":
+                    return JSONResponse(
+                        status_code=415,
+                        content={"detail": "Unsupported Media Type: Content-Type must be application/json."},
+                    )
+
+            authenticated = has_api_bearer
+            if not authenticated and not requires_strict_bearer_token():
+                if is_hosted_hf_space():
+                    authenticated = verify_ui_csrf_token(x_tok, ua)
+                elif is_loopback_ip(request.client.host if request.client else ""):
+                    sess_cookie = request.cookies.get(SESSION_COOKIE_NAME, "")
+                    if verify_browser_session_cookie(sess_cookie):
+                        authenticated = verify_ui_csrf_token(x_tok, f"{sess_cookie}|{ua}")
+
+            if not authenticated:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Authentication required. Pass Authorization: Bearer <SLM_API_TOKEN> or use an authenticated same-origin UI session."},
+                )
+
+            if is_public_demo_mode() and not has_api_bearer:
+                if not check_rate_limit(client_ip, limit=45, window_sec=60.0):
+                    return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Please wait a moment and retry."})
+
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+
+        if (
+            method_u == "GET"
+            and not requires_strict_bearer_token()
+            and not is_hosted_hf_space()
+            and sec_site != "cross-site"
+            and is_loopback_ip(request.client.host if request.client else "")
+            and (path_norm == "/" or path_norm.endswith(".html"))
+        ):
+            existing_cookie = request.cookies.get(SESSION_COOKIE_NAME, "")
+            if not verify_browser_session_cookie(existing_cookie):
+                is_https = (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https"
+                response.set_cookie(
+                    key=SESSION_COOKIE_NAME,
+                    value=issue_browser_session_cookie(),
+                    httponly=True,
+                    samesite="strict",
+                    secure=is_https,
+                    path="/",
+                )
+        return response
+
     @app.on_event("startup")
     async def startup_event():
+        get_or_create_server_api_token()
         prewarm_all_models()
 
     @app.on_event("shutdown")
@@ -1413,11 +1667,13 @@ def run_web_agent(inputs):
 def run_cli(inputs):
     get_shared_onnx_genai()
     from slm_cli_agent import SLMCLIAgent
+    from slm_harness.governance.http_security import is_public_demo_mode
     agent = SLMCLIAgent()
     query = inputs.get("query") or inputs.get("message") or inputs.get("question") or inputs.get("text") or inputs.get("user_input") or ""
+    safe_sys_prompt = None if is_public_demo_mode() else inputs.get("system_prompt")
     return agent.run(
         query=query,
-        system_prompt=inputs.get("system_prompt"),
+        system_prompt=safe_sys_prompt,
         user_input=inputs.get("user_input"),
         token_callback=inputs.get("token_callback")
     )
@@ -1425,13 +1681,15 @@ def run_cli(inputs):
 def run_code_interpreter(inputs):
     get_shared_onnx_genai()
     from slm_code_interpreter import SLMCodeInterpreter
+    from slm_harness.governance.http_security import is_public_demo_mode
     agent = SLMCodeInterpreter()
     session_id = inputs.get("session_id", "default_session")
     instruction = (inputs.get("code") or inputs.get("instruction") or inputs.get("message") or inputs.get("query") or "").strip()
+    safe_sys_prompt = None if is_public_demo_mode() else inputs.get("system_prompt")
     
     res = agent.run(
         instruction=instruction,
-        system_prompt=inputs.get("system_prompt"),
+        system_prompt=safe_sys_prompt,
         user_input=inputs.get("user_input"),
         token_callback=inputs.get("token_callback")
     )
@@ -4583,6 +4841,11 @@ if app is not None:
         do_debrand = bool(body.get("debrand", False))
         if not urls:
             raise HTTPException(status_code=400, detail="Provide at least one URL in 'urls' or 'url'.")
+        for candidate_u in urls[:8]:
+            try:
+                validate_safe_external_http_url(candidate_u)
+            except ValueError as ssrf_err:
+                raise HTTPException(status_code=400, detail=f"Rejected URL '{candidate_u}': {ssrf_err}")
 
         from slm_sentence_pointer.crawler import extract_jsonld_faqs
         from slm_sentence_pointer.debrander import DomainDebrander
@@ -4711,6 +4974,11 @@ if app is not None:
         replace_existing = bool(body.get("replace_existing", False))
         if not urls:
             raise HTTPException(status_code=400, detail="Provide at least one URL in 'urls' or 'url'.")
+        for candidate_u in urls[:8]:
+            try:
+                validate_safe_external_http_url(candidate_u)
+            except ValueError as ssrf_err:
+                raise HTTPException(status_code=400, detail=f"Rejected URL '{candidate_u}': {ssrf_err}")
         try:
             return await asyncio.to_thread(
                 lambda: get_shared_vector_sentence_rag().index_urls(
@@ -4748,4 +5016,6 @@ if os.path.exists(website_path):
 if __name__ == "__main__":
     import uvicorn
     reload_enabled = os.environ.get("SLM_DEV_RELOAD", "0") == "1"
-    uvicorn.run("main:app", host="0.0.0.0", port=7860, reload=reload_enabled)
+    bind_host = os.environ.get("SLM_HOST", "127.0.0.1")
+    bind_port = int(os.environ.get("SLM_PORT", "7860"))
+    uvicorn.run("main:app", host=bind_host, port=bind_port, reload=reload_enabled)

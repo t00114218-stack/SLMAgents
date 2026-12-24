@@ -11,6 +11,7 @@ import uuid
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from slm_harness.governance.http_security import get_or_create_server_api_token
 
 from main import app
 from slm_harness.governance.policy import get_folder_permission_manager
@@ -562,7 +563,7 @@ class ApiServerProjectCanvasAndVerifyTests(unittest.TestCase):
                 "    def test_v(self):\n"
                 "        self.assertEqual(DemoEngine().handle_action({'action': 'get_state'})['status'], 'ok')\n"
             )
-        self.client = TestClient(app)
+        self.client = TestClient(app, headers={"Authorization": f"Bearer {get_or_create_server_api_token()}"})
 
     def tearDown(self) -> None:
         self.perm_mgr.revoke_permission(self.proj_dir)
@@ -1156,7 +1157,7 @@ class UiCanvasSelfImproveLoopTests(unittest.TestCase):
         self.assertTrue(is_ui_self_improve_request("check ui on canvas and fix overflow"))
         self.assertFalse(is_ui_self_improve_request("optimize SQLite query in engine.py"))
 
-        client = TestClient(app)
+        client = TestClient(app, headers={"Authorization": f"Bearer {get_or_create_server_api_token()}"})
 
         # Reject engine directory inspection cleanly
         bad_res = client.post("/api/projects/builder/inspect-ui", json={"folder_path": os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))})
@@ -1479,7 +1480,7 @@ class LiveAppRunnerAndCanvasRunTests(unittest.TestCase):
         self.assertIsNone(pm_reloaded.get_active_folder())
 
     def test_live_app_runner_api_routes_and_state_machine_run_stop(self):
-        client = TestClient(app)
+        client = TestClient(app, headers={"Authorization": f"Bearer {get_or_create_server_api_token()}"})
 
         # 1. Start Flask-compat app via /api/projects/builder/run -> state & action proxy
         r_run = client.post("/api/projects/builder/run", json={"folder_path": self.flask_dir, "project_slug": "flask_budget_app"})

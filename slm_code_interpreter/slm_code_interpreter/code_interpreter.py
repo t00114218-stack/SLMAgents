@@ -9,7 +9,7 @@ try:
 except ImportError:
     og = None
 
-from .executor import run_code_safely
+from .executor import _is_execution_disabled, run_code_safely
 
 def load_config() -> tuple[dict, str]:
     config_paths = [
@@ -382,9 +382,25 @@ class SLMCodeInterpreter:
                 })
                 continue
 
-            # Ensure pure python is passed to sandbox
+            # Ensure pure python is passed to sandbox (or AST-checked only on public demo)
             pure_code = self._sanitize_python_code(code)
-            ret_code, stdout, stderr = self._execute_sandbox(pure_code)
+            if _is_execution_disabled():
+                import ast
+                try:
+                    ast.parse(pure_code)
+                    return {
+                        "success": True,
+                        "stdout": "[Code execution is disabled on the public demo. Install SLMAgents locally to run generated Python inside the local sandbox.]",
+                        "stderr": "",
+                        "code": pure_code,
+                        "attempts": attempt + 1,
+                        "execution_disabled": True,
+                        "response": f"```python\n{pure_code}\n```",
+                    }
+                except SyntaxError as syn_err:
+                    ret_code, stdout, stderr = 1, "", f"SyntaxError: {syn_err}"
+            else:
+                ret_code, stdout, stderr = self._execute_sandbox(pure_code)
             
             # Guardrail check: verify code execution
             pure_code, stdout, stderr, ret_code = self._verify_and_clean_code(instruction, pure_code, ret_code, stdout, stderr)

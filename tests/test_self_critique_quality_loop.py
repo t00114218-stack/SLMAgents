@@ -468,7 +468,8 @@ def test_cocurated_plan_permission_gate_and_phased_slm_development() -> None:
                 assert os.path.isfile(os.path.join(proj_dir, req_file)), f"Missing synthesized file {req_file}"
 
             # --- Verify Live FastAPI Static Serving & Dynamic Domain Engine Action Execution ---
-            client = TestClient(main_app_mod.app)
+            from slm_harness.governance.http_security import get_or_create_server_api_token
+            client = TestClient(main_app_mod.app, headers={"Authorization": f"Bearer {get_or_create_server_api_token()}"})
             live_html = client.get(f"/projects/{proj_slug}/index.html")
             assert live_html.status_code == 200
             assert "<html" in live_html.text.lower()
@@ -591,8 +592,9 @@ def test_production_readiness_cross_check_all_requirements() -> None:
     # 3. End-to-End FastAPI HTTP Browse Dirs, Permission Grant & Window-Switch Resilient Stage-1 Plan Discovery
     from slm_harness.governance.policy import is_inside_slm_engine_folder
 
+    from slm_harness.governance.http_security import get_or_create_server_api_token
     perm_mgr = get_folder_permission_manager()
-    client = TestClient(main_app_mod.app)
+    client = TestClient(main_app_mod.app, headers={"Authorization": f"Bearer {get_or_create_server_api_token()}"})
 
     # Verify SLMAgents folder itself is Clean & Strictly Blocked as a Build Target over HTTP
     assert not os.path.exists(os.path.join(repo_root, "projects")), (

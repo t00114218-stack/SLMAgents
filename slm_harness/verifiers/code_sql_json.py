@@ -15,6 +15,7 @@ import tempfile
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..governance.http_security import is_code_execution_allowed
 from ..governance.policy import run_sandboxed_subprocess
 from ..runtime.arena import CancellationToken
 from ..runtime.constrained import extract_and_repair_json
@@ -76,8 +77,9 @@ def verify_python_code(
             error_feedback=err_msg,
         )
 
-    if not execute:
-        return VerificationOutcome(passed=True, output="AST valid", cleaned_artifact=code)
+    if not execute or not is_code_execution_allowed():
+        note = "AST valid" if not execute else "AST valid (code execution disabled on public demo)"
+        return VerificationOutcome(passed=True, output=note, cleaned_artifact=code)
 
     fd, tmp_py = tempfile.mkstemp(suffix=".py", prefix="slm_verify_")
     os.close(fd)
