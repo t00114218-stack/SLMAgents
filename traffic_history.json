@@ -1,23 +1,23 @@
 {
   "repo": "SLMAgentsLab/SLMAgents",
-  "refresh_cadence": "daily",
+  "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-24T17:47:29Z",
+  "updated_at": "2026-12-24T18:13:02Z",
   "totals": {
-    "unified_total_downloads": 15860,
+    "unified_total_downloads": 15861,
     "recent_30d_downloads": 3840,
     "recent_7d_downloads": 1166,
     "recent_24h_downloads": 368,
     "total_clones": 717,
     "total_unique_cloners_sum": 297,
     "release_downloads": 4,
-    "github_total": 721,
+    "github_total": 722,
     "pypi_with_mirrors": 13310,
     "pypi_without_mirrors": 3530,
     "huggingface_all_time": 1360,
     "huggingface_30d": 1341,
     "ide_plugins_total": 31,
-    "website_installers_total": 437,
+    "website_installers_total": 438,
     "stars": 5,
     "forks": 2,
     "watchers": 3
@@ -200,30 +200,24 @@
     "antigravity_plugin_id": "slmagents",
     "version": "0.3.0",
     "total_downloads": 31,
-    "downloads_30d": 16,
-    "downloads_24h": 0,
+    "downloads_30d": 31,
+    "downloads_24h": 8,
     "open_vsx_antigravity": 0,
     "vscode_marketplace": 13,
+    "vscode_marketplace_gallery": 13,
+    "verified_ide_activations": 0,
     "github_releases": 3,
     "direct_portal": 15,
-    "direct_vscode_vsix": 0,
-    "direct_antigravity_plugin": 0,
+    "direct_vscode_vsix": 6,
+    "direct_antigravity_plugin": 6,
     "channels": [
       {
         "id": "vscode-marketplace",
         "name": "VS Code Marketplace",
-        "slug": "slmagents.slmagents-coding-studio",
+        "slug": "slmagents.slmagents-coding-studio \u00b7 v0.3.0",
         "downloads": 13,
         "published": true,
         "url": "https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio"
-      },
-      {
-        "id": "open-vsx",
-        "name": "Antigravity IDE / Open VSX",
-        "slug": "slmagents/slmagents-coding-studio",
-        "downloads": 0,
-        "published": false,
-        "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio"
       },
       {
         "id": "direct-and-github",
@@ -232,24 +226,32 @@
         "downloads": 18,
         "published": true,
         "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
+      },
+      {
+        "id": "open-vsx",
+        "name": "Antigravity IDE / Open VSX",
+        "slug": "slmagents/slmagents-coding-studio",
+        "downloads": 0,
+        "published": false,
+        "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio"
       }
     ]
   },
   "website_installers": {
     "live": true,
     "storage_backend": "sqlite_wal",
-    "instance_id": "5d13862e3d47",
-    "updated_at": "2026-12-24T17:47:30Z",
-    "total_downloads": 437,
-    "downloads_30d": 437,
-    "downloads_24h": 284,
+    "instance_id": "3aca164ac44c",
+    "updated_at": "2026-12-24T18:13:01Z",
+    "total_downloads": 438,
+    "downloads_30d": 438,
+    "downloads_24h": 285,
     "macos_installer": 11,
     "windows_installer": 10,
     "linux_installer": 9,
-    "agent_installers": 407,
+    "agent_installers": 408,
     "agent_macos": 138,
     "agent_windows": 141,
-    "agent_linux": 128,
+    "agent_linux": 129,
     "by_agent": {
       "summarizer": 22,
       "cli": 18,
@@ -260,9 +262,9 @@
       "document_parser": 17,
       "git_repo_manager": 17,
       "rag": 17,
+      "meeting_summarizer": 16,
       "orchestrator": 16,
       "json_cleaner": 15,
-      "meeting_summarizer": 15,
       "memory_manager": 15,
       "search_orchestrator": 15,
       "security_audit": 15,
@@ -280,13 +282,13 @@
       "harness": 3
     },
     "by_page": {
-      "direct": 336,
+      "direct": 337,
       "index.html": 101
     },
     "daily": {
       "2026-12-22": 153,
       "2026-12-23": 172,
-      "2026-12-24": 112
+      "2026-12-24": 113
     },
     "sessions": {
       "14a0ec25111b": {
@@ -327,6 +329,23 @@
         },
         "daily": {
           "2026-12-22": 52
+        }
+      },
+      "3aca164ac44c": {
+        "macos_installer": 0,
+        "windows_installer": 0,
+        "linux_installer": 0,
+        "agent_macos": 0,
+        "agent_windows": 0,
+        "agent_linux": 1,
+        "by_agent": {
+          "meeting_summarizer": 1
+        },
+        "by_page": {
+          "direct": 1
+        },
+        "daily": {
+          "2026-12-24": 1
         }
       },
       "6a366a9f42e0": {
@@ -548,8 +567,8 @@
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (138) \u00b7 Win (141) \u00b7 Linux (128)",
-        "downloads": 407,
+        "slug": "macOS (138) \u00b7 Win (141) \u00b7 Linux (129)",
+        "downloads": 408,
         "url": "#os-installers"
       }
     ]
