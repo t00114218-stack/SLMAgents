@@ -1,21 +1,21 @@
 {
   "repo": "SLMAgentsLab/SLMAgents",
-  "refresh_cadence": "real-time",
+  "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-25T22:46:34Z",
+  "updated_at": "2026-12-25T22:58:32Z",
   "totals": {
     "unified_total_downloads": 17850,
-    "recent_30d_downloads": 3857,
+    "recent_30d_downloads": 5694,
     "recent_7d_downloads": 1170,
-    "recent_24h_downloads": 129,
+    "recent_24h_downloads": 644,
     "total_clones": 1604,
-    "total_unique_cloners_sum": 303,
-    "release_downloads": 4,
-    "github_total": 1610,
+    "total_unique_cloners_sum": 592,
+    "release_downloads": 5,
+    "github_total": 1609,
     "pypi_with_mirrors": 13440,
     "pypi_without_mirrors": 3541,
     "huggingface_all_time": 2251,
-    "huggingface_30d": 1341,
+    "huggingface_30d": 2232,
     "ide_plugins_total": 56,
     "website_installers_total": 493,
     "stars": 5,
@@ -131,64 +131,64 @@
     "models": [
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF",
-        "downloads_30d": 540,
-        "downloads_all_time": 540,
+        "downloads_30d": 1399,
+        "downloads_all_time": 1399,
         "likes": 0,
         "lastModified": "2026-12-23T11:40:55.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-gguf",
-        "downloads_30d": 341,
-        "downloads_all_time": 341,
+        "downloads_30d": 349,
+        "downloads_all_time": 349,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:10.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B",
-        "downloads_30d": 129,
-        "downloads_all_time": 129,
+        "downloads_30d": 134,
+        "downloads_all_time": 134,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:02.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-mlx-8bit",
-        "downloads_30d": 77,
-        "downloads_all_time": 77,
+        "downloads_30d": 79,
+        "downloads_all_time": 79,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:13.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
-        "downloads_30d": 47,
-        "downloads_all_time": 66,
+        "downloads_30d": 55,
+        "downloads_all_time": 74,
         "likes": 0,
         "lastModified": "2026-12-23T11:40:53.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer",
-        "downloads_30d": 64,
-        "downloads_all_time": 64,
+        "downloads_30d": 66,
+        "downloads_all_time": 66,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:07.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit",
-        "downloads_30d": 50,
-        "downloads_all_time": 50,
+        "downloads_30d": 53,
+        "downloads_all_time": 53,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:00.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx-fp16",
-        "downloads_30d": 47,
-        "downloads_all_time": 47,
+        "downloads_30d": 49,
+        "downloads_all_time": 49,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:16.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
-        "downloads_30d": 46,
-        "downloads_all_time": 46,
+        "downloads_30d": 48,
+        "downloads_all_time": 48,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:05.000Z"
       }
@@ -200,32 +200,22 @@
     "antigravity_plugin_id": "slmagents",
     "version": "0.3.0",
     "total_downloads": 56,
-    "downloads_30d": 56,
-    "downloads_24h": 12,
+    "downloads_30d": 33,
+    "downloads_24h": 0,
     "open_vsx_antigravity": 0,
     "vscode_marketplace": 26,
-    "vscode_marketplace_gallery": 26,
-    "verified_ide_activations": 0,
     "github_releases": 7,
     "direct_portal": 23,
-    "direct_vscode_vsix": 9,
-    "direct_antigravity_plugin": 11,
+    "direct_vscode_vsix": 0,
+    "direct_antigravity_plugin": 0,
     "channels": [
       {
         "id": "vscode-marketplace",
         "name": "VS Code Marketplace",
-        "slug": "slmagents.slmagents-coding-studio \u00b7 v0.3.0",
+        "slug": "slmagents.slmagents-coding-studio",
         "downloads": 26,
         "published": true,
         "url": "https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio"
-      },
-      {
-        "id": "direct-and-github",
-        "name": "Direct VSIX & Antigravity Bundle",
-        "slug": "slmagents.ai + GitHub Releases",
-        "downloads": 30,
-        "published": true,
-        "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
       },
       {
         "id": "open-vsx",
@@ -234,14 +224,22 @@
         "downloads": 0,
         "published": false,
         "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio"
+      },
+      {
+        "id": "direct-and-github",
+        "name": "Direct VSIX & Antigravity Bundle",
+        "slug": "slmagents.ai + GitHub Releases",
+        "downloads": 30,
+        "published": true,
+        "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
       }
     ]
   },
   "website_installers": {
     "live": true,
     "storage_backend": "sqlite_wal",
-    "instance_id": "4896515f53b1",
-    "updated_at": "2026-12-25T22:46:25Z",
+    "instance_id": "d4728f12f0a6",
+    "updated_at": "2026-12-25T22:58:33Z",
     "total_downloads": 493,
     "downloads_30d": 493,
     "downloads_24h": 168,
@@ -640,9 +638,9 @@
   "github_repos": [
     {
       "repo": "SLMAgentsLab/SLMAgents",
-      "clones": 725,
-      "releases": 4,
-      "total": 729
+      "clones": 1604,
+      "releases": 5,
+      "total": 1609
     }
   ],
   "source_daily_clones": {
@@ -1142,13 +1140,13 @@
     "src_1a26637c5cd9": 0,
     "src_5398d13c20bc": 0,
     "src_85adc2d0ee6c": 0,
-    "src_ce18019ff1b7": 4
+    "src_ce18019ff1b7": 5
   },
   "source_plugin_release_downloads": {
     "src_0a132410089a": 0,
     "src_1a26637c5cd9": 0,
     "src_5398d13c20bc": 0,
     "src_85adc2d0ee6c": 0,
-    "src_ce18019ff1b7": 3
+    "src_ce18019ff1b7": 7
   }
 }
