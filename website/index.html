@@ -240,18 +240,15 @@
             </p>
           </div>
 
-          <!-- Unified Total Downloads (hidden while SHOW_PUBLIC_DOWNLOAD_COUNTS=false) + Download Locally CTA + Latest Release Row -->
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
-            <div id="eco-kpi-downloads-card" style="display: none; padding: 1.2rem 1.35rem; border: 1px solid #a7f3d0; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%); flex-direction: column; justify-content: space-between;">
-              <div>
-                <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.04em;">Total Downloads</div>
-                <div id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 2.15rem; font-weight: 800; color: #064e3b; line-height: 1.15; margin: 0.25rem 0 0.4rem;">14,245</div>
-              </div>
-              <div style="border-top: 1px solid #d1fae5; padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.2rem;">
-                <div id="eco-kpi-stats" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; color: #065f46;">+255 last 24h</div>
-              </div>
-            </div>
+          <!-- Minimal Total Downloads Strip -->
+          <div id="eco-total-downloads-strip" style="padding: 0.48rem 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.05rem; font-size: 0.8rem; color: var(--text-muted);">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; display: inline-block; flex-shrink: 0;"></span>
+            <span>Total Downloads:</span>
+            <strong id="eco-kpi-total" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700; color: var(--text-primary);">15,859</strong>
+          </div>
 
+          <!-- Download Locally CTA + Latest Release Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.15rem;">
             <div style="padding: 1.2rem 1.35rem; border: 1px solid #bfdbfe; border-radius: 10px; background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%); display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
               <div>
                 <div style="font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.04em;">Download &amp; Try Locally</div>
@@ -1755,6 +1752,7 @@ print(answer)</code></pre>
     }
 
     var ECO_STATE = {
+      dbUnifiedTotal: 15859,
       pypiLive: false,
       hfLive: false,
       githubLive: false,
@@ -1837,12 +1835,10 @@ print(answer)</code></pre>
     var SHOW_PUBLIC_DOWNLOAD_COUNTS = false;
 
     function renderEcosystemDownloads() {
-      var kpiCardEl = document.getElementById('eco-kpi-downloads-card');
       var liveCtrlEl = document.getElementById('eco-live-controls');
       var ghCardEl = document.getElementById('eco-gh-card');
       var ideCardEl = document.getElementById('eco-ide-stats-card');
       var webCardEl = document.getElementById('eco-web-stats-card');
-      if (kpiCardEl) kpiCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'flex' : 'none';
       if (liveCtrlEl) liveCtrlEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'flex' : 'none';
       if (ghCardEl) ghCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'block' : 'none';
       if (ideCardEl) ideCardEl.style.display = SHOW_PUBLIC_DOWNLOAD_COUNTS ? 'block' : 'none';
@@ -1884,7 +1880,7 @@ print(answer)</code></pre>
           kpiTotal.style.color = '#059669';
           kpiTotal.style.transform = 'scale(1.035)';
           setTimeout(function() {
-            kpiTotal.style.color = '#064e3b';
+            kpiTotal.style.color = 'var(--text-primary)';
             kpiTotal.style.transform = 'scale(1)';
           }, 900);
         }
