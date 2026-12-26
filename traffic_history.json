@@ -2,9 +2,9 @@
   "repo": "SLMAgentsLab/SLMAgents",
   "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-26T22:27:48Z",
+  "updated_at": "2026-12-26T22:27:58Z",
   "totals": {
-    "unified_total_downloads": 18524,
+    "unified_total_downloads": 18525,
     "recent_30d_downloads": 6239,
     "recent_7d_downloads": 1207,
     "recent_24h_downloads": 548,
@@ -17,7 +17,7 @@
     "huggingface_all_time": 2289,
     "huggingface_30d": 2270,
     "ide_plugins_total": 80,
-    "website_installers_total": 727,
+    "website_installers_total": 728,
     "stars": 5,
     "forks": 2,
     "watchers": 4
@@ -241,13 +241,13 @@
     "live": true,
     "storage_backend": "sqlite_wal",
     "instance_id": "4896515f53b1",
-    "updated_at": "2026-12-26T22:27:40Z",
-    "total_downloads": 727,
-    "downloads_30d": 727,
-    "downloads_24h": 289,
+    "updated_at": "2026-12-26T22:27:53Z",
+    "total_downloads": 728,
+    "downloads_30d": 728,
+    "downloads_24h": 290,
     "macos_installer": 15,
     "windows_installer": 18,
-    "linux_installer": 13,
+    "linux_installer": 14,
     "agent_installers": 681,
     "agent_macos": 230,
     "agent_windows": 238,
@@ -282,7 +282,7 @@
       "harness": 3
     },
     "by_page": {
-      "direct": 620,
+      "direct": 621,
       "index.html": 107
     },
     "daily": {
@@ -290,7 +290,7 @@
       "2026-12-23": 172,
       "2026-12-24": 113,
       "2026-12-25": 57,
-      "2026-12-26": 232
+      "2026-12-26": 233
     },
     "sessions": {
       "14a0ec25111b": {
@@ -356,7 +356,7 @@
       "4896515f53b1": {
         "macos_installer": 4,
         "windows_installer": 7,
-        "linux_installer": 4,
+        "linux_installer": 5,
         "agent_macos": 91,
         "agent_windows": 95,
         "agent_linux": 82,
@@ -389,12 +389,12 @@
           "web_scraper": 11
         },
         "by_page": {
-          "direct": 280,
+          "direct": 281,
           "index.html": 3
         },
         "daily": {
           "2026-12-25": 51,
-          "2026-12-26": 232
+          "2026-12-26": 233
         }
       },
       "504b9a08ef71": {
@@ -631,7 +631,7 @@
         "id": "linux-installer",
         "name": "Linux Standalone AppImage",
         "slug": ".AppImage \u00b7 Ubuntu / Debian / Fedora",
-        "downloads": 13,
+        "downloads": 14,
         "url": "#os-installers"
       },
       {
