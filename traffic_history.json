@@ -1,21 +1,21 @@
 {
   "repo": "SLMAgentsLab/SLMAgents",
-  "refresh_cadence": "real-time",
+  "refresh_cadence": "daily",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-26T14:23:08Z",
+  "updated_at": "2026-12-26T16:28:19Z",
   "totals": {
     "unified_total_downloads": 18423,
-    "recent_30d_downloads": 5871,
+    "recent_30d_downloads": 6219,
     "recent_7d_downloads": 1207,
-    "recent_24h_downloads": 229,
+    "recent_24h_downloads": 533,
     "total_clones": 1904,
-    "total_unique_cloners_sum": 592,
+    "total_unique_cloners_sum": 681,
     "release_downloads": 5,
-    "github_total": 1910,
+    "github_total": 1909,
     "pypi_with_mirrors": 13518,
     "pypi_without_mirrors": 3579,
     "huggingface_all_time": 2289,
-    "huggingface_30d": 2232,
+    "huggingface_30d": 2270,
     "ide_plugins_total": 73,
     "website_installers_total": 633,
     "stars": 5,
@@ -131,64 +131,64 @@
     "models": [
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF",
-        "downloads_30d": 1399,
-        "downloads_all_time": 1399,
+        "downloads_30d": 1408,
+        "downloads_all_time": 1408,
         "likes": 0,
         "lastModified": "2026-12-23T11:40:55.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-gguf",
-        "downloads_30d": 349,
-        "downloads_all_time": 349,
+        "downloads_30d": 360,
+        "downloads_all_time": 360,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:10.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B",
-        "downloads_30d": 134,
-        "downloads_all_time": 134,
+        "downloads_30d": 139,
+        "downloads_all_time": 139,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:02.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-mlx-8bit",
-        "downloads_30d": 79,
-        "downloads_all_time": 79,
+        "downloads_30d": 82,
+        "downloads_all_time": 82,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:13.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-ONNX",
-        "downloads_30d": 55,
-        "downloads_all_time": 74,
+        "downloads_30d": 57,
+        "downloads_all_time": 76,
         "likes": 0,
         "lastModified": "2026-12-23T11:40:53.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer",
-        "downloads_30d": 66,
-        "downloads_all_time": 66,
+        "downloads_30d": 67,
+        "downloads_all_time": 67,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:07.000Z"
       },
       {
         "id": "slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit",
-        "downloads_30d": 53,
-        "downloads_all_time": 53,
+        "downloads_30d": 58,
+        "downloads_all_time": 58,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:00.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx-fp16",
-        "downloads_30d": 49,
-        "downloads_all_time": 49,
+        "downloads_30d": 50,
+        "downloads_all_time": 50,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:16.000Z"
       },
       {
         "id": "slmagents/slm-hspnet-sentence-pointer-onnx",
-        "downloads_30d": 48,
-        "downloads_all_time": 48,
+        "downloads_30d": 49,
+        "downloads_all_time": 49,
         "likes": 0,
         "lastModified": "2026-12-23T11:41:05.000Z"
       }
@@ -200,32 +200,22 @@
     "antigravity_plugin_id": "slmagents",
     "version": "0.3.0",
     "total_downloads": 73,
-    "downloads_30d": 73,
-    "downloads_24h": 14,
+    "downloads_30d": 44,
+    "downloads_24h": 0,
     "open_vsx_antigravity": 0,
     "vscode_marketplace": 36,
-    "vscode_marketplace_gallery": 36,
-    "verified_ide_activations": 0,
     "github_releases": 8,
     "direct_portal": 29,
-    "direct_vscode_vsix": 12,
-    "direct_antigravity_plugin": 14,
+    "direct_vscode_vsix": 0,
+    "direct_antigravity_plugin": 0,
     "channels": [
       {
         "id": "vscode-marketplace",
         "name": "VS Code Marketplace",
-        "slug": "slmagents.slmagents-coding-studio \u00b7 v0.3.0",
+        "slug": "slmagents.slmagents-coding-studio",
         "downloads": 36,
         "published": true,
         "url": "https://marketplace.visualstudio.com/items?itemName=slmagents.slmagents-coding-studio"
-      },
-      {
-        "id": "direct-and-github",
-        "name": "Direct VSIX & Antigravity Bundle",
-        "slug": "slmagents.ai + GitHub Releases",
-        "downloads": 37,
-        "published": true,
-        "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
       },
       {
         "id": "open-vsx",
@@ -234,14 +224,22 @@
         "downloads": 0,
         "published": false,
         "url": "https://open-vsx.org/extension/slmagents/slmagents-coding-studio"
+      },
+      {
+        "id": "direct-and-github",
+        "name": "Direct VSIX & Antigravity Bundle",
+        "slug": "slmagents.ai + GitHub Releases",
+        "downloads": 37,
+        "published": true,
+        "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
       }
     ]
   },
   "website_installers": {
     "live": true,
     "storage_backend": "sqlite_wal",
-    "instance_id": "4896515f53b1",
-    "updated_at": "2026-12-26T14:23:00Z",
+    "instance_id": "ce6771899f6e",
+    "updated_at": "2026-12-26T16:28:20Z",
     "total_downloads": 633,
     "downloads_30d": 633,
     "downloads_24h": 195,
@@ -646,9 +644,9 @@
   "github_repos": [
     {
       "repo": "SLMAgentsLab/SLMAgents",
-      "clones": 1604,
+      "clones": 1904,
       "releases": 5,
-      "total": 1609
+      "total": 1909
     }
   ],
   "source_daily_clones": {
