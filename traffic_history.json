@@ -2,9 +2,9 @@
   "repo": "SLMAgentsLab/SLMAgents",
   "refresh_cadence": "real-time",
   "tracking_since": "2026-12-06",
-  "updated_at": "2026-12-26T01:26:35Z",
+  "updated_at": "2026-12-26T01:32:45Z",
   "totals": {
-    "unified_total_downloads": 17858,
+    "unified_total_downloads": 17860,
     "recent_30d_downloads": 5694,
     "recent_7d_downloads": 1170,
     "recent_24h_downloads": 644,
@@ -16,8 +16,8 @@
     "pypi_without_mirrors": 3541,
     "huggingface_all_time": 2251,
     "huggingface_30d": 2232,
-    "ide_plugins_total": 58,
-    "website_installers_total": 499,
+    "ide_plugins_total": 59,
+    "website_installers_total": 500,
     "stars": 5,
     "forks": 2,
     "watchers": 3
@@ -199,17 +199,17 @@
     "extension_id": "slmagents.slmagents-coding-studio",
     "antigravity_plugin_id": "slmagents",
     "version": "0.3.0",
-    "total_downloads": 58,
-    "downloads_30d": 58,
-    "downloads_24h": 9,
+    "total_downloads": 59,
+    "downloads_30d": 59,
+    "downloads_24h": 10,
     "open_vsx_antigravity": 0,
     "vscode_marketplace": 26,
     "vscode_marketplace_gallery": 26,
     "verified_ide_activations": 0,
     "github_releases": 8,
-    "direct_portal": 24,
+    "direct_portal": 25,
     "direct_vscode_vsix": 10,
-    "direct_antigravity_plugin": 11,
+    "direct_antigravity_plugin": 12,
     "channels": [
       {
         "id": "vscode-marketplace",
@@ -223,7 +223,7 @@
         "id": "direct-and-github",
         "name": "Direct VSIX & Antigravity Bundle",
         "slug": "slmagents.ai + GitHub Releases",
-        "downloads": 32,
+        "downloads": 33,
         "published": true,
         "url": "https://github.com/SLMAgentsLab/SLMAgents/releases"
       },
@@ -241,15 +241,15 @@
     "live": true,
     "storage_backend": "sqlite_wal",
     "instance_id": "4896515f53b1",
-    "updated_at": "2026-12-26T01:26:26Z",
-    "total_downloads": 499,
-    "downloads_30d": 499,
-    "downloads_24h": 61,
+    "updated_at": "2026-12-26T01:32:41Z",
+    "total_downloads": 500,
+    "downloads_30d": 500,
+    "downloads_24h": 62,
     "macos_installer": 12,
     "windows_installer": 14,
     "linux_installer": 12,
-    "agent_installers": 461,
-    "agent_macos": 156,
+    "agent_installers": 462,
+    "agent_macos": 157,
     "agent_windows": 161,
     "agent_linux": 144,
     "by_agent": {
@@ -265,11 +265,11 @@
       "embeddings_server": 18,
       "meeting_summarizer": 18,
       "security_audit": 18,
+      "json_cleaner": 17,
       "pdf_chat": 17,
       "vision_parser": 17,
       "voice_agent": 17,
       "web_scraper": 17,
-      "json_cleaner": 16,
       "memory_manager": 16,
       "orchestrator": 16,
       "pkb_agent": 16,
@@ -282,7 +282,7 @@
       "harness": 3
     },
     "by_page": {
-      "direct": 394,
+      "direct": 395,
       "index.html": 105
     },
     "daily": {
@@ -290,7 +290,7 @@
       "2026-12-23": 172,
       "2026-12-24": 113,
       "2026-12-25": 57,
-      "2026-12-26": 4
+      "2026-12-26": 5
     },
     "sessions": {
       "14a0ec25111b": {
@@ -357,7 +357,7 @@
         "macos_installer": 1,
         "windows_installer": 3,
         "linux_installer": 3,
-        "agent_macos": 17,
+        "agent_macos": 18,
         "agent_windows": 18,
         "agent_linux": 13,
         "by_agent": {
@@ -368,7 +368,7 @@
           "email_assistant": 2,
           "embeddings_server": 4,
           "git_repo_manager": 2,
-          "json_cleaner": 1,
+          "json_cleaner": 2,
           "math_agent": 1,
           "meeting_summarizer": 2,
           "memory_manager": 1,
@@ -387,12 +387,12 @@
           "web_scraper": 2
         },
         "by_page": {
-          "direct": 54,
+          "direct": 55,
           "index.html": 1
         },
         "daily": {
           "2026-12-25": 51,
-          "2026-12-26": 4
+          "2026-12-26": 5
         }
       },
       "504b9a08ef71": {
@@ -635,8 +635,8 @@
       {
         "id": "agent-installers",
         "name": "Individual Agent + Harness Bundles",
-        "slug": "macOS (156) \u00b7 Win (161) \u00b7 Linux (144)",
-        "downloads": 461,
+        "slug": "macOS (157) \u00b7 Win (161) \u00b7 Linux (144)",
+        "downloads": 462,
         "url": "#os-installers"
       }
     ]
